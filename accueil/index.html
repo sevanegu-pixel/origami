@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="origami-version" content="2026-11-29.104">
+<meta name="origami-version" content="2026-11-29.105">
 <title>Origami</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f3f1ed">
@@ -562,6 +562,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     <section id="agenda" hidden></section>
     <section id="repertoire" hidden></section>
     <section id="fichiers" hidden></section>
+    <section id="spectacle" hidden></section>
   </main>
   <nav id="barre" aria-label="Applis"></nav>
 </div>
@@ -610,6 +611,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
 <script src="repertoire.js?v=2026-11-29.102"></script>
 <script src="partage.js?v=2026-11-29.102"></script>
 <script src="fichiers.js?v=2026-11-29.102"></script>
+<script src="spectacle.js?v=2026-11-29.105"></script>
 <script src="google.js?v=2026-11-29.102"></script>
 <script>
 (function () {
@@ -938,7 +940,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   }
   function fermerModules(cid) { var k = "modules@" + cid; if (cadres[k]) { cadres[k].remove(); delete cadres[k]; } delete fenModules[cid]; delete jetonsModules[cid]; }
   // Les modules d'un compte reçoivent la rubrique à montrer, comme la Diffusion de la compagnie (pas de Boîte mail liée pour l'instant).
-  function direModuleCompte(cid) { var w = fenModules[cid]; if (!w) return; try { w.w.postMessage({ origami: "module", vue: modulesVoulu[cid] || "", boite: false, repertoire: !!window.OrigamiRepertoire, habit: true }, w.o); } catch (e) {} }
+  function direModuleCompte(cid) { var w = fenModules[cid]; if (!w) return; try { if (detourModule(cid)) w.w.postMessage({ origami: "module", vue: "appels", boite: false, repertoire: !!window.OrigamiRepertoire, habit: true }, w.o); w.w.postMessage({ origami: "module", vue: modulesVoulu[cid] || "", boite: false, repertoire: !!window.OrigamiRepertoire, habit: true }, w.o); } catch (e) {} }
   // Les modules disent que leur accès ne vaut plus (jeton fini, appareil retiré) : un jeton neuf et le cadre se recharge, une fois par minute au plus.
   function modulesAccesPerdu(cid) {
     var t = Date.now();
@@ -1021,7 +1023,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   // Modules : Origami dit à Diffusion quelle rubrique montrer sans sa barre ('' : Diffusion entière, avec sa barre).
   // Une Diffusion qui ne connaît pas encore ce message l'ignore et s'affiche entière.
   var fenDiffusion = null, moduleVoulu = "";
-  function direModule() { if (!fenDiffusion) return; try { fenDiffusion.w.postMessage({ origami: "module", vue: moduleVoulu, boite: BOITE_LIEN && boitePossible(), repertoire: !!window.OrigamiRepertoire, habit: true }, fenDiffusion.o); } catch (e) {} }
+  function direModule() { if (!fenDiffusion) return; try { if (detourModule("compagnie")) fenDiffusion.w.postMessage({ origami: "module", vue: "appels", boite: BOITE_LIEN && boitePossible(), repertoire: !!window.OrigamiRepertoire, habit: true }, fenDiffusion.o); fenDiffusion.w.postMessage({ origami: "module", vue: moduleVoulu, boite: BOITE_LIEN && boitePossible(), repertoire: !!window.OrigamiRepertoire, habit: true }, fenDiffusion.o); } catch (e) {} }
   // Appli Mac (coquille Tauri) : les liens s'ouvrent dans le navigateur du Mac, « Détacher » ouvre une vraie fenêtre.
   var MAC = window.__TAURI__ || null;
   if (MAC) SUR_MAC = true;   // l'appli Origami n'existe que pour Mac
@@ -1478,6 +1480,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
         ecrireCache(typeof d.texte === "string" ? d.texte : "");
         diffBord = lireTexteDiff(typeof d.texte === "string" ? d.texte : ""); diffLu = true; redessinerBord();   // le tableau de bord suit
         if (window.OrigamiFichiers) window.OrigamiFichiers.rafraichir("compagnie");
+        if (window.OrigamiSpectacle) window.OrigamiSpectacle.rafraichir("compagnie");
         return;
       }
       if (d.diffusion === "apparence" && d.apparence) { garder("diffusion_apparence", JSON.stringify({ apparence: d.apparence, theme: d.theme === "sombre" ? "sombre" : "clair", couleurs: d.couleurs || {} })); attente.hidden = true; return; }
@@ -1503,7 +1506,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
       if (d.diffusion === "repertoire") { recevoirRepertoire(d, "Diffusion", ev.source, ev.origin, mc); return; }
       if (d.diffusion === "aller") { allerDepuisModule(mc, d, ev.source, ev.origin); return; }
       if (d.diffusion === "cache-lire") { lireCache(function (t) { try { ev.source.postMessage({ diffusion: "cache", texte: t || "" }, ev.origin); } catch (e) {} }, mc); return; }
-      if (d.diffusion === "cache-ecrire") { if (typeof d.texte === "string" && d.texte.length < 6e7) { ecrireCache(d.texte, mc); if (window.OrigamiFichiers) window.OrigamiFichiers.rafraichir(mc); } return; }
+      if (d.diffusion === "cache-ecrire") { if (typeof d.texte === "string" && d.texte.length < 6e7) { ecrireCache(d.texte, mc); if (window.OrigamiFichiers) window.OrigamiFichiers.rafraichir(mc); if (window.OrigamiSpectacle) window.OrigamiSpectacle.rafraichir(mc); } return; }
       if (d.diffusion === "apparence" && d.apparence) { garder("diffusion_apparence@" + mc, JSON.stringify({ apparence: d.apparence, theme: d.theme === "sombre" ? "sombre" : "clair", couleurs: d.couleurs || {} })); attente.hidden = true; return; }
       return;
     }
@@ -4363,6 +4366,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
       '<p class="aide-fine">Cent adresses au plus. La personne peut ensuite installer Origami tout de suite, sans rien attendre.</p><div class="actions"><a class="bouton" href="' + LIEN_AUTORISER + '" target="_blank" rel="noopener">Ouvrir la page de Google</a></div></div>';
     h += '<h2 class="sous-titre">Affichage</h2>' + blocTaille();
     h += '<div class="reglage"><div class="rangs"><div class="rang-r"><span class="nom">Toujours ouvrir le tableau de bord<small>Allumé : Origami s\'ouvre sur le tableau de bord. Éteint : il reprend le dernier écran.</small></span><button class="inter" role="switch" aria-checked="' + (etat.ouverture === "bord" ? "true" : "false") + '" aria-label="Toujours ouvrir le tableau de bord" data-ouverture="1"></button></div></div></div>';
+    if (window.OrigamiSpectacle && !COMPTA_SEULE) h += '<div class="reglage"><div class="rangs"><div class="rang-r"><span class="nom">Essayer le nouvel écran Spectacle<small>Allumé : Spectacle s\'ouvre dans l\'écran refait dans Origami (le Suivi des lieux pour l\'instant ; Candidatures, Dates et Dossier ouvrent encore l\'écran d\'avant). Éteint : l\'écran d\'avant, comme aujourd\'hui. Sur cet appareil seulement ; tes données ne changent pas de place.</small></span><button class="inter" role="switch" aria-checked="' + (essaiSpectacle() ? "true" : "false") + '" aria-label="Essayer le nouvel écran Spectacle" data-essai-spectacle="1"></button></div></div></div>';
     h += '<div class="reglage"><h3>Tableau de bord</h3><p>Les blocs affichés et leur ordre. Le même choix s\'ouvre depuis le tableau de bord.</p><div class="rangs" id="bordRangs">' + rangsBlocs() + "</div></div>";
     h += '<h2 class="sous-titre">Applis</h2>';
     if (tous) {
@@ -4621,6 +4625,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
       avis("Compte enregistré : " + cr.nom + "."); dessinerMenu(); dessinerReglages(); return true;
     }
     if (d.ouverture) { etat.ouverture = etat.ouverture === "bord" ? "" : "bord"; retenir(); dessinerReglages(); return true; }
+    if (d.essaiSpectacle) { garder("origami_spectacle_essai", essaiSpectacle() ? "" : "1"); spAncien = {}; dessinerReglages(); avis(essaiSpectacle() ? "Spectacle s'ouvrira dans le nouvel écran sur cet appareil." : "Spectacle s'ouvrira dans l'écran d'avant."); return true; }
     if (d.monter || d.descendre) {
       var idm = d.monter || d.descendre, i = etat.ajoutes.map(function (c) { return c.id; }).indexOf(idm), j = d.monter ? i - 1 : i + 1;
       if (i >= 0 && j >= 0 && j < etat.ajoutes.length) { var x = etat.ajoutes[i]; etat.ajoutes[i] = etat.ajoutes[j]; etat.ajoutes[j] = x; retenir(); dessinerMenu(); dessinerReglages(); direComptes(); }
@@ -5372,8 +5377,12 @@ p.aide-fine.lu { margin: 6px 0 0; }
   // demandes que la fenêtre « Gérer les fichiers » de Spectacle (ajouter, remplacer en gardant l'ancienne version, renommer, variante),
   // par la même porte et le même jeton. Rien d'autre n'est permis d'ici (ni supprimer un document, ni toucher aux autres données).
   var PORTE_FICHIERS = { donneesTableauDeBord: 1, apercuMorceau: 1, ajouterVariante: 1, garderVersion: 1, supprimerFichierDoc: 1, renommerDocument: 1, demarrerTeleversement: 1, envoyerMorceau: 1 };
-  function porteSpectacle(cid, f, args, encore) {
-    if (!PORTE_FICHIERS[f]) return Promise.reject(new Error("Demande refusée."));
+  // 29.11 : l'écran Spectacle refait dans Origami (spectacle.js) passe par la même porte, avec SA liste : les demandes de l'écran
+  // « Suivi des lieux » de Diffusion et de la fiche d'un lieu, rien d'autre (ni campagne, ni envoi de mail, ni réglage).
+  var PORTE_SPECTACLE = { donneesTableauDeBord: 1, changerEtapeSuivi: 1, ajouterAuSuivi: 1, retirerDuSuivi: 1, ajouterJournal: 1, exporterBilan: 1, filDeRelance: 1, historiqueContact: 1, enregistrerContact: 1, archiverContacts: 1, supprimerContactDefinitif: 1 };
+  function porteSpectacle(cid, f, args, encore) { return porteAvec(PORTE_FICHIERS, cid, f, args, encore); }
+  function porteAvec(permis, cid, f, args, encore) {
+    if (!permis[f]) return Promise.reject(new Error("Demande refusée."));
     var parJeton = function () { return FORME_DIFFUSION.test(lire("diffusion_jeton")) ? Promise.resolve({ adresse: ADRESSES.diffusion, jeton: lire("diffusion_jeton") }) : Promise.reject(new Error("ACCES_REFUSE")); };
     var acces = cid === "compagnie"
       ? (compagnieParOrigami() ? jetonCompagnie(!!encore).then(parJeton, function () { compagnieRepli(); return parJeton(); }) : parJeton())
@@ -5385,8 +5394,8 @@ p.aide-fine.lu { margin: 6px 0 0; }
         clearTimeout(minuterie);
         if (o && o.ok === true) return o.r;
         var m = o && typeof o.erreur === "string" ? o.erreur.slice(0, 200) : "";
-        if (/ACCES_REFUSE/.test(m) && (cid !== "compagnie" || compagnieParOrigami()) && !encore) return porteSpectacle(cid, f, args, true);   // jeton fini : un neuf, une fois
-        if (/ACCES_REFUSE/.test(m) && cid === "compagnie" && encore === true && FORME_JETON_ORIGAMI.test(j.jeton) && compagnieRefusee()) return porteSpectacle(cid, f, args, 2);   // jeton neuf refusé : le jeton à code PIN de l'appareil
+        if (/ACCES_REFUSE/.test(m) && (cid !== "compagnie" || compagnieParOrigami()) && !encore) return porteAvec(permis, cid, f, args, true);   // jeton fini : un neuf, une fois
+        if (/ACCES_REFUSE/.test(m) && cid === "compagnie" && encore === true && FORME_JETON_ORIGAMI.test(j.jeton) && compagnieRefusee()) return porteAvec(permis, cid, f, args, 2);   // jeton neuf refusé : le jeton à code PIN de l'appareil
         throw new Error(m || "L'appli du compte ne répond pas (connexion ?).");
       });
     });
@@ -5461,21 +5470,92 @@ p.aide-fine.lu { margin: 6px 0 0; }
     pontFichiers.partageFini = function (cid) { window.OrigamiPartage.pousser(pontPartage, cid); };
     window.OrigamiPartage.brancher(pontPartage);   // le bouton « Partager… » du menu d'un agenda marche sans passer par l'écran
   }
+  // ---- Spectacle refait dans Origami (29.11, spectacle.js), à l'essai sur un appareil ----
+  // Sévane (29.11) : « Elle doit faire partie intégrante d'Origami. » Choix du même jour : réécrire Spectacle et Prospection
+  // écran par écran, chacun montré et validé avant de remplacer celui de Diffusion. Tant que l'essai n'est pas allumé dans les
+  // Réglages de l'appareil, RIEN ne change : Spectacle s'ouvre dans l'écran de Diffusion (avec l'habit d'Origami), comme avant.
+  // Allumé : « Suivi des lieux » s'affiche ici ; les autres onglets (Candidatures, Dates, Dossier) ouvrent l'écran d'avant.
+  // Les données restent dans le classeur, lues et écrites par les mêmes fonctions et la même porte que Fichiers.
+  var spectacleZone = document.getElementById("spectacle");
+  var spAncien = {}, spDetour = {};   // par compte : l'onglet demandé dans l'écran d'avant ; un sous-onglet à imposer à Diffusion
+  function essaiSpectacle() { return !!window.OrigamiSpectacle && lire("origami_spectacle_essai") === "1"; }
+  function spectacleNatif(c) {
+    if (!c || !essaiSpectacle() || spAncien[c.id]) return false;
+    return c.id === "compagnie" ? compagnieParOrigami() || FORME_DIFFUSION.test(lire("diffusion_jeton")) : modulesPrets(c.id);
+  }
+  // Diffusion ne change pas de sous-onglet quand on lui redemande la rubrique déjà ouverte (« son sous-onglet reste ouvert ») :
+  // pour ouvrir Candidatures, Dates ou Dossier depuis l'écran d'Origami, la page lui fait d'abord passer une autre rubrique.
+  function detourModule(cid) { var o = spDetour[cid]; delete spDetour[cid]; return !!o; }
+  var pontSpectacle = {
+    avis: function (t, souci) { avis(t, souci); },
+    demander: function (titre, message, boutons) { demander(titre, message, boutons); },
+    nomCompte: function (id) { return nomCompte(id); },
+    // La copie de Diffusion gardée sur l'appareil (la même que pour le tableau de bord et Fichiers).
+    copie: function (cid) {
+      return new Promise(function (ok) {
+        if (cid === "compagnie" && !FORME_DIFFUSION.test(lire("diffusion_jeton"))) return ok(null);
+        lireCache(function (t) { var o = lireTexteDiff(t); ok(o ? { le: o.le, donnees: o.d } : null); }, cid);
+      });
+    },
+    // Les données à jour reçues du classeur : la copie de l'appareil est récrite comme Diffusion la récrit (ses mails gardés).
+    garder: function (cid, donnees) {
+      if (!donnees || typeof donnees !== "object") return;
+      lireCache(function (t) {
+        var o = null; try { o = JSON.parse(t || "null"); } catch (e) {}
+        var v = { le: Date.now(), test: false, donnees: donnees };
+        if (o && typeof o === "object" && !o.test && o.mails) v.mails = o.mails;
+        var txt = ""; try { txt = JSON.stringify(v); } catch (e) { return; }
+        if (txt.length >= 6e7) return;
+        ecrireCache(txt, cid);
+        if (cid === "compagnie") { diffBord = lireTexteDiff(txt); diffLu = true; redessinerBord(); }
+        if (window.OrigamiFichiers) window.OrigamiFichiers.rafraichir(cid);
+      }, cid);
+    },
+    porte: function (cid, f, args) { return porteAvec(PORTE_SPECTACLE, cid, f, args); },
+    // Un mail s'ouvre dans l'appli Boîte mail du Mac, dans la boîte de Diffusion (comme depuis l'écran d'avant). Faux : pas de Boîte mail ici.
+    mail: function (cid, d) {
+      var u = cid === "compagnie" && BOITE_LIEN && boitePossible() ? adresseBoite(Object.assign({}, d, { geste: "ecrire", boite: "diffusion" })) : "";
+      if (!u) return Promise.resolve(false);
+      try { return Promise.resolve(MAC.opener.openUrl(u)).then(function () { return true; }, function () { return false; }); } catch (e) { return Promise.resolve(false); }
+    },
+    conversation: function (cid, fil) {
+      var u = cid === "compagnie" && BOITE_LIEN && boitePossible() ? adresseBoite({ geste: "conversation", boite: "diffusion", id: String(fil || "") }) : "";
+      function gmail() { pontFichiers.dehors("https://mail.google.com/mail/u/0/#all/" + encodeURIComponent(String(fil || ""))); }
+      if (!u) { if (ID_GMAIL.test(String(fil || ""))) gmail(); return; }
+      try { Promise.resolve(MAC.opener.openUrl(u)).then(function () {}, gmail); } catch (e) { gmail(); }
+    },
+    // L'écran d'avant (Diffusion avec l'habit d'Origami), sur l'onglet demandé ; « Spectacle » dans le volet ramène ici.
+    ancien: function (cid, onglet) {
+      var c = compte(cid); if (!c) return;
+      spAncien[cid] = /^(pipeline|candidatures|sp-dates|dossier)$/.test(String(onglet)) ? String(onglet) : "pipeline";
+      spDetour[cid] = true;
+      etat.compte = cid; etat.vue = "spectacle"; montrer();
+    },
+    fichiers: function (cid, cle) {
+      if (!compte(cid) || !window.OrigamiFichiers) return;
+      etat.compte = cid; etat.vue = "fichiers"; montrer();
+      if (cle && window.OrigamiFichiers.spectacle) window.OrigamiFichiers.spectacle(cid, String(cle).slice(0, 200));
+    },
+    dehors: function (u) { pontFichiers.dehors(u); }
+  };
   function montrer() {
     if (BOITE_SEULE || BOITE_RETIRER || BOITE_RANGER) return;   // ces onglets de la Boîte mail ne montrent que leur feuille
     if (etat.compte !== "tous" && !compte(etat.compte)) etat.compte = compteParDefaut();
     if (COMPTA_SEULE && !comptes().length && etat.vue !== "ajouter") etat.vue = "comptaAjout";   // appli Compta sans aucune Compta : elle dit comment en avoir une
     if (COMPTA_SEULE && etat.vue === "ajouter" && !parcours.phase && guide.etape === 0) etat.vue = "comptaAjout";   // l'écran « Ajouter un compte » d'Origami n'a pas sa place ici
     var vue = etat.vue, c0 = compte(etat.compte);
+    for (var ia in spAncien) if (vue !== "spectacle" || ia !== etat.compte) delete spAncien[ia];   // l'écran d'avant ne reste ouvert que le temps d'y travailler
     var cadre = c0 && c0.id === "compagnie" ? cadreDe(vue) : c0 && vue === "compta" && comptaDe(c0.id) ? cleCadre(c0, vue) : c0 && VUES_MODULES[vue] && modulesPrets(c0.id) ? cleCadre(c0, vue) : "";
     if (vue !== "accueil" && vue !== "reglages" && vue !== "applis" && vue !== "ajouter" && !(vue === "desinstaller" && desinst.phase) && !(vue === "relier" && c0) && !((vue === "agenda" || vue === "repertoire") && (etat.compte === "tous" || c0)) && !(APPLIS[vue] && c0 && vuesDe(c0).indexOf(vue) >= 0) && !(FENETRE === "tickets" && vue === "tickets0" && c0) && !(vue === "tickets" && c0 && c0.id === "compagnie" && c0.applis.indexOf("tickets") >= 0) && !(COMPTA_SEULE && vue === "comptaAjout")) { vue = etat.vue = "accueil"; cadre = ""; }
     // Appli Compta seule (26.11) : elle ne montre que la Compta, sa page « Ajouter ou retirer » et le parcours Google. Un compte relié
     // dont la Compta n'est pas encore installée mène à cette page, jamais au tableau de bord d'Origami.
     if (COMPTA_SEULE && ((vue === "compta" && !cadre) || (vue !== "compta" && vue !== "comptaAjout" && vue !== "ajouter" && vue !== "relier"))) { vue = etat.vue = "comptaAjout"; cadre = ""; }
+    var natif = vue === "spectacle" && !COMPTA_SEULE && spectacleNatif(c0);
+    if (natif) cadre = "";
     if (cadre) ouvrirCadre(cadre);
     if (COMPTA_SEULE) { if (cadre && cadre.indexOf("compta@") === 0) comptaVeiller(c0.id); comptaSecours(); }
-    if (cadre === "diffusion") { moduleVoulu = APPLIS[vue].rubrique || ""; direModule(); }
-    if (cadre.indexOf("modules@") === 0) { modulesVoulu[c0.id] = APPLIS[vue].rubrique || ""; direModuleCompte(c0.id); }
+    if (cadre === "diffusion") { moduleVoulu = (vue === "spectacle" && spAncien.compagnie) || APPLIS[vue].rubrique || ""; direModule(); }
+    if (cadre.indexOf("modules@") === 0) { modulesVoulu[c0.id] = (vue === "spectacle" && spAncien[c0.id]) || APPLIS[vue].rubrique || ""; direModuleCompte(c0.id); }
     for (var id in cadres) cadres[id].hidden = id !== cadre;
     if (cadre) cadres[cadre].classList.remove("fond");
     accueil.hidden = vue !== "accueil";
@@ -5483,7 +5563,9 @@ p.aide-fine.lu { margin: 6px 0 0; }
     agendaZone.hidden = vue !== "agenda";
     repertoireZone.hidden = vue !== "repertoire" || !(window.OrigamiPartage || window.OrigamiRepertoire);
     fichiersZone.hidden = vue !== "fichiers" || !window.OrigamiFichiers;
-    page.hidden = !!cadre || vue === "accueil" || vue === "reglages" || vue === "agenda" || !repertoireZone.hidden || !fichiersZone.hidden;
+    spectacleZone.hidden = !natif;
+    if (!natif && window.OrigamiSpectacle) window.OrigamiSpectacle.cacher();
+    page.hidden = !!cadre || vue === "accueil" || vue === "reglages" || vue === "agenda" || !repertoireZone.hidden || !fichiersZone.hidden || natif;
     if (!cadre) attente.hidden = true;
     if (vue === "accueil") { dessinerAccueil(); (etat.compte === "tous" ? affiches() : [c0]).forEach(function (c) { releverSiVieux(c.id); if (grosse(c.id, "diffusion")) releverDiffusionSiVieux(c.id, 600000); }); }
     else if (vue === "reglages") { dessinerReglages(); (etat.compte === "tous" ? affiches() : [c0]).forEach(function (c) { releverSiVieux(c.id); if (grosse(c.id, "diffusion")) releverDiffusionSiVieux(c.id, 600000); }); }
@@ -5491,6 +5573,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     else if (vue === "comptaAjout") dessinerComptaAjout();
     else if (vue === "diffusion0") { dessinerDiffusion(); releverSiVieux(c0.id); releverDiffusionSiVieux(c0.id); }
     else if (vue === "agenda") { (etat.compte === "tous" ? affiches() : [c0]).forEach(function (c) { releverSiVieux(c.id); }); if (window.OrigamiAgenda) window.OrigamiAgenda.montrer(agendaZone, pontAgenda); else page.hidden = false, page.innerHTML = '<div class="info"><h1>Agenda</h1><p>L\'agenda n\'a pas pu se charger. Recharge la page.</p></div>'; }
+    else if (natif) window.OrigamiSpectacle.montrer(spectacleZone, pontSpectacle, c0.id, "pipeline");
     else if (vue === "fichiers") { if (window.OrigamiFichiers) window.OrigamiFichiers.montrer(fichiersZone, pontFichiers, c0 ? c0.id : ""); else page.innerHTML = '<div class="info"><h1>Fichiers</h1><p>Les fichiers n\'ont pas pu se charger. Recharge la page.</p></div>'; }
     else if (vue === "repertoire") { (etat.compte === "tous" ? affiches() : [c0]).forEach(function (c) { releverSiVieux(c.id); }); if (window.OrigamiPartage) window.OrigamiPartage.montrer(repertoireZone, pontPartage); else if (window.OrigamiRepertoire) window.OrigamiRepertoire.montrer(repertoireZone, pontRepertoire); else page.innerHTML = '<div class="info"><h1>Répertoire</h1><p>Le répertoire n\'a pas pu se charger. Recharge la page.</p></div>'; }
     else if (!cadre) {
@@ -5669,7 +5752,9 @@ p.aide-fine.lu { margin: 6px 0 0; }
       // 28.11 : Tickets (une seule appli) s'ouvre dans sa fenêtre sur le Mac, pour chaque compte.
       var fenV = d.vue === "tickets0" ? "tickets" : d.vue, deV = d.de || etat.compte;
       if ((deV === "compagnie" || fenV === "tickets") && ouvrirFenetre(fenV, deV)) return;
-      if (d.de) etat.compte = d.de; etat.vue = d.vue; montrer(); return;
+      if (d.de) etat.compte = d.de; etat.vue = d.vue;
+      if (d.vue === "spectacle") delete spAncien[etat.compte];   // l'écran d'Origami (essai), pas l'écran d'avant
+      montrer(); return;
     }
     if (d.frais) {
       // Le lien personnel est gardé dans la mémoire de cet appareil (là où la page Frais le cherche), il ne voyage pas dans l'adresse.
