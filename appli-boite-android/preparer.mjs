@@ -60,6 +60,9 @@ remplacer(HTML, "        var avant = ecrans[c.id] || {}; ecrans[c.id] = { le: Da
   "        var avant = ecrans[c.id] || {}; ecrans[c.id] = { le: Date.now(), url: c.url, jeton: c.jeton, taille: h.length, echecs: (avant.echecs || 0) + (avant.rate ? 1 : 0) }; garderEcrans();\n" +
   "        if (ANDROID) telPasserAuLocal(c);\n", 'premier écran gardé montré aussitôt');
 remplacer(HTML, "{ texte: 'Afficher dans le Finder',", "{ texte: ANDROID ? 'Tous les téléchargements' : 'Afficher dans le Finder',", 'fichier téléchargé : bouton du téléphone');
+// Appareil photo dans l'écran d'une boîte (scanner et « Photo » de l'éditeur, moteur 42) : chaque boîte est dans un cadre d'une autre
+// origine (bN.localhost), qui doit être autorisé à demander la caméra. Android demande ensuite la permission une fois.
+remplacer(HTML, "f.setAttribute('allow', 'clipboard-write');", "f.setAttribute('allow', 'clipboard-write; camera');", 'cadre de boîte : appareil photo permis');
 remplacer(HTML, "  notifDemarrer();\n  window.__notif = { tour: notifTour, cale: cale };",
   jsCoquille + "\n  notifDemarrer();\n  window.__notif = { tour: notifTour, cale: cale };", 'veille Android et adresses des écrans');
 
