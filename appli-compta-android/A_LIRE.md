@@ -18,3 +18,9 @@ fichier `Compta-Android.apk` (+ captures de l'essai sur téléphone virtuel).
 Pas de réduction du code (R8) : c'est elle qui avait fait planter la Boîte mail Android au démarrage (version 5).
 Aucun nouveau droit Google, aucun service en plus. Pas sur téléphone : fenêtre « Détacher » (elle s'ouvre à la place de l'écran),
 aperçu dans une autre fenêtre.
+
+**Plusieurs Comptas (28.11, page accueil .98+)** : la page d'accueil peut passer d'elle-même dans l'appli Compta seule
+(`/origami/accueil/?fenetre=compta`, même adresse github.io, permise par l'appli) quand d'autres Comptas sont connues de l'appareil.
+`coquille.js` y répond aussi à « Ouvrir dans Boîte mail » (et coupe la réponse de la page, qui ne connaît la Boîte mail que sur le Mac).
+Limite : dans l'appli Android, Google refuse la connexion « Continuer avec Google » (fenêtre ouverte dans le navigateur, elle ne revient pas) :
+une autre Compta s'ajoute en collant son adresse (Outils › Accès par code PIN › Copier l'adresse), puis son code PIN.

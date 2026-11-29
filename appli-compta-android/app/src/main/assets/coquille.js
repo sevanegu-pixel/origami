@@ -11,11 +11,12 @@
   var ID_GMAIL = /^[A-Za-z0-9_-]{6,40}$/;
   var ADRESSE = /^[^\s@"<>]{1,64}@[^\s@"<>]{1,120}$/;
   function installee() { try { return !!(window.ComptaTel && window.ComptaTel.boiteInstallee()); } catch (e) { return false; } }
+  // La Compta est dans un cadre de cette page : celui de la page d'accueil (#app), ou, depuis le 28.11 (plusieurs Comptas),
+  // un de ceux de l'appli Compta seule (accueil/?fenetre=compta, même adresse github.io).
   function deLaCompta(ev) {
     if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return false;
-    var cadre = document.getElementById("app"), w = ev.source;
-    if (!cadre) return false;
-    try { for (var i = 0; w && i < 6; i++) { if (w === cadre.contentWindow) return true; if (w === w.parent) break; w = w.parent; } } catch (e) {}
+    var w = ev.source;
+    try { for (var i = 0; w && i < 8; i++) { if (w.parent === window) return true; if (w === w.parent) break; w = w.parent; } } catch (e) {}
     return false;
   }
   function adresseBrouillon(d) {
@@ -29,8 +30,10 @@
     var d = ev.data;
     if (!d || typeof d !== "object" || !deLaCompta(ev)) return;
     function dire(m) { try { ev.source.postMessage(m, ev.origin); } catch (e) {} }
-    if (d.origami === "boite-demande") { dire({ origami: "boite", dispo: installee(), directe: false, liens: false }); return; }
+    // Réponse de l'appli seulement : la page (accueil/) répondrait « pas de Boîte mail » (elle ne la connaît que sur le Mac).
+    if (d.origami === "boite-demande") { ev.stopImmediatePropagation(); dire({ origami: "boite", dispo: installee(), directe: false, liens: false }); return; }
     if (d.origami === "boite-ouvrir") {
+      ev.stopImmediatePropagation();
       var n = typeof d.n === "number" ? d.n : 0, u = d.geste === "brouillon" ? adresseBrouillon(d) : "", ok = false;
       if (u) { try { ok = !!window.ComptaTel.ouvrirBoite(u); } catch (e) { ok = false; } }
       dire({ origami: ok ? "boite-ouverte" : "boite-refus", n: n });
