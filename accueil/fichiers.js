@@ -12,6 +12,11 @@
 //  - Ailleurs (navigateur, téléphone) : la réserve de l'appli (IndexedDB), 1 Go au plus.
 // Pour chaque fichier : « Sur l'appareil et en ligne » (réglage de départ) ou « En ligne seulement ».
 // La page Origami donne un pont (window.OrigamiFichiers.montrer(section, pont, compte)) ; rien d'autre ne sort de l'appareil.
+//
+// « Mes dossiers » (29.11, Sévane : « Administration compagnie », avec des classements dedans comme « Calendrier de création ») :
+// des dossiers à soi, hors des spectacles, dans le Drive du compte (« Origami › Fichiers »), par le moteur Origami du compte
+// (prises fichiers.*, moteur v20 et suivants). Ils se montrent comme un spectacle (d.mien) : mêmes lignes, même fiche, gardés de
+// même sur l'appareil, et sur le Mac rangés pareil (Compte › Dossier › Classement › fichier). Retirer = corbeille de Drive.
 (function () {
   "use strict";
   var P = null, racine = null;
@@ -27,6 +32,8 @@
   var MORCEAU = 8 * 1024 * 1024;   // morceau envoyé par la porte (8 Mo, comme « Gérer les fichiers » hors de Google)
   var SORTES = ["Dossier de présentation", "Fiche technique", "Photos", "Affiche", "Teaser", "Revue de presse", "CV"];
   var D = {};        // par compte : { projets, le, frais, panne, enCours, lu }
+  var DOS = {};      // par compte, mes dossiers : { arbre, frais, panne, enCours, vieux }
+  var MORCEAU_MIEN = 4 * 1024 * 1024;
   var G = {};        // gardés, par compte : { idFichier: { c: chemin sur le Mac, t: taille, m: repère de version, n: nom, s: spectacle, y: type } }
   var CHOIX = {};    // par compte : { idFichier: "ligne" } (en ligne seulement)
   var VUS = {};      // par compte : { idFichier: repère } (déjà gardé d'office une fois : un fichier retiré à la main n'est pas repris)
@@ -65,7 +72,7 @@
   function choix(cid) { if (!CHOIX[cid]) CHOIX[cid] = lireJ("origami_fichiers_choix@" + cid); return CHOIX[cid]; }
   function vus(cid) { if (!VUS[cid]) VUS[cid] = lireJ("origami_fichiers_vus@" + cid); return VUS[cid]; }
   function retenir(cid) { ecrireJ("origami_fichiers_garde@" + cid, gardes(cid)); ecrireJ("origami_fichiers_choix@" + cid, choix(cid)); ecrireJ("origami_fichiers_vus@" + cid, vus(cid)); }
-  function repere(d) { return String(d.misAJour || "") + "/" + String(d.taille || ""); }
+  function repere(d) { return String(d.misAJour || "") + "/" + String(d.taille || "") + (d.mien && d.empreinte ? "/" + d.empreinte : ""); }
   function garde(cid, d) { var g = d && d.fichierId ? gardes(cid)[d.fichierId] : null; return g || null; }
   function aJour(cid, d) { var g = garde(cid, d); return !!g && g.m === repere(d); }
   function totalGarde() { var t = 0; P.tousComptes().forEach(function (c) { var g = gardes(c.id); for (var k in g) t += Number(g[k].t) || 0; }); return t; }
@@ -116,7 +123,7 @@
     if (deja && deja.c) return deja.c;
     var nom = propre(d.fichierNom || nomServeur || d.nom), extS = (/\.[A-Za-z0-9]{1,8}$/.exec(String(nomServeur || "")) || [""])[0];
     if (!/\.[A-Za-z0-9]{1,8}$/.test(nom) && extS) nom += extS;
-    var dossier = propre(P.nomCompte(cid)) + "/" + propre(projet) + "/", pris = {}, g = gardes(cid);
+    var dossier = propre(P.nomCompte(cid)) + "/" + (d.mien ? propre(d.dossierNom) + "/" + (d.classementNom ? propre(d.classementNom) + "/" : "") : propre(projet) + "/"), pris = {}, g = gardes(cid);
     for (var k in g) if (k !== d.fichierId && g[k].c) pris[g[k].c.toLowerCase()] = 1;
     var ext = (/\.[A-Za-z0-9]{1,8}$/.exec(nom) || [""])[0], corps = nom.slice(0, nom.length - ext.length), essai = nom, n = 2;
     while (pris[(dossier + essai).toLowerCase()]) essai = corps + " (" + n++ + ")" + ext;
@@ -164,6 +171,7 @@
 
   // ---------- Les documents d'un compte ----------
   function charger(cid) {
+    chargerDos(cid);
     var d = D[cid] = D[cid] || { projets: null, le: 0, frais: 0, panne: "", enCours: false, lu: false };
     if (!d.lu) {
       d.lu = true;
@@ -205,9 +213,10 @@
   function voirPartage(depuis, src, cle) { F.form = null; F.choix = false; F.pris = {}; F.depuis = depuis; F.compte = src; F.spectacle = spectacleDe(cle || ""); F.raccourci = ""; F.doc = ""; F.cherche = ""; F.ecran = "liste"; F.fiche = false; viderApercu(); }
   function docsDe(p) { return (Array.isArray(p.documents) ? p.documents : []).filter(function (d) { return d && typeof d === "object" && d.nom; }); }
   function estCV(d) { return /^CV\s+–\s+\S/.test(String(d.nom || "")); }
-  function famille(d) { return String(d.famille || (estCV(d) ? "CV" : d.nom)); }
+  function famille(d) { if (d.mien) return String(d.famille || ""); return String(d.famille || (estCV(d) ? "CV" : d.nom)); }
   function variante(d) {
     var f = famille(d), n = String(d.nom);
+    if (d.mien) return n;
     if (estCV(d)) return n.replace(/^CV\s+–\s+/, "");
     return n === f ? "Version principale" : n.replace(new RegExp("^" + f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[–—-]\\s*"), "");
   }
@@ -218,7 +227,7 @@
   }
   function ceMois(d) { var q = quand(d.misAJour), a = new Date(); return !!q && q.getFullYear() === a.getFullYear() && q.getMonth() === a.getMonth(); }
   // Toutes les lignes du compte : { p: spectacle, d: document }
-  function lignes(cid) { var l = []; projets(cid).forEach(function (p) { docsDe(p).forEach(function (d) { l.push({ p: p, d: d }); }); }); return l; }
+  function lignes(cid) { var l = []; tousProjets(cid).forEach(function (p) { docsDe(p).forEach(function (d) { l.push({ p: p, d: d }); }); }); return l; }
   var RACCOURCIS = [
     ["joints", "Joints aux mails", function (cid, x) { return !!x.d.joindre && !!(x.d.fichierId || x.d.lien); }],
     ["mois", "Modifiés ce mois", function (cid, x) { return !!x.d.fichierId && ceMois(x.d); }],
@@ -231,7 +240,7 @@
     var cid = t.cid, d = t.d, fid = d.fichierId, morceaux = [], chemin = "", repris = false;
     progres[fid] = 0; majProgres(fid);
     function pas(debut) {
-      return P.porte(cid, "apercuMorceau", [fid, debut]).then(function (r) {
+      return (d.mien ? P.moteur(cid, "fichiers.lire", { id: fid, debut: debut }) : P.porte(cid, "apercuMorceau", [fid, debut])).then(function (r) {
         if (r && r.tropLourd) { lourds[fid] = 1; throw new Error("LOURD"); }
         if (!r || r.erreur || typeof r.base64 !== "string") throw new Error((r && r.erreur) || "Lecture impossible.");
         var total = Number(r.taille) || 0, fin = Number(r.fin) || 0, dernier = fin >= total;
@@ -300,7 +309,7 @@
       mettreEnFile(cid, x.p.nom, d, false);
     });
   }
-  function suite(cid) { connaitreMac().then(verifier).then(function () { if (D[cid] && D[cid].projets) garderDOffice(cid); dessiner(); }); }
+  function suite(cid) { connaitreMac().then(verifier).then(function () { if ((D[cid] && D[cid].projets) || (DOS[cid] && DOS[cid].arbre)) garderDOffice(cid); dessiner(); }); }
   function lireGarde(cid, d) {
     var g = garde(cid, d);
     if (!g) return Promise.reject(new Error("Ce fichier n'est plus sur " + ici() + "."));
@@ -327,7 +336,7 @@
 
   // ---------- Gestes ----------
   function choisie() { for (var i = 0; i < vueDocs.length; i++) if (cleDoc(vueDocs[i]) === F.doc) return vueDocs[i]; return null; }
-  function cleDoc(x) { return (x.p.id || x.p.nom) + "\n" + x.d.nom; }
+  function cleDoc(x) { return x.d.mien ? "@" + x.d.fichierId : (x.p.id || x.p.nom) + "\n" + x.d.nom; }
   // PDF et images : la visionneuse d'Origami (toutes les pages, zoom, pivoter) ; le reste, l'appli habituelle (28.11, Sévane).
   function visionneuse(d) { var s = sorte(d)[0]; return s === "PDF" || s === "IMG"; }
   function ouvrir(x, avecMac) {
@@ -454,6 +463,9 @@
     return h + occupe + souci + '<div class="f-gestes"><button class="bouton" data-f="form-annuler"' + (o.occupe ? " disabled" : "") + '>Annuler</button><button class="bouton fort" data-f="form-ok"' + (o.occupe || (!o.fichier && !classe) ? " disabled" : "") + ">" + (rempl ? "Envoyer" : classe ? "Créer" : "Ajouter") + "</button></div>";
   }
   function formOuvrir(genre, x) {
+    var pm = projetTous(F.compte, F.spectacle);
+    if (!F.depuis && !F.raccourci && pm && pm.mien && (genre === "ajouter" || genre === "classement")) return mienOuvrir(genre === "ajouter" ? "m-ajouter" : "m-classement");
+    if (genre === "ajouter" && !projets(F.compte).length) return;
     if (F.depuis) { P.avis("Ces fichiers sont partagés par " + P.nomCompte(F.compte) + " : ils se changent depuis ce compte-là.", true); return; }
     var cid = F.compte;
     var k0 = F.spectacle || ((projets(cid)[0] || {}).id || (projets(cid)[0] || {}).nom || "");
@@ -470,6 +482,7 @@
   }
   function formLancer() {
     var cid = F.compte, o = F.form; if (!o || o.occupe) return;
+    if (/^m-/.test(o.genre)) return mienLancer();
     if (o.genre === "deposer") return depotLancer();
     var p = projetDe(cid, o.spectacle);
     if (!p) { o.souci = "Choisis un spectacle."; dessiner(); return; }
@@ -544,6 +557,14 @@
     var l = Array.prototype.slice.call((ev.dataTransfer && ev.dataTransfer.files) || []).filter(function (f) { return f && f.size; });
     if (!l.length) { P.avis("Rien à ajouter : dépose des fichiers (pas un dossier).", true); return; }
     var z = cibleDepot(ev.target), cid = F.compte, k = F.spectacle;
+    // Mes dossiers : sur un fichier (le remplacer ou l'ajouter à côté), sur un classement (dedans), sur un dossier du volet, ou ailleurs.
+    var zd = z && z.getAttribute("data-depot"), xm = zd === "doc" ? vueDocs[+z.getAttribute("data-f-doc")] : null, pm = projetTous(cid, k);
+    if (zd === "rayon") { k = F.spectacle = z.getAttribute("data-f-spectacle"); F.raccourci = ""; pm = projetTous(cid, k); z = null; zd = ""; }
+    if ((xm && xm.d.mien) || ((!xm) && pm && pm.mien && !F.raccourci && !F.cherche)) {
+      if (xm) { F.spectacle = xm.p.id; return mienOuvrir("m-ajouter", { parent: xm.d.parent, fichiers: l, remplacable: { id: xm.d.fichierId, nom: xm.d.nom } }); }
+      return mienOuvrir("m-ajouter", { parent: zd === "classement" ? z.getAttribute("data-cl") : pm.did, fichiers: l });
+    }
+    if (zd === "rayon") return;
     if (z && z.getAttribute("data-depot") === "doc") {
       var x = vueDocs[+z.getAttribute("data-f-doc")]; if (!x) return;
       k = x.p.id || x.p.nom;
@@ -622,6 +643,200 @@
     if (t.id === "fNom") { o.nom = t.value; return true; }
     if (t.id === "fFichier") { o.fichier = t.files && t.files[0] ? t.files[0] : null; o.souci = ""; dessiner(); return true; }
     return false;
+  }
+
+  // ---------- Mes dossiers (29.11) : « Origami › Fichiers » dans le Drive du compte, par son moteur ----------
+  function mienPossible(cid) { return !!(P && P.moteur && P.moteurRelie && P.moteurRelie(cid)); }
+  function chargerDos(cid, force) {
+    var o = DOS[cid] = DOS[cid] || { arbre: null, frais: 0, panne: "", enCours: false, vieux: false };
+    if (!mienPossible(cid) || o.enCours || o.vieux) return;
+    if (!force && Date.now() - o.frais < 300000) return;
+    o.enCours = true;
+    P.moteur(cid, "fichiers.arbre", {}).then(function (r) {
+      o.arbre = r && typeof r === "object" && Array.isArray(r.dossiers) ? r : { racine: null, dossiers: [] }; o.panne = ""; o.frais = Date.now();
+    }, function (e) {
+      var m = message(e);
+      if (/demande inconnue/i.test(m)) o.vieux = true; else o.panne = m || "Pas de réponse.";
+      o.frais = Date.now() - 240000;
+    }).then(function () { o.enCours = false; dessiner(); if (o.arbre) suite(cid); });
+  }
+  function relireDos(cid) { var o = DOS[cid]; if (o) { o.frais = 0; o.enCours = false; } chargerDos(cid, true); }
+  function fichierMien(f, dos, cl) {
+    return { nom: String(f.nom || "Fichier"), famille: cl ? cl.nom : "", fichierId: f.id, fichierNom: String(f.nom || ""), type: f.type || "", taille: Number(f.taille) || 0, misAJour: f.modifie || "", empreinte: f.empreinte || "",
+      lienFichier: lienSur(f.lien), mien: true, dossierNom: dos.nom, classementNom: cl ? cl.nom : "", parent: cl ? cl.id : dos.id, dossierId: dos.id };
+  }
+  function mesProjets(cid) {
+    if (F.depuis) return [];
+    var o = DOS[cid], l = o && o.arbre && Array.isArray(o.arbre.dossiers) ? o.arbre.dossiers : [];
+    return l.filter(function (x) { return x && x.id && x.nom; }).map(function (x) {
+      var cls = (Array.isArray(x.classements) ? x.classements : []).filter(function (c) { return c && c.id && c.nom; });
+      var docs = (x.fichiers || []).map(function (f) { return fichierMien(f, x, null); });
+      cls.forEach(function (c) { (c.fichiers || []).forEach(function (f) { docs.push(fichierMien(f, x, c)); }); });
+      return { id: "dos:" + x.id, nom: x.nom, mien: true, did: x.id, lien: lienSur(x.lien), classements: cls.map(function (c) { return { id: c.id, nom: c.nom, lien: lienSur(c.lien) }; }), documents: docs };
+    });
+  }
+  function tousProjets(cid) { return projets(cid).concat(mesProjets(cid)); }
+  function projetTous(cid, k) { return tousProjets(cid).filter(function (y) { return (y.id || y.nom) === k; })[0] || null; }
+  function enfantsDe(p, id) { if (id === p.did) return docsDe(p).filter(function (d) { return !d.classementNom; }); return docsDe(p).filter(function (d) { return d.parent === id; }); }
+  function nomDe(p, id) { if (id === p.did) return p.nom; var c = p.classements.filter(function (x) { return x.id === id; })[0]; return c ? c.nom : ""; }
+  // Un fichier, un classement ou un dossier change de place ou de nom : la copie du Mac (ou de l'appareil) repart à la Corbeille et
+  // revient, rangée à sa nouvelle place, au prochain passage (« classés pareil »).
+  function remettre(cid, fids, jeter) {
+    var touche = false;
+    fids.forEach(function (fid) {
+      var g = gardes(cid)[fid]; if (!g) return;
+      touche = true;
+      (g.c && mac.ok ? natif("fichiers_retirer", { chemin: g.c }) : reserve("readwrite", function (s) { return s.delete(cid + "/" + fid); })).catch(function () {});
+      delete gardes(cid)[fid]; if (!jeter) delete vus(cid)[fid];
+    });
+    if (touche) retenir(cid);
+  }
+  // Envoi par morceaux de 4 Mo au moteur (chaque morceau réessayé trois fois).
+  function televerserMien(cid, parent, fichier, remplace, suivi) {
+    if (!fichier || !fichier.size) return Promise.reject(new Error("Ce fichier est vide."));
+    if (fichier.size > 500 * MO) return Promise.reject(new Error("Fichier trop lourd : 500 Mo au plus."));
+    var a = remplace ? { remplace: remplace, type: fichier.type || "", taille: fichier.size } : { parent: parent, nom: fichier.name, type: fichier.type || "", taille: fichier.size };
+    return P.moteur(cid, "fichiers.envoi", a).then(function (r) {
+      if (!r || !r.id) throw new Error("Google Drive n'a pas ouvert l'envoi. Réessaie.");
+      var pas = Math.min(Number(r.morceau) || MORCEAU_MIEN, MORCEAU_MIEN);
+      function envoyer(debut, essai) {
+        return lireBase64(fichier.slice(debut, Math.min(fichier.size, debut + pas))).then(function (b64) {
+          return P.moteur(cid, "fichiers.morceau", { id: r.id, debut: debut, base64: b64 });
+        }).then(function (m) {
+          if (!m) throw new Error("Pas de réponse.");
+          if (m.fini) return m.fichier || {};
+          var recu = Number(m.recu) || 0;
+          if (recu <= debut) throw new Error("Envoi interrompu.");
+          if (suivi) suivi(Math.min(99, Math.round(recu / fichier.size * 100)));
+          return envoyer(recu, 0);
+        }, function (e) {
+          if (essai < 2 && !/expiré|mal formé|refus/i.test(message(e))) return new Promise(function (ok) { setTimeout(ok, 1500 * (essai + 1)); }).then(function () { return envoyer(debut, essai + 1); });
+          throw e;
+        });
+      }
+      return envoyer(0, 0);
+    });
+  }
+  function mienOuvrir(genre, opts) {
+    var x = opts && opts.x;
+    if (x && x.p && x.p.mien) F.spectacle = x.p.id;
+    var cid = F.compte, p = projetTous(cid, F.spectacle);
+    if (genre === "m-dossier") F.form = { genre: genre, nom: "" };
+    else if (!p || !p.mien) return;
+    else if (genre === "m-classement") F.form = { genre: genre, did: p.did, nom: "" };
+    else if (genre === "m-ajouter") F.form = { genre: genre, did: p.did, parent: (opts && opts.parent) || p.did, fichiers: (opts && opts.fichiers) || [], remplacable: opts && opts.remplacable, choix: opts && opts.remplacable ? "remplacer" : "ajouter" };
+    else if (genre === "m-renommer") F.form = { genre: genre, id: opts.id, quoi: opts.quoi, ancien: opts.nom, nom: opts.nom };
+    else if (genre === "m-deplacer") F.form = { genre: genre, id: x.d.fichierId, ancien: x.d.nom, vers: x.d.parent, de: x.d.parent };
+    else if (genre === "m-retirer") F.form = { genre: genre, id: opts.id, quoi: opts.quoi, ancien: opts.nom, fids: opts.fids || [] };
+    else if (genre === "m-remplacer") F.form = { genre: genre, id: x.d.fichierId, ancien: x.d.nom, fichiers: [] };
+    F.fiche = true; dessiner();
+    var c = document.getElementById(genre === "m-dossier" || genre === "m-classement" || genre === "m-renommer" ? "fNom" : genre === "m-remplacer" ? "fFichiers" : "");
+    if (c) { try { c.focus(); if (c.select) c.select(); } catch (e) {} if (genre === "m-remplacer") try { c.click(); } catch (e) {} }
+  }
+  function dessinerMien(cid) {
+    var o = F.form, p = projetTous(cid, F.spectacle), titre = "", sous = "", h = "", bouton = "OK", pret = true;
+    var choixLieux = function (sel, sauf) {
+      if (!p) return "";
+      var l = [[p.did, p.nom + " (directement dans le dossier)"]].concat(p.classements.map(function (c) { return [c.id, p.nom + " › " + c.nom]; }));
+      return '<label class="f-champ">' + (sauf ? "Vers" : "Où le ranger") + '<select id="fLieu">' + l.map(function (y) { return '<option value="' + texte(y[0]) + '"' + (y[0] === sel ? " selected" : "") + (y[0] === sauf ? " disabled" : "") + ">" + texte(y[1]) + "</option>"; }).join("") + "</select></label>";
+    };
+    var nf = (o.fichiers || []).length, liste = nf ? '<p class="f-doux">' + (nf === 1 ? texte(o.fichiers[0].name) + " · " + poids(o.fichiers[0].size) : nf + " fichiers · " + poids(o.fichiers.reduce(function (t, f) { return t + f.size; }, 0))) + "</p>" : "";
+    if (o.genre === "m-dossier") { titre = "Nouveau dossier"; sous = "Dans ton Drive, « Origami › Fichiers »"; h = '<label class="f-champ">Nom du dossier<input id="fNom" type="text" value="' + texte(o.nom) + '" placeholder="Administration compagnie, Subventions…" autocomplete="off"></label><p class="f-doux">Tu pourras y faire des classements, comme « Calendrier de création ».</p>'; bouton = "Créer"; }
+    else if (o.genre === "m-classement") { titre = "Nouveau classement"; sous = p ? p.nom : ""; h = '<label class="f-champ">Nom du classement<input id="fNom" type="text" value="' + texte(o.nom) + '" placeholder="Calendrier de création, Contrats…" autocomplete="off"></label>'; bouton = "Créer"; }
+    else if (o.genre === "m-renommer") { titre = "Renommer"; sous = o.ancien; h = '<label class="f-champ">Nouveau nom<input id="fNom" type="text" value="' + texte(o.nom) + '" autocomplete="off"></label>' + (o.quoi !== "fichier" ? '<p class="f-doux">Dans Drive aussi. Sur ' + ici() + ", ses fichiers se rangent sous le nouveau nom.</p>" : ""); bouton = "Renommer"; }
+    else if (o.genre === "m-deplacer") { titre = "Déplacer"; sous = o.ancien; h = choixLieux(o.vers, o.de); bouton = "Déplacer"; pret = o.vers && o.vers !== o.de; }
+    else if (o.genre === "m-retirer") {
+      titre = "Mettre à la corbeille"; sous = o.ancien; bouton = "Mettre à la corbeille";
+      h = '<p style="margin-top:12px">' + (o.quoi === "fichier" ? "« " + texte(o.ancien) + " » va dans la corbeille de ton Drive." : (o.quoi === "dossier" ? "Le dossier" : "Le classement") + " « " + texte(o.ancien) + " » va dans la corbeille de ton Drive, avec " + (o.fids.length ? (o.fids.length > 1 ? "ses " + o.fids.length + " fichiers" : "son fichier") : "tout ce qu'il contient") + ".") + "</p>";
+      h += '<p class="f-doux">Tu peux l\'en ressortir pendant 30 jours (Drive, « Corbeille »).' + (o.fids.some(function (f) { return gardes(cid)[f]; }) ? " La copie sur " + ici() + (mac.ok ? " part dans la Corbeille du Mac." : " est retirée.") : "") + "</p>";
+    }
+    else if (o.genre === "m-remplacer") { titre = "Remplacer le fichier"; sous = o.ancien; h = '<label class="f-champ">Nouveau fichier<input id="fFichiers" type="file"></label>' + liste + '<p class="f-doux">L\'ancienne version reste dans les versions du fichier, dans Drive. Le lien ne change pas.</p>'; bouton = "Envoyer"; pret = nf === 1; }
+    else if (o.genre === "m-ajouter") {
+      titre = nf ? (nf === 1 ? texte(o.fichiers[0].name) : nf + " fichiers") : "Ajouter des fichiers"; sous = p ? p.nom : "";
+      if (o.remplacable && nf === 1) h += '<div class="f-choix-depot" role="radiogroup"><label class="f-option"><input type="radio" name="fMien" value="remplacer"' + (o.choix === "remplacer" ? " checked" : "") + "> <span>Remplacer « " + texte(o.remplacable.nom) + " »<small>Nouvelle version au même lien. L'ancienne reste dans ses versions.</small></span></label><label class=\"f-option\"><input type=\"radio\" name=\"fMien\" value=\"ajouter\"" + (o.choix === "ajouter" ? " checked" : "") + "> <span>L'ajouter à côté<small>Un fichier de plus, sous son nom.</small></span></label></div>";
+      if (!(o.remplacable && nf === 1 && o.choix === "remplacer")) h += choixLieux(o.parent);
+      h += '<label class="f-champ">Fichiers<input id="fFichiers" type="file" multiple></label>' + liste;
+      bouton = nf > 1 ? "Ranger les " + nf + " fichiers" : "Ajouter"; pret = nf > 0;
+    }
+    var occupe = o.occupe ? '<p class="f-doux f-cours" role="status">' + texte(o.occupe) + (o.pct != null ? " " + o.pct + " %" : "") + "</p>" : "";
+    return '<div class="f-tete"><button class="f-icone" data-f="form-annuler" aria-label="Annuler">' + ICO.retour + "</button><div><h2>" + titre + "</h2><p>" + texte(sous) + "</p></div></div>" + h + occupe + (o.souci ? '<p class="f-souci" role="alert">' + texte(o.souci) + "</p>" : "") +
+      '<div class="f-gestes"><button class="bouton" data-f="form-annuler"' + (o.occupe ? " disabled" : "") + '>Annuler</button><button class="bouton fort" data-f="form-ok"' + (o.occupe || !pret ? " disabled" : "") + ">" + bouton + "</button></div>";
+  }
+  function mienSaisie(t) {
+    var o = F.form; if (!o || !/^m-/.test(o.genre)) return false;
+    if (t.id === "fNom") { o.nom = t.value; return true; }
+    if (t.id === "fLieu") { if (o.genre === "m-deplacer") o.vers = t.value; else o.parent = t.value; dessiner(); return true; }
+    if (t.name === "fMien") { o.choix = t.value; dessiner(); return true; }
+    if (t.id === "fFichiers") { o.fichiers = Array.prototype.slice.call(t.files || []).filter(function (f) { return f && f.size; }); if (o.genre === "m-remplacer") o.fichiers = o.fichiers.slice(0, 1); o.souci = ""; dessiner(); return true; }
+    return false;
+  }
+  function mienLancer() {
+    var cid = F.compte, o = F.form, p = projetTous(cid, F.spectacle);
+    if (!o || o.occupe) return;
+    o.souci = "";
+    function rate(e) { o.occupe = ""; o.pct = null; o.souci = message(e) || "Ça n'a pas abouti."; dessiner(); }
+    function fini(dire, k, fid) { F.form = null; P.avis(dire); if (k) { F.spectacle = k; F.raccourci = ""; } F.doc = fid && k ? "@" + fid : ""; F.fiche = !!fid; relireDos(cid); dessiner(); }
+    function suivi(n) { o.pct = n; var z = racine.querySelector(".f-cours"); if (z) z.textContent = o.occupe + " " + n + " %"; }
+    var nom = String(o.nom || "").trim();
+    if (o.genre === "m-dossier" || o.genre === "m-classement") {
+      if (!nom) { o.souci = "Donne un nom."; dessiner(); return; }
+      o.occupe = "Je crée…"; dessiner();
+      return P.moteur(cid, "fichiers.dossier", o.genre === "m-dossier" ? { nom: nom } : { nom: nom, parent: o.did }).then(function (r) {
+        fini(r && r.deja ? "« " + r.nom + " » existait déjà : le voici." : (o.genre === "m-dossier" ? "Dossier" : "Classement") + " « " + ((r && r.nom) || nom) + " » créé.", o.genre === "m-dossier" ? "dos:" + r.id : F.spectacle);
+      }, rate);
+    }
+    if (o.genre === "m-renommer") {
+      if (!nom) { o.souci = "Donne un nom."; dessiner(); return; }
+      if (nom === o.ancien) { F.form = null; dessiner(); return; }
+      o.occupe = "Je renomme…"; dessiner();
+      return P.moteur(cid, "fichiers.renommer", { id: o.id, nom: nom }).then(function () {
+        if (o.quoi !== "fichier" && p) remettre(cid, (o.quoi === "dossier" ? docsDe(p) : enfantsDe(p, o.id)).map(function (d) { return d.fichierId; }));
+        fini("Renommé.", F.spectacle, o.quoi === "fichier" ? o.id : "");
+      }, rate);
+    }
+    if (o.genre === "m-deplacer") {
+      if (!o.vers || o.vers === o.de) return;
+      o.occupe = "Je déplace…"; dessiner();
+      return P.moteur(cid, "fichiers.deplacer", { id: o.id, vers: o.vers }).then(function () { remettre(cid, [o.id]); fini("Rangé dans « " + nomDe(p, o.vers) + " ».", F.spectacle, o.id); }, rate);
+    }
+    if (o.genre === "m-retirer") {
+      o.occupe = "Je mets à la corbeille…"; dessiner();
+      return P.moteur(cid, "fichiers.retirer", { id: o.id, confirme: o.quoi !== "fichier" }).then(function () {
+        remettre(cid, o.fids, true);
+        if (o.quoi === "dossier") F.spectacle = "";
+        fini("« " + o.ancien + " » est dans la corbeille de ton Drive (30 jours).", o.quoi === "dossier" ? "" : F.spectacle, "");
+      }, rate);
+    }
+    var l = (o.fichiers || []).slice();
+    if (!l.length) { o.souci = "Choisis un fichier."; dessiner(); return; }
+    var remp = o.genre === "m-remplacer" ? o.id : o.remplacable && l.length === 1 && o.choix === "remplacer" ? o.remplacable.id : "";
+    var faits = 0, dernier = "";
+    l.reduce(function (s, f, i) {
+      return s.then(function () {
+        o.occupe = l.length > 1 ? "Envoi " + (i + 1) + " sur " + l.length + "…" : "Envoi…"; o.pct = 0; dessiner();
+        return televerserMien(cid, o.parent, f, remp, suivi).then(function (r) { faits++; dernier = (r && r.id) || ""; });
+      });
+    }, Promise.resolve()).then(function () {
+      fini(remp ? "Nouvelle version envoyée. L'ancienne reste dans Drive." : faits > 1 ? faits + " fichiers rangés dans « " + nomDe(p, o.parent) + " »." : "Rangé dans « " + nomDe(p, o.parent) + " ».", F.spectacle, faits === 1 ? (remp || dernier) : "");
+    }, function (e) {
+      o.fichiers = l.slice(faits); if (faits) relireDos(cid);
+      rate(new Error((faits ? faits + " fichier(s) rangé(s), puis : " : "") + (message(e) || "Ça n'a pas abouti.")));
+    });
+  }
+  function dessinerListeMienne(cid, p) {
+    var h = '<div class="f-dos-tete"><strong>' + texte(p.nom) + "</strong><span>" + pic("m-renommer-dos", "renommer", "Renommer ce dossier") + (p.lien ? pic("m-drive-dos", "drive", "Ouvrir dans Drive") : "") + pic("m-retirer-dos", "corbeille", "Mettre ce dossier à la corbeille") + "</span></div>";
+    h += '<div class="f-classer"><button class="lien" data-f="m-classement">' + ICO.plus + " Nouveau classement</button></div>";
+    var directs = enfantsDe(p, p.did);
+    if (!directs.length && !p.classements.length) h += '<p class="f-vide">Ce dossier est vide. Dépose des fichiers ici, ou « Ajouter un fichier ».</p>';
+    function rangs(l) { l.forEach(function (d) { vueDocs.push({ p: p, d: d }); h += ligneDoc(cid, vueDocs[vueDocs.length - 1], vueDocs.length - 1, false, false); }); }
+    if (directs.length) { h += '<h3 class="f-famille" data-depot="classement" data-cl="' + texte(p.did) + '"><span>Dans le dossier</span>' + pic("m-dans", "plus", "Ajouter un fichier dans le dossier", ' data-cl="' + texte(p.did) + '"').replace('f-pic"', 'f-pic petit"') + "</h3>"; rangs(directs); }
+    p.classements.forEach(function (c) {
+      var l = enfantsDe(p, c.id), a = ' data-cl="' + texte(c.id) + '"';
+      h += '<h3 class="f-famille" data-depot="classement"' + a + "><span>" + texte(c.nom) + '</span><span class="f-famille-pics">' + [pic("m-renommer-cl", "renommer", "Renommer « " + c.nom + " »", a), pic("m-retirer-cl", "corbeille", "Mettre « " + c.nom + " » à la corbeille", a), pic("m-dans", "plus", "Ajouter un fichier dans « " + c.nom + " »", a)].join("").replace(/f-pic"/g, 'f-pic petit"') + "</span></h3>";
+      if (!l.length) h += '<p class="f-doux f-vide-cl">Vide : dépose des fichiers sur ce titre, ou son « + ».</p>';
+      rangs(l);
+    });
+    return h;
   }
 
   // ---------- Largeur des colonnes (28.11, Sévane : « gérer la largeur de chacune des choses », comme dans la Boîte mail) ----------
@@ -727,7 +942,9 @@
     copie: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10M7.5 10.5l4.5 4.5 4.5-4.5M5 19.5h14"/></svg>',
     remplacer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5v-10M7.5 13.5L12 9l4.5 4.5M5 4.5h14"/></svg>',
     renommer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1-4.5L15.5 5l3.5 3.5-10 10z"/><path d="M13 7.5l3.5 3.5"/></svg>',
-    variante: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>'
+    variante: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>',
+    corbeille: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6"/></svg>',
+    deplacer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>'
   };
   function pic(f, ico, titre, plus) { return '<button class="f-pic" data-f="' + f + '"' + (plus || "") + ' title="' + texte(titre) + '" aria-label="' + texte(titre) + '">' + ICO[ico] + "</button>"; }
   function etatLigne(cid, d) {
@@ -758,8 +975,9 @@
       l.forEach(function (x) { vueDocs.push(x); h += ligneDoc(cid, x, vueDocs.length - 1, true, true); });
       return h;
     }
-    var p = projets(cid).filter(function (y) { return (y.id || y.nom) === F.spectacle; })[0];
-    if (!p) return '<p class="f-vide">Choisis un spectacle.</p>';
+    var p = projetTous(cid, F.spectacle);
+    if (!p) return '<p class="f-vide">Choisis un spectacle ou un dossier.</p>';
+    if (p.mien) return dessinerListeMienne(cid, p);
     var ordre = [], par = {};
     docsDe(p).forEach(function (d) { var f = famille(d); if (!par[f]) { par[f] = []; ordre.push(f); } par[f].push(d); });
     ordre.sort(function (a, b) { return (a === "CV") - (b === "CV"); });
@@ -775,9 +993,9 @@
     var x = choisie();
     if (!x) return '<div class="f-fiche-vide"><p>Choisis un fichier pour le voir ici.</p></div>';
     var d = x.d, s = sorte(d), g = garde(cid, d), ok = aJour(cid, d), enLigne = choix(cid)[d.fichierId] === "ligne", nv = Array.isArray(d.versions) ? d.versions.length : 0, lien = lienSur(d.lienFichier || d.lien);
-    var titre = famille(d) === d.nom || estCV(d) ? d.nom : famille(d) + ", " + variante(d).toLowerCase();
+    var titre = d.mien || famille(d) === d.nom || estCV(d) ? d.nom : famille(d) + ", " + variante(d).toLowerCase();
     var sous = d.fichierId ? [d.fichierNom || "fichier", d.taille ? poids(d.taille) : "", d.misAJour ? "mis à jour le " + jourLong(d.misAJour) : ""].filter(Boolean).join(" · ") : d.lien ? "Lien : " + String(d.lien).replace(/^https?:\/\//, "").slice(0, 60) : "Aucun fichier pour l'instant";
-    var h = '<div class="f-tete">' + (petit() || largeur === "moyen" ? '<button class="f-icone" data-f="fermer-fiche" aria-label="Revenir à la liste">' + ICO.retour + "</button>" : "") + '<span class="f-sorte grand ' + s[1] + '">' + s[0] + '</span><div><h2>' + texte(titre) + "</h2><p>" + texte(x.p.nom) + " · " + texte(sous) + "</p></div></div>";
+    var h = '<div class="f-tete">' + (petit() || largeur === "moyen" ? '<button class="f-icone" data-f="fermer-fiche" aria-label="Revenir à la liste">' + ICO.retour + "</button>" : "") + '<span class="f-sorte grand ' + s[1] + '">' + s[0] + '</span><div><h2>' + texte(titre) + "</h2><p>" + texte(x.p.nom + (d.classementNom ? " \u203a " + d.classementNom : "")) + " · " + texte(sous) + "</p></div></div>";
     // 28.11 (Sévane : « ces boutons pourraient être plus petits, faits avec des pictogrammes ») : une rangée de pictogrammes, le nom au survol.
     var visible = d.fichierId && visionneuse(d);
     h += '<div class="f-pics" role="toolbar" aria-label="Gestes sur ce fichier">';
@@ -787,9 +1005,16 @@
     if (d.fichierId && lien) h += pic("drive", "drive", "Ouvrir dans Drive");
     if (d.fichierId) h += pic("copie", "copie", mac.ok && ok ? "Enregistrer une copie…" : "Télécharger");
     h += '<span class="f-pics-trait" aria-hidden="true"></span>';
-    h += pic("remplacer", "remplacer", d.fichierId ? "Remplacer par une nouvelle version (l'ancienne est gardée)" : "Choisir le fichier");
-    h += pic("renommer", "renommer", "Renommer");
-    if (!estCV(d)) h += pic("variante", "variante", "Ajouter une variante (autre langue, autre format…)");
+    if (d.mien) {
+      h += pic("m-remplacer", "remplacer", "Remplacer par une nouvelle version (l'ancienne reste dans Drive)");
+      h += pic("m-renommer", "renommer", "Renommer");
+      h += pic("m-deplacer", "deplacer", "Ranger ailleurs (autre classement)");
+      h += pic("m-retirer", "corbeille", "Mettre à la corbeille de Drive");
+    } else {
+      h += pic("remplacer", "remplacer", d.fichierId ? "Remplacer par une nouvelle version (l'ancienne est gardée)" : "Choisir le fichier");
+      h += pic("renommer", "renommer", "Renommer");
+      if (!estCV(d)) h += pic("variante", "variante", "Ajouter une variante (autre langue, autre format…)");
+    }
     h += "</div>";
     if (mac.ok && g && g.c) { var nomMac = g.c.slice(g.c.lastIndexOf("/") + 1); if (nomMac && nomMac !== (d.fichierNom || "")) h += '<p class="f-doux">Sur ce Mac, il s\'appelle « ' + texte(nomMac) + " ».</p>"; }
     if (d.fichierId) {
@@ -804,7 +1029,8 @@
     if (d.parDefaut) infos.push("Version par défaut");
     if (nv) infos.push(nv + (nv > 1 ? " anciennes versions" : " ancienne version"));
     if (infos.length) h += '<p class="f-infos">' + infos.map(texte).join(" · ") + "</p>";
-    if (!F.depuis) h += blocPartage(cid, [x]);
+    if (d.mien) {}
+    else if (!F.depuis) h += blocPartage(cid, [x]);
     else h += '<p class="f-infos">Partagé par ' + texte(P.nomCompte(cid)) + "</p>";
     h += '<div class="f-apercu"></div>';
     return h;
@@ -863,19 +1089,32 @@
     if (!racine || racine.hidden || !P) return;
     var cid = F.compte, d = D[cid], ps = projets(cid);
     if (!cid) { racine.innerHTML = '<div class="f-info"><h1>Fichiers</h1><p>Choisis un compte dans le volet pour voir les fichiers de ses spectacles.</p></div>'; return; }
-    if ((!d || !d.projets) && !F.depuis && partagesRecus(cid).length) { d = D[cid] = d || { projets: null, le: 0, frais: 0, panne: "", enCours: false, lu: false }; ps = []; }   // rien à lui, mais des fichiers partagés avec lui
+    var dosOk = !F.depuis && DOS[cid] && DOS[cid].arbre;
+    if ((!d || !d.projets) && !F.depuis && (partagesRecus(cid).length || dosOk)) { d = D[cid] = d || { projets: null, le: 0, frais: 0, panne: "", enCours: false, lu: false }; ps = []; }   // rien à lui, mais des fichiers partagés avec lui
     else if (!d || !d.projets) {
       var acces = d && /ACCES/.test(d.panne);
       racine.innerHTML = '<div class="f-info"><h1>Fichiers</h1>' + (F.depuis ? '<p>Partagés par ' + texte(P.nomCompte(cid)) + ' · <button class="lien" data-f="retour-partage">Revenir à ' + texte(P.nomCompte(F.depuis)) + "</button></p>" : "") + (d && d.panne ? "<p>" + (acces ? "Les fichiers viennent de Spectacle. Ouvre Spectacle une fois sur cet appareil, puis reviens ici." : "Les fichiers n'ont pas pu être lus : " + texte(d.panne)) + '</p><div class="f-gestes">' + (acces ? '<button class="bouton fort" data-f="spectacle">Ouvrir Spectacle</button>' : '<button class="bouton fort" data-f="relire">Réessayer</button>') + "</div>" : '<p class="f-doux">Lecture des fichiers…</p>') + "</div>";
       return;
     }
-    if (!F.raccourci && !ps.some(function (p) { return (p.id || p.nom) === F.spectacle; })) F.spectacle = ps.length ? (ps[0].id || ps[0].nom) : "";
+    var ms = mesProjets(cid), tp = ps.concat(ms);
+    var attendu = /^dos:/.test(F.spectacle) && DOS[cid] && DOS[cid].enCours;   // un dossier qu'on vient de créer : la liste arrive
+    if (!F.raccourci && !attendu && !tp.some(function (p) { return (p.id || p.nom) === F.spectacle; })) F.spectacle = tp.length ? (tp[0].id || tp[0].nom) : "";
     var tous = lignes(cid), defile = (racine.querySelector(".f-rangs") || {}).scrollTop || 0, foyer = document.activeElement && document.activeElement.id === "fCherche", pos = foyer ? document.activeElement.selectionStart : 0;
     // Panneau de gauche : les spectacles et les raccourcis
     var g = '<aside class="f-panneau f-rayons"><h1>Fichiers</h1><div class="f-rayons-liste">';
     if (F.depuis) g += '<button class="f-rayon f-retour" data-f="retour-partage"><span>\u2039 ' + texte(P.nomCompte(F.depuis)) + '</span></button><h2>Partagés par ' + texte(P.nomCompte(cid)) + "</h2>";
     ps.forEach(function (p) { var k = p.id || p.nom; g += '<button class="f-rayon"' + (!F.raccourci && F.spectacle === k ? ' aria-current="true"' : "") + ' data-f-spectacle="' + texte(k) + '"><span>' + texte(p.nom) + "</span><small>" + docsDe(p).length + "</small></button>"; });
-    if (!ps.length) g += '<p class="f-doux" style="padding:0 10px">' + (F.depuis ? "Plus rien n'est partagé avec ce compte." : "Aucun spectacle pour l'instant.") + "</p>";
+    if (!ps.length && d.projets) g += '<p class="f-doux" style="padding:0 10px">' + (F.depuis ? "Plus rien n'est partagé avec ce compte." : "Aucun spectacle pour l'instant.") + "</p>";
+    else if (!d.projets) g += '<p class="f-doux f-pas-lus">' + (d.panne ? 'Spectacles pas lus. <button class="lien" data-f="relire">Réessayer</button>' : "Lecture des spectacles…") + "</p>";
+    // Mes dossiers (29.11)
+    var od = DOS[cid];
+    if (!F.depuis && mienPossible(cid) && od && (od.arbre || od.vieux || od.panne)) {
+      g += '<h2 class="f-h2-dos"><span>Mes dossiers</span>' + (od.vieux ? "" : '<button class="f-pic petit" data-f="m-dossier" title="Nouveau dossier" aria-label="Nouveau dossier">' + ICO.plus + "</button>") + "</h2>";
+      ms.forEach(function (p) { g += '<button class="f-rayon f-rayon-dos"' + (!F.raccourci && F.spectacle === p.id ? ' aria-current="true"' : "") + ' data-f-spectacle="' + texte(p.id) + '" data-depot="rayon"><span>' + texte(p.nom) + "</span><small>" + docsDe(p).length + "</small></button>"; });
+      if (od.vieux) g += '<p class="f-doux f-pas-lus">Tes propres dossiers arrivent avec la prochaine mise à jour d\'Origami de ce compte.</p>';
+      else if (od.panne && !od.arbre) g += '<p class="f-doux f-pas-lus">Pas lus : ' + texte(od.panne) + ' <button class="lien" data-f="m-relire">Réessayer</button></p>';
+      else if (!ms.length || largeur !== "large") g += '<button class="f-rayon f-nouveau-dos" data-f="m-dossier"><span>' + ICO.plus + " Nouveau dossier</span></button>";
+    }
     var recus = F.depuis ? [] : partagesRecus(cid), vusR = {};
     if (recus.length) {
       g += "<h2>Partagés avec ce compte</h2>";
@@ -893,10 +1132,10 @@
     if (F.ecran === "mac") m = poignee(1) + '<section class="f-panneau f-large-mac">' + dessinerMac() + "</section>";
     else {
       var corps = dessinerListe(cid), frais = d.enCours ? "Mise à jour…" : d.panne ? "Liste gardée sur l'appareil (pas de réponse en ligne)." : "";
-      m = poignee(1) + '<section class="f-panneau f-liste"><div class="f-outils"><label class="f-cherche">' + ICO.cherche + '<input id="fCherche" type="search" placeholder="Chercher un fichier" autocomplete="off" value="' + texte(F.cherche) + '"></label><button class="bouton fort" data-f="ajouter" title="Ajouter un fichier à un spectacle"' + (ps.length ? "" : " disabled") + '>' + ICO.plus + (petit() ? "" : "<span>Ajouter un fichier</span>") + "</button>" + (!F.depuis && P.partageCibles && P.partageCibles(cid).length ? '<button class="bouton' + (F.choix ? " fort" : "") + '" data-f="choisir" title="Choisir plusieurs fichiers pour les partager">' + (F.choix ? "Fini" : "Choisir") + "</button>" : "") + "</div>" +
+      m = poignee(1) + '<section class="f-panneau f-liste"><div class="f-outils"><label class="f-cherche">' + ICO.cherche + '<input id="fCherche" type="search" placeholder="Chercher un fichier" autocomplete="off" value="' + texte(F.cherche) + '"></label><button class="bouton fort" data-f="ajouter" title="Ajouter un fichier"' + (tp.length ? "" : " disabled") + '>' + ICO.plus + (petit() ? "" : "<span>Ajouter un fichier</span>") + "</button>" + (!F.depuis && P.partageCibles && P.partageCibles(cid).length ? '<button class="bouton' + (F.choix ? " fort" : "") + '" data-f="choisir" title="Choisir plusieurs fichiers pour les partager">' + (F.choix ? "Fini" : "Choisir") + "</button>" : "") + "</div>" +
         (mac.ancienne ? '<p class="f-bandeau">Pour garder les fichiers dans un dossier du Finder, mets à jour l\'appli Origami : <button class="lien" data-f="applis">Applis, « Sur ce Mac »</button>.</p>' : "") +
         '<div class="f-rangs">' + corps + "</div>" + (F.choix ? '<div class="f-lot">' + (pris().length ? blocPartage(cid, pris(), true) : '<p class="f-doux">Touche les fichiers à partager ensemble.</p>') + "</div>" : "") + (frais ? '<p class="f-frais">' + frais + "</p>" : "") + "</section>" +
-        poignee(2) + '<section class="f-panneau f-fiche' + (F.fiche && (choisie() || F.form) ? " montree" : "") + '">' + (F.form ? (F.form.genre === "deposer" ? dessinerDepot(cid) : dessinerForm(cid)) : dessinerFiche(cid)) + "</section>";
+        poignee(2) + '<section class="f-panneau f-fiche' + (F.fiche && (choisie() || F.form) ? " montree" : "") + '">' + (F.form ? (/^m-/.test(F.form.genre) ? dessinerMien(cid) : F.form.genre === "deposer" ? dessinerDepot(cid) : dessinerForm(cid)) : dessinerFiche(cid)) + "</section>";
     }
     racine.innerHTML = '<div class="f-zone ' + largeur + (F.ecran === "mac" ? " ecran-mac" : "") + '"' + largeursCss() + ">" + g + m + "</div>";
     var r = racine.querySelector(".f-rangs"); if (r) r.scrollTop = defile;
@@ -928,6 +1167,23 @@
       case "choix": if (x) reglerChoix(x, d.v === "ligne" ? "ligne" : "ici"); break;
       case "spectacle": P.ouvrirVue(cid, "spectacle"); break;
       case "ajouter": formOuvrir("ajouter"); break;
+      case "m-dossier": mienOuvrir("m-dossier"); break;
+      case "m-classement": mienOuvrir("m-classement"); break;
+      case "m-dans": mienOuvrir("m-ajouter", { parent: d.cl }); break;
+      case "m-relire": relireDos(cid); dessiner(); break;
+      case "m-remplacer": case "m-deplacer": if (x && x.d.mien) mienOuvrir(d.f, { x: x }); break;
+      case "m-renommer": if (x && x.d.mien) mienOuvrir("m-renommer", { x: x, id: x.d.fichierId, quoi: "fichier", nom: x.d.nom }); break;
+      case "m-retirer": if (x && x.d.mien) mienOuvrir("m-retirer", { x: x, id: x.d.fichierId, quoi: "fichier", nom: x.d.nom, fids: [x.d.fichierId] }); break;
+      case "m-renommer-dos": case "m-retirer-dos": case "m-drive-dos": case "m-renommer-cl": case "m-retirer-cl": {
+        var pd = projetTous(cid, F.spectacle); if (!pd || !pd.mien) break;
+        var cl = d.cl ? pd.classements.filter(function (c) { return c.id === d.cl; })[0] : null;
+        if (d.f === "m-drive-dos") { P.dehors(pd.lien); break; }
+        if (/-cl$/.test(d.f) && !cl) break;
+        var cible = cl ? { id: cl.id, quoi: "classement", nom: cl.nom } : { id: pd.did, quoi: "dossier", nom: pd.nom };
+        cible.fids = (cl ? enfantsDe(pd, cl.id) : docsDe(pd)).map(function (y) { return y.fichierId; });
+        mienOuvrir(/renommer/.test(d.f) ? "m-renommer" : "m-retirer", cible);
+        break;
+      }
       case "classement": formOuvrir("classement"); break;
       case "dans": formOuvrir("dans", d.famille); break;
       case "applis": P.ouvrirVue(cid, "applis"); break;
@@ -949,14 +1205,14 @@
       case "retirer": b.disabled = true; retirer(d.c, d.id).then(function () { dessiner(); P.avis(mac.ok ? "Retiré de ce Mac (dans la Corbeille). Il reste en ligne." : "Retiré de cet appareil. Il reste en ligne."); }, function (e) { dessiner(); P.avis(message(e), true); }); break;
     }
   }
-  function saisie(ev) { if (ev.target && formSaisie(ev.target)) return; if (ev.target && ev.target.id === "fCherche") { F.cherche = ev.target.value; F.fiche = false; dessiner(); } }
+  function saisie(ev) { if (ev.target && ev.target.id === "fNom" && mienSaisie(ev.target)) return; if (ev.target && formSaisie(ev.target)) return; if (ev.target && ev.target.id === "fCherche") { F.cherche = ev.target.value; F.fiche = false; dessiner(); } }
   function changeCible(ev) {
     var t = ev.target; if (!t || !t.dataset || t.dataset.fCible == null || !t.dataset.fCible) return false;
     var xs = t.dataset.fLot ? pris() : [choisie()].filter(Boolean);
     if (xs.length) partager(F.compte, xs, t.dataset.fCible, t.checked);
     return true;
   }
-  function changement(ev) { var t = ev.target; if (changeCible(ev)) return; if (t && (t.id === "fFichier" || t.id === "fSpectacle" || t.name === "fDepot" || t.id === "fExistant")) formSaisie(t); }
+  function changement(ev) { var t = ev.target; if (changeCible(ev)) return; if (t && (t.id === "fLieu" || t.id === "fFichiers" || t.name === "fMien") && mienSaisie(t)) return; if (t && (t.id === "fFichier" || t.id === "fSpectacle" || t.name === "fDepot" || t.id === "fExistant")) formSaisie(t); }
   function touche(ev) { if (ev.key === "Enter" && F.form && ev.target && (ev.target.id === "fNom" || ev.target.id === "fVariante" || ev.target.id === "fSorte")) { ev.preventDefault(); formLancer(); } }
   function mesurer() {
     if (!racine) return;
@@ -1031,6 +1287,15 @@
     ".f-option input{margin-top:3px;flex:none}",
     ".f-option small{display:block;color:var(--doux);font-size:12.5px;margin-top:2px}",
     ".f-classer{display:flex;justify-content:flex-end;padding:6px 10px 0}",
+    ".f-dos-tete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 14px 2px 16px}",
+    ".f-dos-tete strong{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".f-dos-tete>span,.f-famille-pics{display:inline-flex;gap:4px;flex:none}",
+    ".f-vide-cl{padding:4px 16px 8px}",
+    ".f-pas-lus{padding:2px 10px 4px;font-size:12.5px}",
+    ".f-rayons h2.f-h2-dos{display:flex;align-items:center;justify-content:space-between;padding-right:4px}",
+    ".f-h2-dos .f-pic.petit{width:22px;height:20px}",
+    ".f-nouveau-dos span{display:inline-flex;align-items:center;gap:5px;color:var(--accent)}",
+    ".f-zone.moyen .f-rayons h2.f-h2-dos,.f-zone.etroit .f-rayons h2.f-h2-dos{display:none}",
     ".f-classer .lien{display:inline-flex;align-items:center;gap:4px;font-size:13px}",
     ".f-famille{display:flex;align-items:center;justify-content:space-between;gap:8px}",
     ".f-pic.petit{width:26px;height:24px;border-radius:7px}",
