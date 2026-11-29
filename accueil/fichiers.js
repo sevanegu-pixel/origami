@@ -1241,6 +1241,11 @@
       dessiner();
       if (F.compte) { charger(F.compte); if (D[F.compte].projets) suite(F.compte); }
     },
+    // 29.11 : « Gérer les fichiers » de Spectacle ouvre Fichiers sur ce spectacle (clé = id du spectacle, sinon son nom).
+    spectacle: function (cid, cle) {
+      if (!racine || cid !== F.compte || F.depuis) return;
+      F.spectacle = String(cle || ""); F.raccourci = ""; F.doc = ""; F.cherche = ""; F.ecran = "liste"; F.fiche = false; F.form = null; viderApercu(); dessiner();
+    },
     // Partage entre comptes : ouvrir, depuis le compte « depuis », un spectacle que le compte « src » partage avec lui.
     voirPartage: function (depuis, src, cle) { voirPartage(depuis, src, cle); },
     // La copie des données du compte vient de changer (Spectacle ouvert à côté) : la liste se relit.

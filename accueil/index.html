@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="origami-version" content="2026-11-29.102">
+<meta name="origami-version" content="2026-11-29.103">
 <title>Origami</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f3f1ed">
@@ -938,7 +938,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   }
   function fermerModules(cid) { var k = "modules@" + cid; if (cadres[k]) { cadres[k].remove(); delete cadres[k]; } delete fenModules[cid]; delete jetonsModules[cid]; }
   // Les modules d'un compte reçoivent la rubrique à montrer, comme la Diffusion de la compagnie (pas de Boîte mail liée pour l'instant).
-  function direModuleCompte(cid) { var w = fenModules[cid]; if (!w) return; try { w.w.postMessage({ origami: "module", vue: modulesVoulu[cid] || "", boite: false, repertoire: !!window.OrigamiRepertoire }, w.o); } catch (e) {} }
+  function direModuleCompte(cid) { var w = fenModules[cid]; if (!w) return; try { w.w.postMessage({ origami: "module", vue: modulesVoulu[cid] || "", boite: false, repertoire: !!window.OrigamiRepertoire, habit: true }, w.o); } catch (e) {} }
   // Les modules disent que leur accès ne vaut plus (jeton fini, appareil retiré) : un jeton neuf et le cadre se recharge, une fois par minute au plus.
   function modulesAccesPerdu(cid) {
     var t = Date.now();
@@ -1021,7 +1021,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   // Modules : Origami dit à Diffusion quelle rubrique montrer sans sa barre ('' : Diffusion entière, avec sa barre).
   // Une Diffusion qui ne connaît pas encore ce message l'ignore et s'affiche entière.
   var fenDiffusion = null, moduleVoulu = "";
-  function direModule() { if (!fenDiffusion) return; try { fenDiffusion.w.postMessage({ origami: "module", vue: moduleVoulu, boite: BOITE_LIEN && boitePossible(), repertoire: !!window.OrigamiRepertoire }, fenDiffusion.o); } catch (e) {} }
+  function direModule() { if (!fenDiffusion) return; try { fenDiffusion.w.postMessage({ origami: "module", vue: moduleVoulu, boite: BOITE_LIEN && boitePossible(), repertoire: !!window.OrigamiRepertoire, habit: true }, fenDiffusion.o); } catch (e) {} }
   // Appli Mac (coquille Tauri) : les liens s'ouvrent dans le navigateur du Mac, « Détacher » ouvre une vraie fenêtre.
   var MAC = window.__TAURI__ || null;
   if (MAC) SUR_MAC = true;   // l'appli Origami n'existe que pour Mac
@@ -1447,6 +1447,16 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (!window.OrigamiRepertoire || !Array.isArray(d.fiches) || !d.fiches.length || d.fiches.length > 500) { dire({ refus: true }); return; }
     window.OrigamiRepertoire.recevoir(pontRepertoire, cid || "compagnie", d.fiches, source).then(function (r) { dire(r); avis("Contacts communs : " + window.OrigamiRepertoire.bilan(r)); }, function () { dire({ refus: true }); });
   }
+  // 29.11 (habit d'Origami) : un lien de Spectacle ou Prospection qui mène ailleurs dans Origami. Demande : { diffusion: "aller", n,
+  // vue: "fichiers" | "accueil" | "agenda", spectacle }. Réponse : { origami: "aller-ok" | "aller-refus", n } (refus : l'écran de Diffusion s'ouvre).
+  function allerDepuisModule(cid, d, w, origine) {
+    var n = typeof d.n === "number" ? d.n : 0, c = compte(cid), vue = d.vue;
+    function dire(ok) { try { w.postMessage({ origami: ok ? "aller-ok" : "aller-refus", n: n }, origine); } catch (e) {} }
+    if (!c || (vue !== "fichiers" && vue !== "accueil" && vue !== "agenda") || (vue === "fichiers" && !window.OrigamiFichiers) || (vue !== "accueil" && vuesDe(c).indexOf(vue) < 0)) { dire(false); return; }
+    dire(true);
+    etat.compte = cid; etat.vue = vue; montrer();
+    if (vue === "fichiers" && typeof d.spectacle === "string" && d.spectacle && window.OrigamiFichiers.spectacle) window.OrigamiFichiers.spectacle(cid, d.spectacle.slice(0, 200));
+  }
   window.addEventListener("message", function (ev) {
     if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return;
     var d = ev.data, id = d ? appliDe(ev.source) : "";
@@ -1462,6 +1472,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
         return;
       }
       if (d.diffusion === "repertoire") { recevoirRepertoire(d, "Diffusion", ev.source, ev.origin); return; }
+      if (d.diffusion === "aller") { allerDepuisModule("compagnie", d, ev.source, ev.origin); return; }
       if (d.diffusion === "cache-lire") { lireCache(function (t) { try { ev.source.postMessage({ diffusion: "cache", texte: t || "" }, ev.origin); } catch (e) {} }); return; }
       if (d.diffusion === "cache-ecrire") {
         ecrireCache(typeof d.texte === "string" ? d.texte : "");
@@ -1490,6 +1501,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
       // Pas encore de Boîte mail liée aux modules d'un autre compte : ils écrivent leurs mails eux-mêmes.
       if (d.diffusion === "mail") { try { ev.source.postMessage({ origami: "boite-refus", n: typeof d.n === "number" ? d.n : 0 }, ev.origin); } catch (e) {} return; }
       if (d.diffusion === "repertoire") { recevoirRepertoire(d, "Diffusion", ev.source, ev.origin, mc); return; }
+      if (d.diffusion === "aller") { allerDepuisModule(mc, d, ev.source, ev.origin); return; }
       if (d.diffusion === "cache-lire") { lireCache(function (t) { try { ev.source.postMessage({ diffusion: "cache", texte: t || "" }, ev.origin); } catch (e) {} }, mc); return; }
       if (d.diffusion === "cache-ecrire") { if (typeof d.texte === "string" && d.texte.length < 6e7) { ecrireCache(d.texte, mc); if (window.OrigamiFichiers) window.OrigamiFichiers.rafraichir(mc); } return; }
       if (d.diffusion === "apparence" && d.apparence) { garder("diffusion_apparence@" + mc, JSON.stringify({ apparence: d.apparence, theme: d.theme === "sombre" ? "sombre" : "clair", couleurs: d.couleurs || {} })); attente.hidden = true; return; }
