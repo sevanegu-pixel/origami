@@ -8,6 +8,9 @@ html.telephone ::-webkit-scrollbar { width: 0; height: 0; }
 
 /* Une boîte à l'écran : la barre des comptes s'efface, le rond du compte (dans la recherche) la remplace. */
 html.telephone.tel-sans-nav nav#nav { display: none !important; }
+/* La barre effacée, la boîte prend tout l'écran : sinon la grille la loge dans la rangée de la barre (hauteur 0) et
+   il ne reste que le fond beige (bug des versions 15 à 21). */
+html.telephone.tel-sans-nav .appli { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
 /* Volet des comptes (toucher le rond) : par le bas, comme les autres volets. */
 #tel-comptes { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0); pointer-events: none; transition: background .2s; }
 #tel-comptes.ouvert { background: rgba(0,0,0,.32); pointer-events: auto; }
