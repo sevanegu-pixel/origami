@@ -226,4 +226,16 @@
       /* au retour dans l'appli, la photo du profil est redemandée si elle manque encore (par exemple juste après l'accord Google) */
       if (typeof telCompteDire === 'function') comptes.forEach(function (c) { if (cadres[c.id]) telCompteDire(c); });
     };
+    /* Notification touchée (module Kotlin) : la boîte annoncée passe à l'écran et, pour un mail seul, sa conversation s'ouvre
+       (comme un lien boitemail://conversation). Rend false tant que l'appli n'a pas encore ses comptes : Kotlin redemande. */
+    window.__telNotif = function (id, fil) {
+      if (!comptes || !comptes.length) return false;
+      var c = comptes.filter(function (x) { return String(x.id) === String(id); })[0];
+      if (!c) return true; // boîte retirée de l'appli entre-temps : rien à ouvrir
+      try { if (typeof telVoletComptes === 'function') telVoletComptes(false); } catch (e) { /* pas de volet */ }
+      if (vue !== c.id) montrer(c.id);
+      if (/^[0-9A-Za-z_-]{6,40}$/.test(String(fil || ''))) direBientot(c.id, { boiteMail: 'ouvrirFil', id: String(fil) });
+      else { try { if (cadres[c.id]) cadres[c.id].contentWindow.postMessage({ boiteMail: 'reveil' }, '*'); } catch (e) { /* écran qui démarre : il lit sa liste */ } }
+      return true;
+    };
   }

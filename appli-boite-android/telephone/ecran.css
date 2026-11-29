@@ -285,6 +285,22 @@ html.telephone #msg-fil .fil-message > header[data-tel] > small:not(.doux) { gri
 html.telephone #msg-fil .fil-message > header[data-tel] > small.doux { grid-column: 2; grid-row: 2; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.telephone #msg-fil .fil-message > header[data-tel] > .fm-coin { grid-column: 3; grid-row: 2; justify-self: end; position: static !important; display: inline-flex; align-items: center; gap: 2px; }
 html.telephone #msg-fil .fil-message > .fil-corps { margin-left: 0; }
+/* Conversation : messages réduits à une ligne (rond, nom, date, début du texte), ouverts d'un toucher. */
+html.telephone #msg-fil article.fil-message[data-tel-pli] > header { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html.telephone #msg-fil .fil-message > header > .tel-extrait, html.telephone #msg-fil .fil-message > header > .tel-pj { display: none; }
+html.telephone #msg-fil article.tel-plie { padding-top: 10px !important; padding-bottom: 10px !important; }
+html.telephone #msg-fil article.tel-plie > :not(header) { display: none !important; }
+html.telephone #msg-fil article.tel-plie > header { margin-bottom: 0 !important; }
+html.telephone #msg-fil article.tel-plie > header > small.doux, html.telephone #msg-fil article.tel-plie > header > .fm-coin { display: none !important; }
+html.telephone #msg-fil article.tel-plie > header > .tel-extrait { display: block; grid-column: 2; grid-row: 2; min-width: 0; font-size: 13px; color: var(--doux, #5f6368); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.telephone #msg-fil article.tel-plie > header > .tel-pj { display: inline-flex; grid-column: 3; grid-row: 2; justify-self: end; color: var(--doux, #5f6368); }
+html.telephone #msg-fil article.tel-plie > header > .tel-pj svg { width: 15px; height: 15px; }
+html.telephone #msg-fil article.tel-masque { display: none !important; }
+html.telephone #msg-fil .tel-plus-anciens { display: flex; align-items: center; gap: 12px; width: calc(100% + 24px); margin: 0 -12px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--ligne); border-radius: 0; background: var(--carte); color: var(--doux, #5f6368); font: inherit; font-size: 13.5px; text-align: left; -webkit-tap-highlight-color: transparent; }
+html.telephone #msg-fil .tel-plus-anciens b { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--ligne); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: var(--texte); background: var(--carte); }
+html.telephone #msg-fil .tel-plus-anciens:active, html.telephone #msg-fil article.tel-plie:active { background: color-mix(in srgb, var(--texte) 6%, var(--carte)) !important; }
+@keyframes tel-deplie { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+html.telephone #msg-fil article.tel-ouvre > :not(header) { animation: tel-deplie .18s ease-out; }
 /* En bas : Répondre, Répondre à tous, Transférer en pastilles arrondies, côte à côte. */
 html.telephone #msg-fil .fil-bas { display: flex !important; gap: 8px; padding: 14px 2px 8px; flex-wrap: nowrap; }
 html.telephone #msg-fil .fil-bas .btn { flex: 1 1 0; min-width: 0; min-height: 38px; height: 38px; padding: 0 8px; border-radius: 19px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -296,7 +312,7 @@ html.telephone #msg-fil .fil-bas .btn { flex: 1 1 0; min-width: 0; min-height: 3
 html.telephone #msg-grille.detail #msg-fil { animation: tel-entree .22s cubic-bezier(.2, .8, .2, 1); }
 html.telephone #msg-grille:not(.detail) .msg-colonne { animation: tel-retour .18s ease-out; }
 html.telephone .tel-pop { animation: tel-pop .28s ease-out; }
-@media (prefers-reduced-motion: reduce) { html.telephone #msg-grille.detail #msg-fil, html.telephone #msg-grille:not(.detail) .msg-colonne, html.telephone .tel-pop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html.telephone #msg-grille.detail #msg-fil, html.telephone #msg-grille:not(.detail) .msg-colonne, html.telephone .tel-pop, html.telephone #msg-fil article.tel-ouvre > :not(header) { animation: none; } }
 
 /* Rond du compte, dans la barre de recherche à droite. */
 html.telephone .msg-colonne > .barre .tel-compte { flex: 0 0 auto; width: 32px; height: 32px; margin: 0 8px 0 4px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; color: #fff; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }

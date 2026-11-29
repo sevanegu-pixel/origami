@@ -644,7 +644,71 @@
       av.textContent = initiale(nom); av.style.background = couleur(nom);
       h.insertBefore(av, h.firstChild);
     });
+    plier(fil);
   }
+  /* Conversation de plusieurs messages, comme dans les applis mail de téléphone : seuls le dernier message et ceux pas encore lus
+     sont ouverts ; les autres se réduisent à une ligne (rond, nom, date, début du texte). Un toucher sur une ligne l'ouvre, un
+     toucher sur l'en-tête d'un message ouvert le referme (le nom garde sa fiche). Au-delà de trois messages réduits, ceux du milieu
+     se rangent derrière « N messages plus anciens ». Les brouillons gardent leur propre « Déplier ». Ce que la personne a ouvert
+     ou fermé est gardé tant que la conversation reste à l'écran (l'écran la redessine parfois). */
+  var choix = {}, anciensVus = {};
+  var PJ = '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>';
+  function messageDe(art) { try { return msg.fil.messages[Number(art.getAttribute('data-msg-i'))] || null; } catch (e) { return null; } }
+  function cle(art) { var m = messageDe(art); return (idFil() || '') + '|' + (m && m.id ? m.id : art.getAttribute('data-msg-i')); }
+  function depuisRecherche() { try { return !!(marquerRecherche.pour && msg.fil && marquerRecherche.pour.id === msg.fil.id); } catch (e) { return false; } }
+  function mesurer(art) {
+    var fr = art.querySelector('iframe.fil-corps'); if (!fr) return;
+    var une = function () { try { var d = fr.contentDocument; if (!d || !d.documentElement || !fr.offsetParent) return; fr.style.height = '0px'; fr.style.height = (Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0) + 8) + 'px'; } catch (e) { /* cadre illisible : hauteur d'origine */ } };
+    une(); setTimeout(une, 350);
+  }
+  function ouvrirArt(art, oui, garder) {
+    art.classList.toggle('tel-plie', !oui);
+    if (garder) choix[cle(art)] = oui;
+    if (oui) { art.classList.remove('tel-ouvre'); void art.offsetWidth; art.classList.add('tel-ouvre'); mesurer(art); }
+  }
+  function plier(fil) {
+    var arts = [].filter.call(fil.querySelectorAll('article.fil-message[data-msg-i]'), function (a) { return !a.classList.contains('fil-brouillon'); });
+    if (arts.length < 2 || depuisRecherche()) { arts.forEach(function (a) { if (a.classList.contains('tel-plie')) ouvrirArt(a, true); }); return; }
+    var neufs = arts.filter(function (a) { return !a.hasAttribute('data-tel-pli'); });
+    if (!neufs.length) return;
+    neufs.forEach(function (a, k) {
+      a.setAttribute('data-tel-pli', '1');
+      var h = a.querySelector(':scope > header'), m = messageDe(a);
+      if (h && !h.querySelector('.tel-extrait')) {
+        var ex = document.createElement('span'); ex.className = 'tel-extrait';
+        var t = ''; try { t = m && m.html ? (typeof texteDeHtml === 'function' ? texteDeHtml(m.html) : String(m.html).replace(/<[^>]*>/g, ' ')) : ''; } catch (e) { t = ''; }
+        ex.textContent = String(t).replace(/\s+/g, ' ').trim().slice(0, 160) || ' ';
+        h.appendChild(ex);
+        if (a.querySelector('.pieces-jointes')) { var pj = document.createElement('span'); pj.className = 'tel-pj'; pj.setAttribute('aria-label', 'Pièce jointe'); pj.innerHTML = svg(PJ); h.appendChild(pj); }
+      }
+      var c = choix[cle(a)], dernier = a === arts[arts.length - 1];
+      var ouvert = typeof c === 'boolean' ? c : (dernier || !!(m && m.nonLu));
+      a.classList.toggle('tel-plie', !ouvert);
+    });
+    // trop de messages réduits d'affilée au début : ceux du milieu derrière un seul bouton
+    if (!fil.querySelector('.tel-plus-anciens') && !anciensVus[idFil() || '']) {
+      var reduits = []; for (var i = 0; i < arts.length - 1 && arts[i].classList.contains('tel-plie'); i++) reduits.push(arts[i]);
+      if (reduits.length > 3) {
+        var caches = reduits.slice(1, reduits.length - 1);
+        caches.forEach(function (a) { a.classList.add('tel-masque'); });
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'tel-plus-anciens';
+        b.innerHTML = '<b>' + caches.length + '</b><span>' + caches.length + ' messages plus anciens</span>';
+        b.addEventListener('click', function () { anciensVus[idFil() || ''] = true; caches.forEach(function (a) { a.classList.remove('tel-masque'); }); b.remove(); });
+        reduits[0].parentNode.insertBefore(b, reduits[0].nextSibling);
+      }
+    }
+  }
+  // Ligne réduite : tout toucher l'ouvre (avant la fiche du nom, qui écoute plus tôt que l'en-tête).
+  window.addEventListener('click', function (e) {
+    var h = e.target && e.target.closest && e.target.closest('#msg-fil article.tel-plie > header'); if (!h) return;
+    e.preventDefault(); e.stopPropagation(); ouvrirArt(h.parentNode, true, true);
+  }, true);
+  // Message ouvert : un toucher sur son en-tête (hors nom, boutons et liens) le referme.
+  document.addEventListener('click', function (e) {
+    var h = e.target && e.target.closest && e.target.closest('#msg-fil article.fil-message[data-tel-pli]:not(.tel-plie):not(.fil-brouillon) > header'); if (!h) return;
+    if (e.target.closest('button, a, input, select, textarea, label, .adr-entete, .fm-coin, [data-adr], [role="button"]')) return;
+    ouvrirArt(h.parentNode, false, true);
+  });
   function demarrer() {
     var fil = document.getElementById('msg-fil');
     if (!fil) return setTimeout(demarrer, 300);

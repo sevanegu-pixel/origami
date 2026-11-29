@@ -33,6 +33,8 @@ import java.util.concurrent.TimeUnit
  * retenus pour ne jamais annoncer deux fois le même.
  */
 object Veille {
+    /** Appelé (depuis la veille, hors du fil principal) quand des mails nouveaux viennent d'être annoncés : l'appli ouverte relit sa liste. */
+    @Volatile var quandNouveaux: (() -> Unit)? = null
     private const val PREFS = "boite-mail-veille"
     private const val CANAL = "nouveaux-mails"
     private const val TRAVAIL = "veille-nouveaux-mails"
@@ -106,11 +108,12 @@ object Veille {
         garderReperes(ctx, reperes)
         if (neufs.isEmpty()) return
         val nom = c.optString("nom", "Boîte mail")
-        if (neufs.size > 3) annoncer(ctx, id.hashCode(), nom, "${neufs.size} nouveaux mails", null)
+        if (neufs.size > 3) annoncer(ctx, id.hashCode(), nom, "${neufs.size} nouveaux mails", id, null)
         else neufs.forEach { m ->
             annoncer(ctx, (id + m.optString("id")).hashCode(), nom + " · " + m.optString("de", "Nouveau mail"),
-                m.optString("objet").ifBlank { m.optString("extrait") }, id)
+                m.optString("objet").ifBlank { m.optString("extrait") }, id, m.optString("fil").ifBlank { null })
         }
+        try { quandNouveaux?.invoke() } catch (e: Exception) { /* appli fermée entre-temps */ }
     }
 
     /** Porte du moteur : POST puis, comme Google renvoie ailleurs (302), lecture de la réponse à la nouvelle adresse. */
@@ -138,7 +141,9 @@ object Veille {
         return texte
     }
 
-    private fun annoncer(ctx: Context, numero: Int, titre: String, texte: String, compte: String?) {
+    /** Toucher la notification ouvre l'appli sur cette boîte (« boite », son identifiant dans l'appli) et, pour un mail seul,
+     *  sur sa conversation (« fil ») : VeillePlugin les passe à la page. */
+    private fun annoncer(ctx: Context, numero: Int, titre: String, texte: String, compte: String?, fil: String?) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -148,6 +153,7 @@ object Veille {
         val ouvrir = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             if (compte != null) putExtra("boite", compte)
+            if (fil != null) putExtra("fil", fil)
         }
         val pi = if (ouvrir != null) PendingIntent.getActivity(ctx, numero, ouvrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
         val n = NotificationCompat.Builder(ctx, CANAL)

@@ -64,9 +64,41 @@ class VeillePlugin(private val activity: Activity) : Plugin(activity) {
         vue?.evaluateJavascript("(function(){try{window.__telReveil&&window.__telReveil()}catch(e){}})()", null)
     }
 
+    /** Mails nouveaux trouvés par la veille pendant que l'appli est ouverte : la liste se relit tout de suite (sans attendre la minute). */
+    private val rappel: () -> Unit = { vue?.post { vue?.evaluateJavascript("(function(){try{window.__telReveil&&window.__telReveil()}catch(e){}})()", null) } }
+
+    /** Notification touchée : la page ouvre la boîte et la conversation annoncées. La page peut ne pas être prête (appli qui
+     *  démarre) : on redemande toutes les demi-secondes, au plus 20 secondes. */
+    private fun traiterIntent(intent: Intent?) {
+        val boite = intent?.getStringExtra("boite") ?: return
+        val fil = intent.getStringExtra("fil") ?: ""
+        intent.removeExtra("boite"); intent.removeExtra("fil")
+        livrer(boite, fil, 0)
+    }
+    private fun livrer(boite: String, fil: String, essai: Int) {
+        val v = vue ?: return
+        v.post {
+            v.evaluateJavascript("(function(){try{return !!(window.__telNotif&&window.__telNotif(" + JSONObject.quote(boite) + "," + JSONObject.quote(fil) + "))}catch(e){return false}})()") { r ->
+                if (r != "true" && essai < 40) v.postDelayed({ livrer(boite, fil, essai + 1) }, 500)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        traiterIntent(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (Veille.quandNouveaux === rappel) Veille.quandNouveaux = null
+    }
+
     override fun load(webView: WebView) {
         super.load(webView)
         vue = webView
+        Veille.quandNouveaux = rappel
+        traiterIntent(activity.intent)
         val contenu = activity.findViewById<View>(android.R.id.content) ?: return
         ViewCompat.setOnApplyWindowInsetsListener(contenu) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
