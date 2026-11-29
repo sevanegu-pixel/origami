@@ -1,6 +1,9 @@
 package ch.origami.compta
 
 import android.Manifest
+import android.app.AlertDialog
+import android.provider.Settings
+import android.util.Log
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.os.Build
@@ -68,6 +71,20 @@ class MainActivity : ComponentActivity() {
         val a = apresCamera
         apresCamera = null
         a?.invoke(ok)
+        // Refus définitif (« Ne plus demander ») : Android ne repose plus la question, on propose d'ouvrir les réglages de l'appli.
+        if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) proposerReglagesCamera()
+    }
+
+    private fun proposerReglagesCamera() {
+        if (isFinishing) return
+        AlertDialog.Builder(this)
+            .setTitle("Caméra refusée")
+            .setMessage("Android a refusé la caméra pour Compta. Pour scanner un justificatif, autorise-la dans les réglages de l'appli (Autorisations › Appareil photo), puis réessaie.")
+            .setPositiveButton("Ouvrir les réglages") { _, _ ->
+                try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) } catch (_: Exception) {}
+            }
+            .setNegativeButton("Plus tard", null)
+            .show()
     }
 
     private fun cameraPermise(): Boolean =
@@ -202,9 +219,12 @@ class MainActivity : ComponentActivity() {
             // Scanner de la Compta (caméra en direct dans la page) : permis seulement aux cadres Google de la Compta.
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
+                    // Android donne parfois l'origine de la page principale (github.io) et non celle du cadre de la Compta :
+                    // les deux sont acceptées. Seule la caméra est accordée, et la page principale ne peut être que github.io/origami.
                     val hote = request.origin?.host ?: ""
-                    val google = hote.endsWith(".googleusercontent.com") || hote == "script.google.com"
-                    if (!google || !request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { request.deny(); return@runOnUiThread }
+                    val connu = hote == HOTE || hote.endsWith(".googleusercontent.com") || hote == "script.google.com"
+                    Log.i("ComptaCamera", "demande de " + hote + " : " + request.resources.joinToString())
+                    if (!connu || !request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { request.deny(); return@runOnUiThread }
                     avecCamera { ok -> if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else request.deny() }
                 }
             }
