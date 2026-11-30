@@ -163,8 +163,12 @@ class MainActivity : ComponentActivity() {
         attente.addView(ProgressBar(this), LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()))
         val cadre = FrameLayout(this)
         cadre.addView(racine, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        cadre.addView(attente, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        voile = attente
+        // Version d'essai seulement : « sans_voile » montre ce que la page affiche elle-même pendant le chargement.
+        val essai = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!(essai && intent.getBooleanExtra("sans_voile", false))) {
+            cadre.addView(attente, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            voile = attente
+        }
         minuterie.postDelayed({ cacherVoile() }, 30_000)   // au pire, la page se montre telle qu'elle est
         setContentView(cadre)
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)   // version d'essai seulement
