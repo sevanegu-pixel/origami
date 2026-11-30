@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::Manager;
 
+mod pont;
+
 /// Chemins écrits pendant cette séance : seuls ceux-là peuvent être montrés dans le Finder ou ouverts.
 #[derive(Default)]
 struct Enregistres(Mutex<Vec<String>>);
@@ -199,6 +201,46 @@ fn fenetre_privee(url: String) -> Result<String, String> {
     Err("aucun-navigateur".into())
 }
 
+// ---------- « Continuer avec Google » dans la fenêtre de l'appli (30.11.2026, Sévane) : voir pont.rs ----------
+// La page Origami « boite-google » s'ouvre dans une fenêtre de l'appli (étiquette « google ») ; Google refuse sa connexion dans une
+// appli : seule cette connexion passe par le navigateur du Mac, puis revient ici par la passerelle locale, et tout le reste
+// (installation, autorisation, liaison) se fait sous les yeux, dans la fenêtre.
+#[derive(serde::Serialize)]
+struct Pont {
+    port: u16,
+    secret: String,
+    id: String,
+}
+
+#[derive(serde::Serialize, Clone)]
+struct PontJeton {
+    pour: String,
+    jeton: String,
+    duree: u64,
+    drive: bool,
+}
+
+#[tauri::command]
+fn pont_google(app: tauri::AppHandle) -> Result<Pont, String> {
+    use tauri::Emitter;
+    let id = pont::hasard(8)?;
+    let (a2, i2) = (app.clone(), id.clone());
+    let (port, secret) = pont::ouvrir(move |r| {
+        let _ = a2.emit("origami-pont", PontJeton { pour: i2.clone(), jeton: r.jeton, duree: r.duree, drive: r.drive });
+        if let Some(w) = a2.get_webview_window("google").or_else(|| a2.get_webview_window("main")) {
+            let _ = w.show();
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    })?;
+    Ok(Pont { port, secret, id })
+}
+
+#[tauri::command]
+fn pont_annuler() {
+    pont::fermer();
+}
+
 fn reponse(code: u16, sorte: &str, corps: Vec<u8>) -> tauri::http::Response<Vec<u8>> {
     tauri::http::Response::builder()
         .status(code)
@@ -227,7 +269,7 @@ pub fn run() {
                 Err(_) => reponse(404, "text/plain; charset=utf-8", b"pas encore garde".to_vec()),
             }
         })
-        .invoke_handler(tauri::generate_handler![dossier_telechargements, enregistrer_fichier, montrer_fichier, ouvrir_fichier, ecran_garder, ecran_oublier, imprimer, fenetre_privee])
+        .invoke_handler(tauri::generate_handler![dossier_telechargements, enregistrer_fichier, montrer_fichier, ouvrir_fichier, ecran_garder, ecran_oublier, imprimer, fenetre_privee, pont_google, pont_annuler])
         .run(tauri::generate_context!())
         .expect("Boîte mail n'a pas pu démarrer");
 }

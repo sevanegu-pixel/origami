@@ -1331,8 +1331,28 @@
     $('aj-google').onclick = function () {
       var em = String($('aj-google-email').value || '').trim();
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { dire('Adresse incomplète.'); return; }
-      ouvrirDehors(ORIGAMI_GOOGLE + (em ? '&email=' + encodeURIComponent(em) : ''));
+      continuerAvecGoogle(em);
     };
+  }
+  /* 30.11.2026 (Sévane : « que tout se passe devant mes yeux », comme sur le téléphone) : la page Origami s'ouvre dans une fenêtre de
+     l'appli (étiquette « google », capabilities/google.json). Seule la connexion à Google passe un instant par le navigateur (Google la
+     refuse dans une appli) puis revient toute seule par la passerelle locale ; l'installation, l'autorisation et la liaison se font
+     dans la fenêtre, qui se ferme quand le compte arrive ici (lien boitemail://relier). Sans fenêtres possibles : le navigateur, comme avant. */
+  function continuerAvecGoogle(em) {
+    var u = ORIGAMI_GOOGLE + '&dans=boite-mac' + (em ? '&email=' + encodeURIComponent(em) : '');
+    if (!(T && T.webviewWindow && T.webviewWindow.WebviewWindow)) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }
+    // La page Origami doit savoir qu'elle est dans cette appli (« dans=boite-mac ») : tant qu'elle ne le sait pas, le navigateur.
+    fetch('https://sevanegu-pixel.github.io/origami/accueil/?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }, function () { return ''; }).then(function (t) {
+      if (t.indexOf('dans=boite-mac') < 0) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }
+      return T.webviewWindow.WebviewWindow.getByLabel('google').then(function (w) {
+      if (w) { try { w.show(); w.setFocus(); } catch (e) { /* rien */ } return; } // déjà ouverte : ramenée devant
+      var f = new T.webviewWindow.WebviewWindow('google', { url: u, title: 'Boîte mail · Continuer avec Google', width: 760, height: 860, minWidth: 380, minHeight: 520, dragDropEnabled: false });
+      f.once('tauri://error', function () { ouvrirDehors(u.replace('&dans=boite-mac', '')); dire('La fenêtre ne s\'est pas ouverte : Origami s\'ouvre dans le navigateur.'); });
+      });
+    }).then(null, function () { ouvrirDehors(u.replace('&dans=boite-mac', '')); });
+  }
+  function fermerFenetreGoogle() {
+    try { if (T && T.webviewWindow) T.webviewWindow.WebviewWindow.getByLabel('google').then(function (w) { if (w) w.close(); }, function () {}); } catch (e) { /* aucune */ }
   }
   var ORIGAMI_GOOGLE = 'https://sevanegu-pixel.github.io/origami/accueil/?fenetre=boite-google';
   function decoder(code) {
@@ -1358,7 +1378,7 @@
         c = deja;
       }
       else comptes.push(c);
-      delete versions[c.id]; garderComptes(); dire('Compte relié : ' + (c.email || nomCourt(c))); montrer(c.id);
+      delete versions[c.id]; garderComptes(); dire('Compte relié : ' + (c.email || nomCourt(c))); montrer(c.id); fermerFenetreGoogle();
       // Boîte (re)faite : rebranchée toute seule au connecteur Claude si sa page est connue sur ce Mac (sinon rien, sans message).
       if (pageClaudeOk(pageClaude())) { var cc = c; setTimeout(function () { relierClaude(cc, pageClaude(), true); }, 4000); }
     }, function (e) { dire('Pas pu relier : ' + (e && e.message || e)); });
@@ -1374,9 +1394,9 @@
         return '<div class="compte" data-id="' + esc(c.id) + '"><span class="pastille" style="background:' + esc(c.couleur) + '"></span>' +
           '<div style="min-width:0"><input type="text" class="cp-nom" value="' + esc(c.nom) + '" placeholder="' + esc(nomCourt(c)) + '" aria-label="Nom affiché">' +
           '<div class="doux" style="margin-top:4px;overflow-wrap:anywhere">' + esc(c.email || 'adresse inconnue') + '</div>' +
-          '<div class="cp-liens" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="cp-classeur">Ouvrir le classeur</button><button type="button" class="cp-claude"' + (claudeVu && claudeVu.id === c.id ? ' aria-expanded="true"' : '') + '>Connecteur Claude…</button>' + htmlMaj(c) + '</div>' +
+          '<div class="cp-liens" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="cp-classeur">Ouvrir le classeur</button><button type="button" class="cp-claude"' + (claudeVu && claudeVu.id === c.id ? ' aria-expanded="true"' : '') + '>Connecteur Claude…</button><button type="button" class="cp-autre"' + (autreVu && autreVu.id === c.id ? ' aria-expanded="true"' : '') + '>Relier un autre appareil…</button>' + htmlMaj(c) + '</div>' +
           '<div class="couleurs" style="margin-top:6px">' + COULEURS.map(function (k) { return '<span data-couleur="' + k + '" style="background:' + k + '"' + (k === c.couleur ? ' class="choisie"' : '') + '></span>'; }).join('') + '</div></div>' +
-          '<div class="actions">' + fleches + '<button type="button" class="cp-retirer" title="Retirer de cette appli seulement">Retirer</button><button type="button" class="cp-desinst" title="Désinstaller la Boîte mail de ce compte Google">Désinstaller…</button></div>' + htmlDesinst(c) + htmlClaude(c) + '</div>';
+          '<div class="actions">' + fleches + '<button type="button" class="cp-retirer" title="Retirer de cette appli seulement">Retirer</button><button type="button" class="cp-desinst" title="Désinstaller la Boîte mail de ce compte Google">Désinstaller…</button></div>' + htmlDesinst(c) + htmlClaude(c) + htmlAutre(c) + '</div>';
       }).join('');
   }
   $('comptes').addEventListener('change', function (e) {
@@ -1415,6 +1435,10 @@
     if (e.target.classList.contains('cp-claude')) { claudeVu = claudeVu && claudeVu.id === id ? null : { id: id }; dessinerComptes(); return; }
     if (e.target.getAttribute('data-claude') === 'relier') { relierClaude(c, String((l.querySelector('[data-claude="page"]') || {}).value || '').trim(), false); return; }
     if (e.target.getAttribute('data-claude') === 'fermer') { claudeVu = null; dessinerComptes(); return; }
+    if (e.target.classList.contains('cp-autre')) { autreVu = autreVu && autreVu.id === id ? null : { id: id }; dessinerComptes(); return; }
+    if (e.target.getAttribute('data-autre') === 'creer') { creerCodeAutre(c, String((l.querySelector('[data-autre="nom"]') || {}).value || '').trim()); return; }
+    if (e.target.getAttribute('data-autre') === 'copier') { copierCodeAutre(l); return; }
+    if (e.target.getAttribute('data-autre') === 'fermer') { autreVu = null; dessinerComptes(); return; }
     if (e.target.classList.contains('cp-desinst')) { desinst = desinst && desinst.id === id ? null : { id: id, etape: 'choix' }; dessinerComptes(); return; }
     if (e.target.getAttribute('data-desinst') === 'annuler') { desinst = null; dessinerComptes(); return; }
     if (e.target.getAttribute('data-desinst') === 'case') { var b = l.querySelector('[data-desinst="go"]'); if (b) b.disabled = !e.target.checked; return; }
@@ -1492,6 +1516,43 @@
       (v.message ? '<p class="' + (v.erreur ? 'avert' : 'doux') + '" role="status" style="margin:8px 0 0">' + esc(v.message) + '</p>' : '') +
       '<div class="actions" style="margin-top:8px"><button type="button" class="prim" data-claude="relier"' + (v.encours ? ' disabled' : '') + '>' + (v.encours ? 'Liaison…' : 'Relier cette boîte à Claude') + '</button>' +
       '<button type="button" data-claude="fermer">Fermer</button></div></div>';
+  }
+  /* ---------- Relier un autre appareil (30.11.2026, Sévane : « comme Connecter un autre appareil d'Origami », sans redemander le PIN) ----------
+     Ce Mac, déjà relié, demande au moteur un code neuf (relierAutreAppareil, moteur 43) : un nouvel appareil dans la liste des appareils
+     de la boîte, noté au journal. Le code se colle sur l'autre appareil (« Ajouter un compte › Relier avec ce code ») ou s'ouvre comme
+     lien boitemail://relier. Il n'est montré qu'ici, jamais gardé ni envoyé ailleurs. */
+  var autreVu = null;
+  function htmlAutre(c) {
+    if (!autreVu || autreVu.id !== c.id) return '';
+    var v = autreVu;
+    if (v.code) return '<div class="desinst"><b>Code pour l\'autre appareil</b>' +
+      '<p class="doux">Sur l\'autre appareil, ouvrez l\'appli Boîte mail, puis « Ajouter un compte » et collez ce code dans « Relier avec ce code ». Il ouvre la boîte ' + esc(v.email || nomCourt(c)) + ' sans code PIN : ne le donnez à personne d\'autre. Pour le couper, déconnectez « ' + esc(v.nom) + ' » dans la liste des appareils de la boîte.</p>' +
+      '<textarea data-autre="code" readonly spellcheck="false" style="width:100%;box-sizing:border-box;min-height:76px;font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere">' + esc(v.code) + '</textarea>' +
+      (v.message ? '<p class="doux" role="status" style="margin:6px 0 0">' + esc(v.message) + '</p>' : '') +
+      '<div class="actions" style="margin-top:8px"><button type="button" class="prim" data-autre="copier">Copier le code</button><button type="button" data-autre="fermer">Fermer</button></div></div>';
+    return '<div class="desinst"><b>Relier un autre appareil</b>' +
+      '<p class="doux">Crée un code pour ouvrir cette boîte sur un autre ordinateur ou un téléphone, sans repasser par le classeur.</p>' +
+      '<label class="doux" style="display:block;margin:6px 0 4px">Nom de l\'autre appareil (facultatif)</label>' +
+      '<input type="text" data-autre="nom" maxlength="40" placeholder="Par exemple : Téléphone, Mac du bureau" autocomplete="off">' +
+      (v.message ? '<p class="' + (v.erreur ? 'avert' : 'doux') + '" role="status" style="margin:8px 0 0">' + esc(v.message) + '</p>' : '') +
+      '<div class="actions" style="margin-top:8px"><button type="button" class="prim" data-autre="creer"' + (v.encours ? ' disabled' : '') + '>' + (v.encours ? 'Création…' : 'Créer le code') + '</button>' +
+      '<button type="button" data-autre="fermer">Fermer</button></div></div>';
+  }
+  function creerCodeAutre(c, nom) {
+    autreVu = { id: c.id, encours: true }; dessinerComptes();
+    porte(c, 'relierAutreAppareil', [nom]).then(function (r) {
+      if (!r || !r.ok || !r.code) throw new Error((r && r.message) || 'pas de code rendu');
+      autreVu = { id: c.id, code: 'boitemail://relier?c=' + r.code, email: r.email || c.email, nom: r.nom || nom };
+    }, function (e) { throw e; }).then(null, function (e) {
+      var m = String(e && e.message || e);
+      autreVu = { id: c.id, erreur: true, message: /inconnue|non autoris|pas permise/i.test(m) ? 'Cette boîte a un moteur trop ancien : il faut d\'abord la mettre à jour (moteur 43 ou plus).' : 'Pas pu créer le code : ' + m.replace(/[.\s]+$/, '') + '.' };
+    }).then(function () { if (vue === 'comptes') dessinerComptes(); });
+  }
+  function copierCodeAutre(l) {
+    var t = l.querySelector('[data-autre="code"]'); if (!t) return;
+    var fini = function () { if (autreVu) autreVu.message = 'Code copié.'; dessinerComptes(); };
+    var aLaMain = function () { t.select(); try { document.execCommand('copy'); } catch (e) { /* rien */ } fini(); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(fini, aLaMain); else aLaMain(); } catch (e) { /* le code reste affiché */ }
   }
   function relierClaude(c, page, seul) {
     page = String(page || '').replace(/\s+/g, '').replace(/\/+$/, '');

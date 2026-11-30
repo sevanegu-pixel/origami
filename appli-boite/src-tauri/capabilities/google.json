@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "google",
+  "description": "Fenêtre « google » (30.11.2026) : la page Origami en ligne « Continuer avec Google » s'y ouvre. Elle peut seulement ouvrir la passerelle locale (127.0.0.1) le temps d'une connexion à Google faite dans le navigateur, écouter son retour, ouvrir un lien dans le navigateur du Mac ou un lien boitemail: vers cette appli, et lire la version de l'appli. Rien d'autre (ni fichiers, ni écrans gardés, ni comptes).",
+  "windows": [
+    "google"
+  ],
+  "remote": {
+    "urls": [
+      "https://sevanegu-pixel.github.io/origami/accueil/*"
+    ]
+  },
+  "permissions": [
+    "core:event:default",
+    "core:app:allow-version",
+    "core:window:allow-set-focus",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "boitemail:*"
+        }
+      ]
+    },
+    "allow-pont-google",
+    "allow-pont-annuler"
+  ]
+}

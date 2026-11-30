@@ -35,6 +35,14 @@
           "url": "tel:*"
         }
       ]
-    }
+    },
+    "allow-dossier-telechargements",
+    "allow-enregistrer-fichier",
+    "allow-montrer-fichier",
+    "allow-ouvrir-fichier",
+    "allow-ecran-garder",
+    "allow-ecran-oublier",
+    "allow-imprimer",
+    "allow-fenetre-privee"
   ]
 }
