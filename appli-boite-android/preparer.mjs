@@ -51,6 +51,10 @@ remplacer(HTML, "  var T = window.__TAURI__ || null;\n",
   "  var TEL_ECRAN = " + JSON.stringify(telEcran).replace(/</g, '\\u003c') + ";\n" +
   "  var TEL_EMPREINTE = " + JSON.stringify(crypto.createHash('sha1').update(telEcran).digest('hex').slice(0, 12)) + ";\n",
   'drapeau Android');
+// « Continuer avec Google » (appli Mac 33) ouvre une fenêtre de l'appli : sur le téléphone il n'y a qu'une fenêtre, donc le navigateur comme avant.
+remplacer(HTML, "    if (!(T && T.webviewWindow && T.webviewWindow.WebviewWindow)) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }",
+  "    if (ANDROID || !(T && T.webviewWindow && T.webviewWindow.WebviewWindow)) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }", 'Continuer avec Google : navigateur du téléphone');
+remplacer(HTML, "  function fermerFenetreGoogle() {\n", "  function fermerFenetreGoogle() {\n    if (ANDROID) return;\n", 'pas de fenêtre Google à fermer');
 remplacer(HTML, "  function fenetresPossibles() { return T ?", "  function fenetresPossibles() { if (ANDROID) return false; return T ?", 'pas de fenêtres séparées');
 remplacer(HTML, "      f.src = 'boite://' + c.id.toLowerCase() + '/index.html?fenetre=boite&cadre=1';",
   "      f.src = adresseEcran(c) + '?fenetre=boite&cadre=1';", 'adresse de l\'écran gardé');
@@ -99,6 +103,8 @@ const cases = Array.from({ length: 12 }, (_, i) =>
 remplacer(LIB, "        .plugin(tauri_plugin_notification::init())\n",
   "        .plugin(tauri_plugin_notification::init())\n        .plugin(tauri_plugin_boite_android::init())\n" + cases, 'veille et cases');
 
+// Appli Mac 33 : la fenêtre ramenée devant après la connexion à Google ; « unminimize » n'existe que sur ordinateur.
+remplacer(LIB, "            let _ = w.unminimize();\n", "            #[cfg(desktop)]\n            let _ = w.unminimize();\n", 'unminimize : ordinateur seulement');
 const CARGO = path.join(SORTIE, 'src-tauri', 'Cargo.toml');
 remplacer(CARGO, 'tauri-plugin-notification = "2"\n', 'tauri-plugin-notification = "2"\ntauri-plugin-boite-android = { path = "../plugin" }\n', 'module de veille');
 
