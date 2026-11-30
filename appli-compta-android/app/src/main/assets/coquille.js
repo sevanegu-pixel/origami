@@ -30,10 +30,56 @@
     if (ADRESSE.test(boite)) u += "boite=" + encodeURIComponent(boite) + "&";
     return u + "conversation=" + encodeURIComponent(d.conversation) + "&fenetre=seule";
   }
+  // ---- Scanner (30.11) ----
+  // Google interdit la caméra à ses cadres : la Compta demande ici (cadre.js, « scanner-ouvrir ») d'ouvrir le scanner commun
+  // (accueil/scanner.js) dans la page principale, où la caméra marche. Le résultat lui est renvoyé (les fichiers passent tels quels).
+  var SCANNER = "https://sevanegu-pixel.github.io/origami/accueil/scanner.js", chargement = null;
+  function chargerScanner() {
+    if (window.OrigamiScanner) return Promise.resolve(window.OrigamiScanner);
+    if (!chargement) chargement = new Promise(function (ok, ko) {
+      var s = document.createElement("script");
+      s.src = SCANNER + "?v=" + Date.now().toString(36).slice(0, -4);
+      s.onload = function () { window.OrigamiScanner ? ok(window.OrigamiScanner) : ko(new Error("scanner absent")); };
+      s.onerror = function () { chargement = null; ko(new Error("Le scanner n'a pas pu se charger (réseau ?).")); };
+      (document.head || document.documentElement).appendChild(s);
+    });
+    return chargement;
+  }
+  function sansFonctions(r) {
+    if (!r || typeof r !== "object") return r;
+    var o = {};
+    ["pdf", "fichier", "nom", "type", "format", "pages", "images", "infos", "lecture"].forEach(function (k) { if (r[k] !== undefined) o[k] = r[k]; });
+    return o;
+  }
+  function scanner(ev, d) {
+    var id = String(d.id || "").slice(0, 60);
+    function dire(m) { m.id = id; try { ev.source.postMessage(m, ev.origin); } catch (e) {} }
+    dire({ origami: "scanner-recu" });
+    function rendre(r) {
+      var lu = r && r.lecturePrete;
+      dire({ origami: "scanner-resultat", r: sansFonctions(r), lectureEnCours: !!lu });
+      if (lu) lu.then(function (x) { dire({ origami: "scanner-lecture", infos: x && x.infos, lecture: x && x.lecture }); }, function () { dire({ origami: "scanner-lecture", lecture: { souci: "La lecture n'a pas abouti." } }); });
+    }
+    var options = d.options && typeof d.options === "object" ? d.options : {};
+    try { window.ComptaTel.scannerOuvert(true); } catch (e) {}
+    chargerScanner().then(function (S) { return S.ouvrir(options); }).then(function (r) {
+      try { window.ComptaTel.scannerOuvert(false); } catch (e) {}
+      if (r && r.enPreparation) {
+        dire({ origami: "scanner-prep", nom: r.nom, pages: r.pages });
+        r.pret.then(rendre, function (e) { dire({ origami: "scanner-erreur", message: String((e && e.message) || e) }); });
+      } else rendre(r);
+    }, function (e) {
+      try { window.ComptaTel.scannerOuvert(false); } catch (x) {}
+      try { window.ComptaTel.avis(String((e && e.message) || e)); } catch (x) {}
+      dire({ origami: "scanner-resultat", r: null });
+    });
+  }
+
   window.addEventListener("message", function (ev) {
     var d = ev.data;
     if (!d || typeof d !== "object" || !deLaCompta(ev)) return;
     function dire(m) { try { ev.source.postMessage(m, ev.origin); } catch (e) {} }
+    if (d.origami === "scanner-ouvrir") { ev.stopImmediatePropagation(); scanner(ev, d); return; }
     // Réponse de l'appli seulement : la page (accueil/) répondrait « pas de Boîte mail » (elle ne la connaît que sur le Mac).
     if (d.origami === "boite-demande") { ev.stopImmediatePropagation(); dire({ origami: "boite", dispo: installee(), directe: false, liens: false }); return; }
     if (d.origami === "boite-ouvrir") {

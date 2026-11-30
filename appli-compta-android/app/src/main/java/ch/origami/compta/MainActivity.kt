@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private var mort = false
     private var apresCamera: ((Boolean) -> Unit)? = null
     @Volatile private var etatCamera = ""
+    @Volatile private var scannerOuvert = false
     private var fenetreReglages: AlertDialog? = null
     private var voile: View? = null
     private val minuterie = Handler(Looper.getMainLooper())
@@ -274,6 +275,8 @@ class MainActivity : ComponentActivity() {
         // modifié, elle pose la question avant. À l'écran de départ, l'appli passe en arrière-plan sans se fermer.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                // Scanner ouvert dans la page principale : retour = « Échap » du scanner (fermer une question, revenir aux pages, annuler).
+                if (scannerOuvert) { vue.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))", null); return }
                 if (vue.canGoBack()) vue.goBack() else moveTaskToBack(true)
             }
         })
@@ -339,6 +342,8 @@ class MainActivity : ComponentActivity() {
         try {
             val cadre = assets.open("cadre.js").bufferedReader().use { it.readText() }
             val coquille = assets.open("coquille.js").bufferedReader().use { it.readText() }
+            val camera = assets.open("camera.js").bufferedReader().use { it.readText() }
+            WebViewCompat.addDocumentStartJavaScript(vue, camera, setOf("https://*.googleusercontent.com", "https://$HOTE"))
             WebViewCompat.addDocumentStartJavaScript(vue, cadre, setOf("https://*.googleusercontent.com"))
             WebViewCompat.addDocumentStartJavaScript(vue, coquille, setOf("https://$HOTE"))
         } catch (e: Exception) {
@@ -423,6 +428,13 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun etatCamera(): String = etatCamera
+
+        /** Le scanner est ouvert dans la page principale (coquille.js) : le bouton retour d'Android lui revient. */
+        @JavascriptInterface
+        fun scannerOuvert(ouvert: Boolean) { scannerOuvert = ouvert }
+
+        @JavascriptInterface
+        fun avis(texte: String) { runOnUiThread { Toast.makeText(this@MainActivity, texte.take(200), Toast.LENGTH_LONG).show() } }
 
         /** La page n'a pas pu ouvrir la caméra : si c'est la permission d'Android, un bouton mène tout droit aux réglages de l'appli. */
         @JavascriptInterface

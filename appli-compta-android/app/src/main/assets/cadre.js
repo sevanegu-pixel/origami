@@ -62,34 +62,64 @@
       if (a && confier(a)) e.preventDefault();
     }, true);
   }
-  // 5) Caméra du scanner (30.11) : avant que la page ouvre la caméra, l'appli demande la permission d'Android (la WebView ne le
-  //    faisait pas toujours) ; si la caméra reste refusée faute de permission, l'appli propose d'ouvrir ses réglages.
-  function brancherCamera() {
-    var md = navigator.mediaDevices, T = window.ComptaTel;
-    if (!md || !md.getUserMedia || md.__comptaTel || !T || !T.demanderCamera) return;
-    var gum = md.getUserMedia.bind(md);
-    function permission() {
+  // 5) Scanner (30.11) : Google interdit la caméra à ses cadres (leur « allow » ne contient pas camera, vérifié sur le téléphone
+  //    virtuel : getUserMedia y est refusé quoi qu'on fasse). Le scanner s'ouvre donc dans la page principale de l'appli (github.io,
+  //    où la caméra marche), par un échange de messages ; le résultat (PDF, images…) revient ici sous la même forme. Si la page
+  //    principale ne répond pas, le scanner d'origine s'ouvre ici comme avant.
+  (function () {
+    var HAUT = "https://sevanegu-pixel.github.io", vrai = null, suivant = 0, attentes = {};
+    function base64De(b) { return new Promise(function (ok, ko) { var l = new FileReader(); l.onload = function () { var s = String(l.result || ""); ok(s.slice(s.indexOf(",") + 1)); }; l.onerror = function () { ko(l.error); }; l.readAsDataURL(b); }); }
+    function refaire(r) {
+      if (!r) return r;
+      var b = r.fichier || r.pdf;
+      r.base64 = function () { return base64De(b); };
+      return r;
+    }
+    window.addEventListener("message", function (ev) {
+      var d = ev.data;
+      if (ev.origin !== HAUT || !d || typeof d !== "object" || typeof d.origami !== "string" || d.origami.indexOf("scanner-") !== 0) return;
+      var a = attentes[d.id];
+      if (!a) return;
+      if (d.origami === "scanner-recu") { a.recu = true; return; }
+      if (d.origami === "scanner-prep") { a.fin({ enPreparation: true, nom: d.nom, pages: d.pages, pret: new Promise(function (ok, ko) { a.pret = ok; a.rate = ko; }) }); a.fond = true; return; }
+      if (d.origami === "scanner-erreur") { if (a.rate) a.rate(new Error(d.message || "Le scan n'a pas pu être préparé.")); delete attentes[d.id]; return; }
+      if (d.origami === "scanner-resultat") {
+        var r = refaire(d.r);
+        if (r && d.lectureEnCours) { r.lecturePrete = new Promise(function (ok) { a.lu = ok; }); a.r = r; }
+        if (a.fond) { if (a.pret) a.pret(r); } else a.fin(r);
+        if (!(r && d.lectureEnCours)) delete attentes[d.id];
+        return;
+      }
+      if (d.origami === "scanner-lecture") {
+        if (a.r) { if (d.infos) a.r.infos = d.infos; if (d.lecture) a.r.lecture = d.lecture; if (a.lu) a.lu(a.r); }
+        delete attentes[d.id];
+      }
+    });
+    function ouvrir(options) {
+      var ici = vrai;
+      var id = "s" + Date.now().toString(36) + "-" + (++suivant);
       return new Promise(function (fin) {
-        try { if (T.cameraPermise()) return fin(); T.demanderCamera(); } catch (e) { return fin(); }
-        var n = 0;
-        (function attendre() {
-          var e = "non";
-          try { e = T.etatCamera(); } catch (x) {}
-          if (e === "attente" && n++ < 900) return setTimeout(attendre, 200);
-          fin();
-        })();
+        var a = attentes[id] = { fin: fin, recu: false };
+        try { window.top.postMessage({ origami: "scanner-ouvrir", id: id, options: options || {} }, HAUT); }
+        catch (e) { delete attentes[id]; fin(ici ? ici.ouvrir(options) : null); return; }
+        setTimeout(function () {
+          if (a.recu) return;
+          delete attentes[id];
+          fin(ici ? ici.ouvrir(options) : null);   // la page principale ne répond pas : le scanner d'origine, ici
+        }, 1500);
       });
     }
-    md.getUserMedia = function (c) {
-      if (!c || !c.video) return gum(c);
-      return permission().then(function () { return gum(c); }).catch(function (e) {
-        if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) { try { T.cameraRefusee(e.name + ": " + (e.message || "")); } catch (x) {} }
-        throw e;
+    var relais = { ouvrir: ouvrir };
+    Object.defineProperty(relais, "version", { get: function () { return vrai && vrai.version; } });
+    Object.defineProperty(relais, "_interne", { get: function () { return vrai && vrai._interne; } });
+    try {
+      Object.defineProperty(window, "OrigamiScanner", {
+        configurable: true,
+        get: function () { return vrai ? relais : undefined; },
+        set: function (v) { vrai = v; }
       });
-    };
-    md.__comptaTel = 1;
-  }
-  brancherCamera();
+    } catch (e) {}
+  })();
   // 6) La Compta est là : l'écran d'attente de l'appli s'efface.
   function pret() { try { if (window.ComptaTel && window.ComptaTel.pret) window.ComptaTel.pret(); } catch (e) {} }
   if (document.readyState !== "loading") pret(); else document.addEventListener("DOMContentLoaded", pret);

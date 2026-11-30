@@ -20,6 +20,19 @@ JS = r"""(async () => {
   return JSON.stringify(r);
 })()"""
 
+ESSAI_RELAIS = r"""(async () => {
+  window.OrigamiScanner = { version: 'local', ouvrir: function () { return Promise.resolve('LOCAL'); } };
+  const S = window.OrigamiScanner;
+  window.__essaiScan = S.ouvrir({ nom: 'essai', titre: 'Essai du scanner' }).then(r => 'RESULTAT ' + JSON.stringify(r));
+  return 'relais posé, version vue : ' + S.version;
+})()"""
+ETAT_HAUT = r"""JSON.stringify({ scanner: !!document.querySelector('.osc'),
+  video: !!(document.querySelector('.osc video') && document.querySelector('.osc video').srcObject),
+  texte: (document.querySelector('.osc') || {}).innerText ? document.querySelector('.osc').innerText.replace(/\s+/g, ' ').slice(0, 220) : '' })"""
+ECHAP = "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); 'echap'"
+FIN = "window.__essaiScan"
+
+import subprocess
 cibles = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=20))
 for c in cibles:
     print("CIBLE", c.get("type"), c.get("url", "")[:100])
@@ -33,6 +46,17 @@ for c in cibles:
         n[0] += 1
         ws.send(json.dumps({"id": n[0], "method": methode, "params": params or {}}))
         return n[0]
+    def evaluer(ctx, expr, attente=60):
+        i = envoyer("Runtime.evaluate", {"expression": expr, "contextId": ctx["id"], "awaitPromise": True, "returnByValue": True})
+        ws.settimeout(attente)
+        while True:
+            try:
+                m = json.loads(ws.recv())
+            except Exception as e:
+                return "pas de réponse " + str(e)
+            if m.get("id") == i:
+                res = (m.get("result") or {}).get("result") or {}
+                return res.get("value") if "value" in res else json.dumps(m)[:400]
     contextes = []
     envoyer("Runtime.enable")
     fin = time.time() + 4
@@ -46,17 +70,26 @@ for c in cibles:
             ctx = m["params"]["context"]
             if (ctx.get("auxData") or {}).get("isDefault"):
                 contextes.append(ctx)
+    infos = []
     for ctx in contextes:
-        i = envoyer("Runtime.evaluate", {"expression": JS, "contextId": ctx["id"], "awaitPromise": True, "returnByValue": True})
-        ws.settimeout(60)
-        while True:
-            try:
-                m = json.loads(ws.recv())
-            except Exception as e:
-                print("CADRE", ctx.get("origin"), "-> pas de réponse", e)
-                break
-            if m.get("id") == i:
-                res = (m.get("result") or {}).get("result") or {}
-                print("CADRE", ctx.get("origin"), "->", res.get("value") or json.dumps(m)[:400])
-                break
+        v = evaluer(ctx, JS)
+        print("CADRE", ctx.get("origin"), "->", v)
+        try:
+            infos.append((ctx, json.loads(v)))
+        except Exception:
+            pass
+    # Essai du relais : depuis le cadre de la Compta (le plus profond), le scanner doit s'ouvrir dans la page principale.
+    haut = [x for x, d in infos if d.get("origine") == "https://sevanegu-pixel.github.io"]
+    compta = [x for x, d in infos if "googleusercontent.com" in d.get("origine", "") and not d.get("cadres")]
+    if haut and compta:
+        print("RELAIS", evaluer(compta[0], ESSAI_RELAIS))
+        time.sleep(10)
+        print("HAUT", evaluer(haut[0], ETAT_HAUT))
+        subprocess.run("adb exec-out screencap -p > essai-4-scanner.png", shell=True)
+        print("HAUT", evaluer(haut[0], ECHAP))
+        time.sleep(3)
+        print("HAUT", evaluer(haut[0], ETAT_HAUT))
+        print("COMPTA", evaluer(compta[0], FIN, 20))
+    else:
+        print("RELAIS : cadres introuvables")
     ws.close()
