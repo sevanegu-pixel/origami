@@ -87,9 +87,29 @@ html.telephone #mc-ecrire .mc-de .mc-de-adresse { flex-basis: 100%; font-size: 1
 html.telephone #mc-ecrire .champs label.champ:not(.cache) { display: flex !important; align-items: center; gap: 10px; margin: 0 !important; padding: 2px 0; min-height: 46px; border-bottom: 1px solid var(--ligne); font-size: 14px; font-weight: 400; color: var(--doux); white-space: nowrap; }
 html.telephone #mc-ecrire .champs label.champ > input:not(.cache), html.telephone #mc-ecrire .champs label.champ .puces-champ { flex: 1 1 auto; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 6px 0 !important; margin: 0 !important; min-height: 0; font-size: 15px; color: var(--texte); }
 html.telephone #mc-ecrire .champs label.champ .puces-saisie { border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 15px; padding: 4px 0 !important; }
-html.telephone #mc-ecrire .mc-outils { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; padding: 2px 0; }
-html.telephone #mc-ecrire .mc-outils > * { flex: 0 0 auto; }
-html.telephone #mc-ecrire .mc-outils .btn { min-height: 32px; height: 32px; padding: 0 9px; font-size: 13px; }
+/* Mise en forme : repliée derrière « Aa » (au bout de la ligne Objet) ; dépliée, une seule rangée qui reste sous le titre
+   pendant qu'on écrit et défile sur le côté. Tous les outils ont la même taille. */
+html.telephone #mc-ecrire .mc-outils { display: none; }
+html.telephone #mc-ecrire .mc-outils.tel-mf-ouvert { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin: 0 -16px; padding: 7px 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  position: sticky; top: var(--tel-tete, 0px); z-index: 4; background: var(--carte, #fff); border-bottom: 1px solid var(--ligne); }
+html.telephone #mc-ecrire .mc-outils::-webkit-scrollbar { display: none; }
+html.telephone #mc-ecrire .mc-outils > *, html.telephone #mc-ecrire .mc-outils .mc-plus-zone > * { flex: 0 0 auto; }
+html.telephone #mc-ecrire .mc-outils .mc-plus, html.telephone #mc-ecrire .mc-outils > .espace { display: none !important; }
+html.telephone #mc-ecrire .mc-outils .mc-plus-zone { display: contents !important; }
+html.telephone #mc-ecrire .mc-outils .btn { min-height: 34px; height: 34px; min-width: 34px; padding: 0 9px; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: 0 !important; border-radius: 10px !important; box-shadow: none !important; background: color-mix(in srgb, var(--texte, #202124) 6%, transparent) !important; color: var(--texte); margin: 0 !important; }
+html.telephone #mc-ecrire .mc-outils .btn.cmd-on { background: color-mix(in srgb, var(--accent) 20%, transparent) !important; color: var(--accent); box-shadow: none !important; }
+html.telephone #mc-ecrire .mc-outils .btn svg { width: 18px; height: 18px; }
+html.telephone #mc-ecrire .mc-outils .mc-px { height: 34px; border: 0 !important; border-radius: 10px; background: color-mix(in srgb, var(--texte, #202124) 6%, transparent) !important; padding: 0 2px 0 8px; }
+html.telephone #mc-ecrire .mc-outils .mc-px input { width: 34px; font-size: 14px; }
+html.telephone #mc-ecrire .mc-outils .mc-px .btn { min-width: 24px; padding: 0 4px; background: transparent !important; }
+html.telephone #mc-ecrire .mc-outils .mc-couleur { position: relative; font-weight: 700; }
+html.telephone #mc-ecrire .mc-outils #mc-forme { padding: 0 12px; border-radius: 17px !important; background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: var(--accent); font-weight: 600; }
+/* « Aa » au bout de la ligne Objet, « Cci » au bout de la ligne Cc : petits, de la même famille. */
+html.telephone #mc-ecrire .tel-mf-bouton { flex: 0 0 auto; width: 36px; height: 30px; border: 0; border-radius: 15px; padding: 0; font: inherit; font-size: 14px; font-weight: 600; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--texte, #202124) 6%, transparent); color: var(--doux, #5f6368); -webkit-tap-highlight-color: transparent; }
+html.telephone #mc-ecrire .tel-mf-bouton.actif { background: var(--accent); color: var(--sur-accent, #fff); }
+html.telephone #mc-ecrire .champs label.champ > #mc-voir-cci { flex: 0 0 auto; min-height: 0 !important; height: 30px; padding: 0 10px !important; border: 0 !important; border-radius: 15px !important; font-size: 13px; font-weight: 600; background: color-mix(in srgb, var(--texte, #202124) 6%, transparent) !important; color: var(--doux, #5f6368); text-decoration: none; box-shadow: none !important; }
 html.telephone #modale .mc-bascule { margin: 4px 0 2px; padding: 2px; min-height: 0; }
 html.telephone #modale .mc-bascule button { padding: 5px 10px; font-size: 13px; min-height: 0; }
 html.telephone #mc-ecrire .champs label.champ > select { flex: 1 1 auto; min-width: 0; border: 0 !important; background-color: transparent !important; box-shadow: none !important; padding: 6px 0 !important; font-size: 15px; color: var(--texte); }
@@ -145,16 +165,23 @@ html.telephone #modale-pied > .btn { width: 100%; min-height: 42px !important; h
 html.telephone #modale-pied > .btn.cache { display: none !important; }
 html.telephone #modale-pied #mc-envoyer, html.telephone #modale-pied > .btn.principal { grid-column: 1 / -1; order: -1; min-height: 46px !important; border-radius: 23px; font-size: 15px; margin: 0 !important; }
 html.telephone #modale-pied .mc-etat-pied { grid-column: 1 / -1; }
-html.telephone #mc-apercu { max-width: 100%; overflow-x: hidden; }
+/* L'aperçu ne coupe plus ce qui dépasse un peu de lui (ombre du cadre, contour bleu d'un menu touché) : c'est la fenêtre qui coupe, au bord de l'écran. */
+html.telephone #mc-apercu { max-width: 100%; }
 html.telephone #mc-apercu .mc-cadre { max-width: 100%; overflow-x: hidden; overflow-wrap: anywhere; }
 html.telephone #mc-apercu .mc-cadre * { max-width: 100%; box-sizing: border-box; }
 html.telephone #modale .modale-corps { padding-left: 16px !important; padding-right: 16px !important; }
 
 /* Rubriques dans le menu ☰ (liste des mails) */
 html.telephone.tel-vue-boite #sous-onglets { display: none !important; }
-html.telephone .tel-rubriques { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--ligne); }
-html.telephone .tel-rubrique { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 22px; padding: 12px 16px; font: inherit; font-size: 15px; font-weight: 500; color: var(--texte); }
-html.telephone .tel-rubrique.actif { background: color-mix(in srgb, var(--accent) 16%, var(--carte)); }
+html.telephone .tel-rubriques { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 2px 0 10px; padding: 0 0 12px; border-bottom: 1px solid var(--ligne); }
+html.telephone .tel-rubrique { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: transparent; border-radius: 14px; padding: 8px 2px 6px; font: inherit; color: var(--texte); -webkit-tap-highlight-color: transparent; --tel-teinte: var(--accent); }
+html.telephone .tel-rubrique:active { background: color-mix(in srgb, var(--texte, #202124) 7%, transparent); }
+html.telephone .tel-rubrique-rond { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--tel-teinte) 14%, transparent); color: var(--tel-teinte); }
+html.telephone .tel-rubrique-rond svg { width: 22px; height: 22px; }
+html.telephone .tel-rubrique-nom { font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center; }
+html.telephone .tel-r-campagnes { --tel-teinte: #e37400; } html.telephone .tel-r-modeles { --tel-teinte: #9334e6; }
+html.telephone .tel-r-contacts { --tel-teinte: #188038; } html.telephone .tel-r-carnet { --tel-teinte: #12a4af; }
+html.telephone .tel-menu-titre { display: block; margin: 0 0 4px; padding: 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--doux, #5f6368); }
 
 /* Campagnes : la barre « Tester anti-spam / Enregistrer le brouillon / Vérifier et lancer » reste en bas de la page,
    à sa place, au lieu d'être épinglée par-dessus les champs (surtout clavier ouvert). */
@@ -204,7 +231,14 @@ html.telephone .tel-suite.charge::before { content: ""; width: 18px; height: 18p
 
 /* Jamais de défilement sur le côté : ni la page, ni les fenêtres. L'aperçu « Ordinateur » est réduit pour tenir dans la largeur. */
 html.telephone, html.telephone body { overflow-x: hidden !important; max-width: 100vw; }
-html.telephone #modale .modale-boite, html.telephone #modale .modale-corps { overflow-x: hidden !important; max-width: 100vw; }
+html.telephone #modale .modale-boite { overflow-x: hidden !important; max-width: 100vw; }
+/* Le corps de la fenêtre coupe ce qui dépasse sur le côté SANS devenir une zone de défilement (« clip », pas « hidden ») : sinon,
+   dans une fenêtre en pleine page (Écrire, son aperçu), il retenait le geste du doigt et la page ne défilait plus (versions 15 à 22). */
+html.telephone #modale .modale-corps { overflow-x: clip !important; max-width: 100vw; }
+html.telephone #modale.en-page .modale-corps { overscroll-behavior: auto !important; }
+/* Aperçu « Téléphone » : le cadre grandit avec le mail et c'est la page qui défile, pas une petite zone dans le cadre. */
+html.telephone #mc-cadre.tel #mc-rendu { max-height: none !important; overflow: visible !important; min-height: 240px; }
+html.telephone #mc-cadre.tel { border-width: 6px; border-radius: 24px; }
 html.telephone #mc-cadre.ordi { overflow: hidden !important; }
 /* Aperçu « Ordinateur » : un cadre noir d'écran, comme le cadre de téléphone de l'autre aperçu. */
 html.telephone #mc-cadre.ordi { border: 8px solid #1d1d1f; border-bottom-width: 16px; border-radius: 12px; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .45); background: #fff; }
@@ -327,3 +361,106 @@ html.telephone .tel-tirer.tourne svg { animation: tel-roule .8s linear infinite;
 /* Pas de barre de défilement visible, nulle part (comme les applis du téléphone) : on défile au doigt. */
 html.telephone, html.telephone * { scrollbar-width: none !important; }
 html.telephone ::-webkit-scrollbar, html.telephone *::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; background: transparent !important; }
+
+/* Volet d'une liste déroulante : lignes compactes, une coche devant le choix en place. */
+html.telephone #tel-feuille-liste { z-index: 96; }
+html.telephone .tel-option { display: grid; grid-template-columns: 20px 1fr; column-gap: 14px; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; color: var(--texte); font: inherit; font-size: 15px; line-height: 1.25;
+  padding: 9px 14px; min-height: 42px; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
+html.telephone .tel-option > span { grid-column: 2; overflow-wrap: anywhere; }
+html.telephone .tel-option:active { background: color-mix(in srgb, var(--texte, #202124) 8%, transparent); }
+html.telephone .tel-option:disabled { opacity: .5; }
+html.telephone .tel-option.actif { color: var(--accent); font-weight: 600; }
+html.telephone .tel-option.actif::before { content: ""; grid-column: 1; grid-row: 1; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+html.telephone .tel-option-groupe { display: block; padding: 8px 14px 2px; font-size: 12px; font-weight: 600; color: var(--doux, #5f6368); }
+html.telephone #mc-ecrire .mc-outils .btn, html.telephone #mc-ecrire .tel-mf-bouton, html.telephone #mc-voir-cci { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Volets : ni titre, ni « Annuler » ou « Fermer », ni croix. Une poignée en haut, qu'on tire vers le bas (ou un toucher à côté). ---------- */
+html.telephone .feuille-bas > .feuille-titre, html.telephone .feuille-bas > .feuille-annuler:not([data-ff-ok]) { display: none !important; }
+html.telephone .feuille-bas .poignee, html.telephone .modale.en-feuille .poignee-feuille { display: block !important; align-self: center; position: relative; width: 36px !important; height: 4px !important; border-radius: 2px; margin: 8px auto 8px !important; background: color-mix(in srgb, var(--texte, #202124) 22%, transparent) !important; flex: none; }
+/* La poignée se prend facilement : sa zone sensible dépasse largement son trait. */
+html.telephone .feuille-bas .poignee::after, html.telephone .modale.en-feuille .poignee-feuille::after { content: ""; position: absolute; left: -90px; right: -90px; top: -10px; bottom: -12px; width: auto; border-radius: 0; background: transparent !important; }
+/* Menu des trois barres : le volet des pages et des dossiers n'a plus de titre, de croix ni de « Fermer ». */
+html.telephone #modale.en-feuille:has(.feuille-dossiers) .modale-boite > header, html.telephone #modale.en-feuille:has(.feuille-dossiers) .modale-boite > footer { display: none !important; }
+html.telephone #modale.en-feuille:has(.feuille-dossiers) .modale-corps { padding: 0 8px 10px !important; }
+html.telephone .feuille-dossiers .dossier { min-height: 42px; padding: 8px 14px; border-radius: 21px; font-size: 15px; }
+html.telephone .feuille-dossiers .titre-libelles { margin: 10px 0 4px; padding: 10px 14px 0; border-top: 1px solid var(--ligne); font-size: 12px; font-weight: 600; color: var(--doux, #5f6368); }
+
+/* ---------- Questions (« Fermer sans garder ? », confirmations) : une petite boîte, des boutons de taille normale. ---------- */
+html.telephone #dialogue.en-feuille .modale-boite { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+html.telephone #dialogue .modale-boite > header { padding: 2px 18px 0 !important; min-height: 0 !important; border: 0 !important; }
+html.telephone #dialogue .modale-boite > header h2 { font-size: 16px; margin: 0; }
+html.telephone #dialogue .modale-corps { padding: 6px 18px 4px !important; }
+html.telephone #dialogue #dialogue-message { margin: 0 0 6px; font-size: 14px; line-height: 1.4; color: var(--doux, #5f6368); }
+html.telephone #dialogue .modale-boite > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 18px 10px !important; border: 0 !important; }
+html.telephone #dialogue .modale-boite > footer .btn { flex: 0 1 auto !important; min-height: 38px !important; height: 38px; padding: 0 16px !important; font-size: 14px !important; border-radius: 19px !important; margin: 0 !important; }
+html.telephone #dialogue .modale-boite > footer .btn:not(.principal):not(.danger-plein) { border: 0 !important; background: color-mix(in srgb, var(--texte, #202124) 7%, transparent) !important; box-shadow: none !important; }
+
+/* ---------- Barre de sélection (appui long sur un mail), style « doux et coloré » ----------
+   1re ligne : la croix, le nombre de mails cochés, « Tout ». 2e ligne : les actions, toutes de la même taille, un rond de
+   couleur et son nom (Libeller et Déplacer sont des boutons comme les autres). 3e ligne : « Mes contacts seulement » aligné
+   sur sa case, et le bouton pour relire la liste, à part, à droite. */
+html.telephone.tel-selection #msg-actions { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; column-gap: 2px; row-gap: 8px; overflow: visible; padding: 8px 10px 10px !important; }
+html.telephone.tel-selection #msg-actions > * { grid-row: 2; min-width: 0; }
+html.telephone #msg-actions > select, html.telephone #msg-actions > #msg-tout, html.telephone #msg-actions > .espace { display: none !important; }
+html.telephone .tel-annuler-selection { grid-row: 1 !important; grid-column: 1; justify-self: start; width: 38px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important; box-shadow: none !important;
+  background: color-mix(in srgb, var(--texte, #202124) 7%, transparent) !important; color: var(--texte); display: inline-grid !important; place-items: center; -webkit-tap-highlight-color: transparent; }
+html.telephone .tel-annuler-selection svg { width: 20px; height: 20px; }
+html.telephone.tel-selection #msg-actions > #msg-nb-coches { display: block !important; grid-row: 1; grid-column: 2 / span 4; font-size: 17px; font-weight: 500; color: var(--texte); white-space: nowrap; padding-left: 4px; }
+html.telephone .tel-sel-tout { grid-row: 1 !important; grid-column: 6; justify-self: end; height: 30px; padding: 0 12px; border: 0; border-radius: 15px; font: inherit; font-size: 13px; font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); -webkit-tap-highlight-color: transparent; }
+html.telephone.tel-selection #msg-actions > .btn[data-act], html.telephone.tel-selection #msg-actions > .tel-sel-liste { display: flex !important; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; height: auto !important; min-height: 0 !important; padding: 0 !important;
+  border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--texte) !important; font-size: 11.5px !important; font-weight: 500; line-height: 1.15; white-space: nowrap; -webkit-tap-highlight-color: transparent; --tel-teinte: var(--accent); }
+html.telephone.tel-selection #msg-actions > .btn[data-act]::before, html.telephone.tel-selection #msg-actions > .tel-sel-liste::before { content: ""; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--tel-teinte) 15%, transparent) var(--tel-ico) center / 22px 22px no-repeat; }
+html.telephone.tel-selection #msg-actions > .btn[data-act]:active::before, html.telephone.tel-selection #msg-actions > .tel-sel-liste:active::before { background-color: color-mix(in srgb, var(--tel-teinte) 30%, transparent); }
+html.telephone.tel-selection #msg-actions > .btn[data-act]:disabled, html.telephone.tel-selection #msg-actions > .tel-sel-liste:disabled { opacity: .45; }
+html.telephone.tel-selection #msg-actions > .btn.cache { display: none !important; }
+html.telephone.tel-selection #msg-actions.tel-a-non-lus > .btn[data-act="nonLu"], html.telephone.tel-selection #msg-actions:not(.tel-a-non-lus) > .btn[data-act="lu"] { display: none !important; }
+html.telephone #msg-actions > [data-act="archiver"] { --tel-teinte: #188038; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23188038' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v4H4z'/%3E%3Cpath d='M6 9v10h12V9'/%3E%3Cpath d='M10 13h4'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > [data-act="corbeille"] { --tel-teinte: #d93025; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d93025' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7h14'/%3E%3Cpath d='M9.5 7V4.5h5V7'/%3E%3Cpath d='M7 7l.8 12.5h8.4L17 7'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > [data-act="restaurer"] { --tel-teinte: #1a73e8; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a73e8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14l-5-5 5-5'/%3E%3Cpath d='M4 9h11a5 5 0 0 1 0 10h-3'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > [data-act="lu"] { --tel-teinte: #1a73e8; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a73e8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10l9-6 9 6v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z'/%3E%3Cpath d='M3.5 10.5l8.5 5.5 8.5-5.5'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > [data-act="nonLu"] { --tel-teinte: #1a73e8; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a73e8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5.5' width='18' height='13.5' rx='2'/%3E%3Cpath d='M3.5 7.5l8.5 6 8.5-6'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > [data-act="suivre"] { --tel-teinte: #e37400; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e37400' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > .tel-sel-libeller { --tel-teinte: #9334e6; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239334e6' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12V4.5H11l9.5 9.5-7.5 7.5z'/%3E%3Ccircle cx='7.8' cy='8.8' r='1.4'/%3E%3C/svg%3E"); }
+html.telephone #msg-actions > .tel-sel-deplacer { --tel-teinte: #12a4af; --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312a4af' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z'/%3E%3Cpath d='M10.5 10.5l2.5 2.5-2.5 2.5'/%3E%3C/svg%3E"); }
+html.telephone.tel-selection #msg-actions > label.petit { grid-row: 3; grid-column: 1 / span 5; display: flex !important; align-items: center; gap: 10px; font-size: 14px !important; color: var(--texte); margin: 0; padding: 0 4px; white-space: nowrap; }
+html.telephone #msg-actions > label.petit > input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+html.telephone.tel-selection #msg-actions > #msg-actualiser { grid-row: 3; grid-column: 6; justify-self: end; width: 38px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 50% !important; box-shadow: none !important;
+  background: color-mix(in srgb, var(--texte, #202124) 7%, transparent) !important; color: var(--texte); font-size: 20px !important; line-height: 1; display: inline-grid !important; place-items: center; }
+
+/* ---------- Mail ouvert, comme dans les applis mail de téléphone (version 23) ----------
+   Fond légèrement teinté, chaque message dans une carte blanche arrondie, le rond du nombre entre deux cartes pour les messages
+   du milieu, flèche de retour et actions du haut dans des ronds de couleur, « Répondre / Répondre à tous / Transférer » fixés en bas
+   (la barre Mails · Carnet · Plus s'efface pendant la lecture, le bouton retour du téléphone ramène à la liste). */
+html.telephone #msg-fil { --tel-fond-fil: color-mix(in srgb, var(--accent) 5%, color-mix(in srgb, var(--texte, #202124) 4%, var(--carte, #fff))); background: var(--tel-fond-fil) !important; padding: 0 0 calc(86px + env(safe-area-inset-bottom, 0px)) !important; min-height: 100vh; }
+html.telephone #msg-fil .fil-tete { margin: 0 !important; padding: 6px 10px 6px 8px !important; background: color-mix(in srgb, var(--tel-fond-fil) 80%, transparent) !important; }
+html.telephone #msg-fil .fil-tete .retour-fil { width: 40px; height: 40px; font-size: 0 !important; line-height: 0; background: color-mix(in srgb, var(--texte, #202124) 7%, transparent) !important; position: relative; }
+html.telephone #msg-fil .fil-tete .retour-fil::before { content: ""; position: absolute; inset: 0; background: var(--texte); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5.5'/%3E%3Cpath d='M11.5 5.5L5 12l6.5 6.5'/%3E%3C/svg%3E") center / 22px 22px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5.5'/%3E%3Cpath d='M11.5 5.5L5 12l6.5 6.5'/%3E%3C/svg%3E") center / 22px 22px no-repeat; }
+html.telephone .tel-fil-outils { gap: 8px; }
+html.telephone #msg-fil .tel-fil-bouton { width: 40px !important; height: 40px !important; --tel-teinte: var(--texte, #202124); color: var(--tel-teinte) !important; background: color-mix(in srgb, var(--tel-teinte) 12%, transparent) !important; font-size: 20px; }
+html.telephone #msg-fil .tel-fil-bouton:active { background: color-mix(in srgb, var(--tel-teinte) 26%, transparent) !important; }
+html.telephone #msg-fil .tel-fb-archiver { --tel-teinte: #188038; }
+html.telephone #msg-fil .tel-fb-corbeille { --tel-teinte: #d93025; }
+html.telephone #msg-fil .tel-fb-nonLu { --tel-teinte: #1a73e8; }
+html.telephone #msg-fil .tel-fil-bouton[data-fil-menu] { background: color-mix(in srgb, var(--texte, #202124) 7%, transparent) !important; }
+html.telephone .tel-objet { padding: 8px 10px 8px 18px; }
+html.telephone #msg-fil .fil-message { margin: 8px 10px !important; padding: 12px 14px !important; border: 0 !important; border-radius: 18px !important; background: var(--carte, #fff) !important; box-shadow: 0 1px 2px color-mix(in srgb, var(--texte, #202124) 8%, transparent) !important; overflow: hidden; }
+html.telephone #msg-fil article.tel-plie { padding-top: 11px !important; padding-bottom: 11px !important; }
+html.telephone #msg-fil .tel-plus-anciens { width: auto; margin: -4px 10px; padding: 0 14px; border: 0; background: transparent; position: relative; z-index: 1; justify-content: flex-start; }
+html.telephone #msg-fil .tel-plus-anciens b { width: 40px; height: 40px; background: var(--carte, #fff); border: 1px solid var(--ligne); box-shadow: 0 1px 3px color-mix(in srgb, var(--texte, #202124) 12%, transparent); }
+html.telephone #msg-fil .tel-plus-anciens:active { background: transparent !important; }
+html.telephone #msg-fil .tel-av.tel-av-photo { background: transparent !important; overflow: hidden; }
+html.telephone #msg-fil .tel-av.tel-av-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.telephone #msg-fil .fil-programmes, html.telephone #msg-fil .fm-caches { margin-left: 14px; margin-right: 14px; }
+html.telephone #msg-fil .fil-bas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; margin: 0 !important; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important; gap: 8px; background: color-mix(in srgb, var(--tel-fond-fil) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+html.telephone #msg-fil .fil-bas .btn { height: 44px; min-height: 44px; border-radius: 22px; border: 1px solid var(--ligne) !important; background: var(--carte, #fff) !important; box-shadow: none !important; color: var(--texte) !important; font-size: 13.5px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+html.telephone #msg-fil .fil-bas .btn::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--accent); -webkit-mask: var(--tel-ico) center / contain no-repeat; mask: var(--tel-ico) center / contain no-repeat; }
+html.telephone #msg-fil .fil-bas .btn[data-fm="repondre"] { --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 6L4 11.5 9.5 17'/%3E%3Cpath d='M4 11.5h9a7 7 0 0 1 7 7'/%3E%3C/svg%3E"); }
+html.telephone #msg-fil .fil-bas .btn[data-fm="repondreTous"] { --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 6L2 11.5 7.5 17'/%3E%3Cpath d='M12.5 6L7 11.5 12.5 17'/%3E%3Cpath d='M7 11.5h8a7 7 0 0 1 7 7'/%3E%3C/svg%3E"); }
+html.telephone #msg-fil .fil-bas .btn[data-fm="transferer"] { --tel-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 6L20 11.5 14.5 17'/%3E%3Cpath d='M20 11.5h-9a7 7 0 0 0-7 7'/%3E%3C/svg%3E"); }
+html.telephone.tel-lecture #barre-mobile { display: none !important; }
+html.telephone body:has(#msg-grille.detail) .tel-nouveau { display: none !important; }
+html.telephone #msg-fil .fil-bas .btn { padding: 0 6px !important; font-size: 13px; gap: 5px; }
+html.telephone #msg-fil .fil-bas .btn[data-fm="repondreTous"] { flex: 1.45 1 0; }
+html.telephone #modale.en-feuille .modale-boite:focus, html.telephone #modale.en-feuille .modale-boite:focus-visible { outline: none !important; }

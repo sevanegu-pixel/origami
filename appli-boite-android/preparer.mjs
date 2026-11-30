@@ -2,6 +2,7 @@
 // tout est copié dans un dossier de fabrication, puis on y pose ce qui est propre au téléphone.
 //   node appli-boite-android/preparer.mjs <dossier appli-boite source> <dossier de fabrication>
 // Chaque retouche cherche un texte exact du code Mac ; s'il a changé, la fabrication s'arrête et dit lequel (rien ne part à moitié fait).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,13 +48,19 @@ remplacer(HTML, "  var T = window.__TAURI__ || null;\n",
   "  var T = window.__TAURI__ || null;\n" +
   "  /* Appli Android (appli-boite-android/preparer.mjs) : une seule fenêtre, écrans servis par des adresses http://bN.localhost, veille en arrière-plan. */\n" +
   "  var ANDROID = true; document.documentElement.classList.add('telephone');\n" +
-  "  var TEL_ECRAN = " + JSON.stringify(telEcran).replace(/</g, '\\u003c') + ";\n",
+  "  var TEL_ECRAN = " + JSON.stringify(telEcran).replace(/</g, '\\u003c') + ";\n" +
+  "  var TEL_EMPREINTE = " + JSON.stringify(crypto.createHash('sha1').update(telEcran).digest('hex').slice(0, 12)) + ";\n",
   'drapeau Android');
 remplacer(HTML, "  function fenetresPossibles() { return T ?", "  function fenetresPossibles() { if (ANDROID) return false; return T ?", 'pas de fenêtres séparées');
 remplacer(HTML, "      f.src = 'boite://' + c.id.toLowerCase() + '/index.html?fenetre=boite&cadre=1';",
   "      f.src = adresseEcran(c) + '?fenetre=boite&cadre=1';", 'adresse de l\'écran gardé');
 remplacer(HTML, "    setTimeout(function () { rafraichirEcran(c); }, locaux[id] ? 8000 : 15000);",
   "    setTimeout(function () { rafraichirEcran(c); }, locaux[id] ? 8000 : (ANDROID ? 400 : 15000));", 'écran gardé tout de suite');
+// Sur le téléphone, la page de Google (sans l'affichage téléphone) n'est plus qu'un dernier recours : voir coquille.js, point 11.
+remplacer(HTML, "      setTimeout(function () { if (cadres[id] === f && locaux[id] && !sources[id]) {",
+  "      setTimeout(function () { if (ANDROID) return telGuetter(c, f, distante, 0); if (cadres[id] === f && locaux[id] && !sources[id]) {", 'écran muet : pas de page de Google tout de suite');
+remplacer(HTML, "    } else { locaux[id] = false; f.src = distante; }\n",
+  "    } else { locaux[id] = false; if (ANDROID) telAttendreEcran(c, f, distante); else f.src = distante; }\n", 'écran pas encore gardé : attente, pas la page de Google');
 remplacer(HTML, "      'window.__ecranLocal = true;\\n' +",
   "      'window.__ecranLocal = true;\\n' + (ANDROID ? TEL_ECRAN + '\\n' : '') +", 'affichage téléphone dans l\'écran');
 remplacer(HTML, "        var avant = ecrans[c.id] || {}; ecrans[c.id] = { le: Date.now(), url: c.url, jeton: c.jeton, taille: h.length, echecs: (avant.echecs || 0) + (avant.rate ? 1 : 0) }; garderEcrans();\n",

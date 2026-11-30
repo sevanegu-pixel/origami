@@ -210,12 +210,30 @@
     var l = document.getElementById('msg-liste'), barre = document.getElementById('msg-actions');
     if (!l || !barre) return setTimeout(demarrer, 300);
     function coches() { return l.querySelectorAll('.conv input[type="checkbox"]:checked'); }
-    function maj() { document.documentElement.classList.toggle('tel-selection', coches().length > 0); }
+    function maj() {
+      var n = coches().length;
+      document.documentElement.classList.toggle('tel-selection', n > 0);
+      // Un seul bouton pour « Lu » / « Non lu » : celui qui a un sens pour les mails cochés.
+      barre.classList.toggle('tel-a-non-lus', !!l.querySelector('.conv.non-lu input[type="checkbox"]:checked'));
+    }
     var annuler = document.createElement('button');
-    annuler.type = 'button'; annuler.className = 'btn tel-annuler-selection'; annuler.textContent = '✕';
+    annuler.type = 'button'; annuler.className = 'btn tel-annuler-selection';
+    annuler.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     annuler.setAttribute('aria-label', 'Annuler la sélection');
     barre.insertBefore(annuler, barre.firstChild);
     annuler.addEventListener('click', function () { [].forEach.call(coches(), function (c) { c.click(); }); setTimeout(maj, 0); });
+    // « Tout » coche toute la liste (la case de l'écran) ; « Libeller » et « Déplacer » sont des boutons comme les autres,
+    // qui ouvrent les choix de leur liste d'origine dans un petit volet.
+    var tout = document.createElement('button'); tout.type = 'button'; tout.className = 'tel-sel-tout'; tout.textContent = 'Tout';
+    tout.setAttribute('aria-label', 'Tout sélectionner');
+    tout.addEventListener('click', function () { var c = document.getElementById('msg-tout'); if (c) c.click(); setTimeout(maj, 0); });
+    barre.appendChild(tout);
+    [['msg-libeller', 'Libeller', 'tel-sel-libeller'], ['msg-deplacer', 'Déplacer', 'tel-sel-deplacer']].forEach(function (x) {
+      var sel = document.getElementById(x[0]); if (!sel) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn tel-sel-liste ' + x[2]; b.textContent = x[1];
+      b.addEventListener('click', function () { if (window.__telOuvrirListe) window.__telOuvrirListe(sel, { sansVide: true, sansCoche: true }); });
+      sel.parentNode.insertBefore(b, sel);
+    });
     function basculer(conv) { var c = conv && conv.querySelector('input[type="checkbox"]'); if (c) { c.click(); setTimeout(maj, 0); } }
     var minuterie = null, x0 = 0, y0 = 0, avale = false;
     function stop() { if (minuterie) { clearTimeout(minuterie); minuterie = null; } }
@@ -259,6 +277,7 @@
   function etape() {
     var d = id('dialogue');
     if (d && !d.classList.contains('cache') && typeof fermerDialogue === 'function') return function () { fermerDialogue(false); };
+    if (window.__telListeOuverte && window.__telListeOuverte()) return function () { window.__telFermerListe(); };
     var fa = id('feuille-actions');
     if ((fa && fa.classList.contains('ouverte')) || document.querySelector('.menu-actions')) { if (typeof fermerMenuActions === 'function') return function () { fermerMenuActions(); }; }
     var m = id('modale');
@@ -296,10 +315,18 @@
 })();
 
 /* Rubriques (Boîte, Campagnes, Modèles, Contacts, Carnet d'adresses) rangées dans le menu ☰ de la liste des mails, pour la place.
-   Sur la liste des mails, la rangée du haut est cachée ; ☰ les montre en tête des dossiers. Dans les autres rubriques,
+   Sur la liste des mails, la rangée du haut est cachée ; ☰ montre les autres pages en tuiles (un logo de couleur et son nom),
+   puis, sous le mot « Dossiers », les dossiers et les libellés de la boîte. Le volet n'a ni titre ni bouton pour fermer : une poignée. Dans les autres rubriques,
    la rangée reste visible (c'est d'elle qu'on passe de l'une à l'autre). Les boutons du menu appuient sur ceux de la rangée. */
 (function () {
   if (window.__telRubriques) return; window.__telRubriques = true;
+  var TUILES = {
+    campagnes: '<path d="M4 10v4l3 .6V9.4z"/><path d="M7 9.4l11-4.4v14l-11-4.4"/><path d="M8.6 15.2l1 4.3h2.6l-1-3.4"/>',
+    modeles: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+    contacts: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5 5 0 0 1 3.5 5"/>',
+    carnet: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M3.5 7.5h3M3.5 12h3M3.5 16.5h3"/><circle cx="12.5" cy="10" r="2"/><path d="M9.5 15.5a3 3 0 0 1 6 0"/>',
+    autre: '<rect x="4" y="4" width="16" height="16" rx="3"/>'
+  };
   function id(x) { return document.getElementById(x); }
   setInterval(function () {
     var vue = (typeof etat === 'object' && etat) ? etat.vue : '';
@@ -314,16 +341,21 @@
       try {
         var rangee = [].slice.call(document.querySelectorAll('#sous-onglets button')).filter(function (x) { return !x.classList.contains('cache') && x.textContent.trim(); });
         var corps = id('modale-corps');
+        // La rubrique où l'on est déjà (la Boîte) n'est pas répétée : le volet montre les autres pages en tuiles, puis les dossiers.
+        rangee = rangee.filter(function (x) { return !(x.classList.contains('actif') || x.getAttribute('aria-selected') === 'true'); });
         if (rangee.length && corps && !corps.querySelector('.tel-rubriques')) {
           var bloc = document.createElement('div'); bloc.className = 'tel-rubriques';
           rangee.forEach(function (o) {
-            var c = document.createElement('button'); c.type = 'button';
-            c.className = 'tel-rubrique' + (o.classList.contains('actif') || o.getAttribute('aria-selected') === 'true' ? ' actif' : '');
-            c.textContent = o.textContent.trim();
+            var nom = o.textContent.trim(), sorte = /campagne/i.test(nom) ? 'campagnes' : /mod[èe]le/i.test(nom) ? 'modeles' : /carnet/i.test(nom) ? 'carnet' : /contact/i.test(nom) ? 'contacts' : 'autre';
+            var c = document.createElement('button'); c.type = 'button'; c.className = 'tel-rubrique tel-r-' + sorte;
+            c.innerHTML = '<span class="tel-rubrique-rond"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TUILES[sorte] || TUILES.autre) + '</svg></span><span class="tel-rubrique-nom"></span>';
+            c.querySelector('.tel-rubrique-nom').textContent = nom;
             c.addEventListener('click', function () { if (typeof fermerModale === 'function') fermerModale(); o.click(); });
             bloc.appendChild(c);
           });
           corps.insertBefore(bloc, corps.firstChild);
+          var t = document.createElement('small'); t.className = 'tel-menu-titre'; t.textContent = 'Dossiers';
+          corps.insertBefore(t, bloc.nextSibling);
         }
       } catch (e) { /* menu sans rubriques */ }
       return r;
@@ -503,6 +535,190 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();
 
+/* Fenêtre « Écrire » sur téléphone : la mise en forme tient derrière un petit bouton « Aa » au bout de la ligne « Objet ».
+   Un toucher déplie une rangée d'outils qui reste sous le titre pendant qu'on écrit (elle défile sur le côté) ; « Aa » la replie.
+   « + Cci » rejoint la ligne « Cc ». Les boutons sont ceux de l'écran, déplacés ou montrés tels quels : leurs actions ne changent pas. */
+(function () {
+  if (window.__telMiseEnForme) return; window.__telMiseEnForme = true;
+  var CLE = 'tel-mise-en-forme';
+  function lire() { try { return localStorage.getItem(CLE) === '1'; } catch (e) { return false; } }
+  function noter(v) { try { localStorage.setItem(CLE, v ? '1' : '0'); } catch (e) { /* pas de mémoire */ } }
+  function bouton(classe, titre) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = 'Aa';
+    b.title = titre; b.setAttribute('aria-label', titre);
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // le curseur reste dans le texte
+    return b;
+  }
+  function poser(o, ouvert) {
+    o.classList.toggle('tel-mf-ouvert', ouvert);
+    var b = document.querySelector('#mc-ecrire .tel-mf-bouton'); if (b) { b.classList.toggle('actif', ouvert); b.setAttribute('aria-expanded', ouvert ? 'true' : 'false'); }
+  }
+  function ranger() {
+    var o = document.querySelector('#modale #mc-ecrire .mc-outils'); if (!o) return;
+    var tete = document.querySelector('#modale .modale-boite > header');
+    if (tete) o.style.setProperty('--tel-tete', (getComputedStyle(tete).position === 'sticky' ? tete.offsetHeight : 0) + 'px');
+    if (o.getAttribute('data-tel-mf')) return;
+    o.setAttribute('data-tel-mf', '1');
+    var objet = document.getElementById('mc-objet'), ligne = objet && objet.closest('label');
+    if (ligne) {
+      var b = bouton('tel-mf-bouton', 'Mise en forme du texte');
+      b.addEventListener('click', function (e) { e.preventDefault(); var v = !o.classList.contains('tel-mf-ouvert'); noter(v); poser(o, v); });
+      ligne.appendChild(b);
+    }
+    var cci = document.getElementById('mc-voir-cci'), cc = document.getElementById('mc-cc'), ligneCc = cc && cc.closest('label');
+    if (cci && ligneCc) { cci.textContent = 'Cci'; cci.title = 'Ajouter une copie cachée'; ligneCc.appendChild(cci); }
+    poser(o, lire());
+  }
+  function demarrer() {
+    var corps = document.getElementById('modale-corps');
+    if (!corps) return setTimeout(demarrer, 300);
+    new MutationObserver(ranger).observe(corps, { childList: true });
+    setInterval(ranger, 500);
+    ranger();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
+
+/* Gras, Italique, Souligné : toucher le bouton l'allume, le retoucher l'enlève tout de suite, même au clavier d'Android.
+   Sans texte sélectionné, le navigateur se contente de noter « la suite sera (ou ne sera plus) en gras », et le clavier du téléphone,
+   qui tient encore le dernier mot, continue comme avant. Ici le curseur change pour de bon de place : un point d'écriture invisible
+   est posé dans une nouvelle partie en gras, ou juste après la partie en gras qu'on quitte (la suite du texte déjà en gras le reste).
+   Ce point invisible est retiré dès qu'on le quitte. Avec du texte sélectionné, rien ne change : c'est l'écran qui fait. */
+(function () {
+  if (window.__telFormatNet) return; window.__telFormatNet = true;
+  var VIDE = '​';
+  var FAIT = {
+    bold: function (e) { var w = e.style ? e.style.fontWeight : ''; return /^(B|STRONG)$/.test(e.tagName) || w === 'bold' || w === 'bolder' || Number(w) >= 600; },
+    italic: function (e) { return /^(I|EM)$/.test(e.tagName) || !!(e.style && /italic|oblique/.test(e.style.fontStyle)); },
+    underline: function (e) { return /^(U|INS)$/.test(e.tagName) || !!(e.style && /underline/.test(e.style.textDecoration + ' ' + e.style.textDecorationLine)); }
+  };
+  function oter(c, cmd) {
+    if (cmd === 'bold') c.style.fontWeight = ''; else if (cmd === 'italic') c.style.fontStyle = ''; else { c.style.textDecoration = ''; c.style.textDecorationLine = ''; }
+    if (!c.getAttribute('style')) c.removeAttribute('style');
+  }
+  function sortir(ed, sel, cmd) {
+    var fait = FAIT[cmd], r = sel.getRangeAt(0), n = r.startContainer, chaine = [], cible = null, e;
+    for (e = n.nodeType === 1 ? n : n.parentNode; e && e !== ed; e = e.parentNode) {
+      if (!/^inline/.test(getComputedStyle(e).display)) break;
+      chaine.push(e); if (fait(e)) cible = e;
+    }
+    if (!cible) return false;
+    chaine = chaine.slice(0, chaine.indexOf(cible) + 1);
+    var suite = document.createRange(); suite.setStart(r.startContainer, r.startOffset); suite.setEndAfter(cible);
+    var reste = suite.extractContents();
+    var point = document.createTextNode(VIDE), dehors = point;
+    chaine.forEach(function (x) {   // les autres mises en forme (italique dans du gras, couleur…) continuent
+      if (x.tagName === 'A') return;
+      if (fait(x) && /^(B|STRONG|I|EM|U|INS)$/.test(x.tagName)) return;
+      var c = x.cloneNode(false); c.removeAttribute('id');
+      if (fait(x)) { oter(c, cmd); if (!c.attributes.length) return; }
+      c.appendChild(dehors); dehors = c;
+    });
+    var parent = cible.parentNode, apres = cible.nextSibling;
+    parent.insertBefore(dehors, apres);
+    if (reste.textContent.replace(/​/g, '') || reste.querySelector('img, br')) parent.insertBefore(reste, apres);
+    if (!cible.textContent.replace(/​/g, '') && !cible.querySelector('img, br')) parent.removeChild(cible);
+    var p = document.createRange(); p.setStart(point, 1); p.collapse(true); sel.removeAllRanges(); sel.addRange(p);
+    return true;
+  }
+  function entrer(sel, cmd) {
+    var el = document.createElement(cmd === 'bold' ? 'b' : cmd === 'italic' ? 'i' : 'u'), point = document.createTextNode(VIDE);
+    el.appendChild(point); sel.getRangeAt(0).insertNode(el);
+    var p = document.createRange(); p.setStart(point, 1); p.collapse(true); sel.removeAllRanges(); sel.addRange(p);
+    return true;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#modale .mc-outils [data-cmd]'); if (!b || !FAIT[b.dataset.cmd]) return;
+    var ed = document.getElementById('mc-corps'), sel = window.getSelection(), cmd = b.dataset.cmd;
+    if (!ed || !sel.rangeCount || !sel.isCollapsed || !ed.contains(sel.anchorNode)) return;
+    var allume = false, fini = false;
+    try { allume = document.queryCommandState(cmd); } catch (x) { return; }
+    try { fini = allume ? sortir(ed, sel, cmd) : entrer(sel, cmd); } catch (x) { fini = false; }
+    if (!fini) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    b.classList.toggle('cmd-on', !allume);
+    ed.dispatchEvent(new Event('input', { bubbles: true }));
+  }, true);
+  // Le point d'écriture invisible ne reste jamais dans le mail : retiré dès que le curseur est ailleurs, et quand on quitte le texte.
+  function nettoyer(tout) {
+    var ed = document.getElementById('mc-corps'); if (!ed || ed.textContent.indexOf(VIDE) < 0) return;
+    var sel = window.getSelection(), ici = !tout && sel.rangeCount ? sel.anchorNode : null, change = false;
+    var w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, null), t, liste = [];
+    while ((t = w.nextNode())) if (t !== ici && t.data.indexOf(VIDE) >= 0) liste.push(t);
+    liste.forEach(function (x) {
+      var d = x.data.replace(/​/g, '');
+      if (d) x.data = d; else if (x.parentNode) { var p = x.parentNode; p.removeChild(x); while (p !== ed && p.parentNode && !p.firstChild && /^(B|STRONG|I|EM|U|INS|SPAN|FONT)$/.test(p.tagName)) { var q = p.parentNode; q.removeChild(p); p = q; } }
+      change = true;
+    });
+    if (change) ed.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  var compose = false, minuterie = 0;
+  document.addEventListener('compositionstart', function () { compose = true; }, true);
+  document.addEventListener('compositionend', function () { compose = false; }, true);
+  document.addEventListener('selectionchange', function () { clearTimeout(minuterie); minuterie = setTimeout(function () { if (!compose) nettoyer(false); }, 400); });
+  document.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'mc-corps') nettoyer(true); }, true);
+})();
+
+/* Listes déroulantes (Pied de page, Documents d'un spectacle…) : au lieu de la grande liste d'Android aux lignes énormes,
+   un volet compact monte du bas, comme les autres volets : une poignée, les choix, une coche devant celui en place.
+   La liste d'origine reste dans la page et reçoit le choix (« change ») : ce que l'écran en fait ne change pas. */
+(function () {
+  if (window.__telListes) return; window.__telListes = true;
+  var f = null;
+  function fermer() { if (f) f.classList.remove('ouverte'); }
+  function ouvrir(sel, opt) {
+    opt = opt || {};
+    if (!f) {
+      f = document.createElement('div'); f.className = 'feuille-fond'; f.id = 'tel-feuille-liste'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
+      f.innerHTML = '<div class="feuille-bas"><span class="poignee"></span><div class="feuille-actions-liste" role="listbox"></div></div>';
+      document.body.appendChild(f);
+      f.addEventListener('click', function (e) { if (e.target === f) fermer(); });
+      if (typeof glisserPourFermer === 'function') glisserPourFermer(f.querySelector('.feuille-bas'), fermer, function () { return f.classList.contains('ouverte'); });
+    }
+    var l = f.querySelector('.feuille-actions-liste'); l.innerHTML = '';
+    var champ = sel.closest('label'), nom = sel.getAttribute('aria-label') || sel.title || (champ ? (champ.firstChild && champ.firstChild.nodeType === 3 ? champ.firstChild.data : '') : '');
+    f.setAttribute('aria-label', String(nom || 'Choisir').trim());
+    function ligne(o) {
+      if (o.tagName !== 'OPTION' || o.hidden || (opt.sansVide && !o.value)) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'tel-option' + (o.selected && !opt.sansCoche ? ' actif' : '');
+      b.disabled = o.disabled; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', o.selected ? 'true' : 'false');
+      var t = document.createElement('span'); t.textContent = String(o.textContent || '').trim() || '—'; b.appendChild(t);
+      b.addEventListener('click', function () {
+        fermer();
+        if (sel.selectedIndex === o.index && !opt.sansCoche) return;
+        sel.selectedIndex = o.index;
+        sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      l.appendChild(b);
+    }
+    [].forEach.call(sel.children, function (o) {
+      if (o.tagName !== 'OPTGROUP') return ligne(o);
+      if (o.label) { var g = document.createElement('small'); g.className = 'tel-option-groupe'; g.textContent = o.label; l.appendChild(g); }
+      [].forEach.call(o.children, ligne);
+    });
+    if (!l.querySelector('.tel-option')) { var v = document.createElement('small'); v.className = 'tel-option-groupe'; v.textContent = 'Rien à choisir pour l\'instant.'; l.appendChild(v); }
+    requestAnimationFrame(function () {
+      f.classList.add('ouverte');
+      var a = l.querySelector('.actif'); if (a && a.offsetTop + a.offsetHeight > l.clientHeight) l.scrollTop = a.offsetTop - l.clientHeight / 2;
+    });
+  }
+  window.__telOuvrirListe = ouvrir; window.__telFermerListe = fermer;
+  window.__telListeOuverte = function () { return !!(f && f.classList.contains('ouverte')); };
+  function liste(e) {
+    var s = e.target && e.target.closest ? e.target.closest('select') : null;
+    return s && !s.multiple && !(s.size > 1) && !s.disabled ? s : null;
+  }
+  // La grande liste d'Android ne s'ouvre pas (appui retenu) ; le toucher ouvre le volet.
+  document.addEventListener('mousedown', function (e) { if (liste(e)) e.preventDefault(); }, true);
+  document.addEventListener('click', function (e) {
+    var s = liste(e); if (!s) return;
+    e.preventDefault(); e.stopPropagation();
+    try { if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) document.activeElement.blur(); } catch (x) { /* rien */ }
+    ouvrir(s, s.__telListe || {});
+  }, true);
+  document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && liste(e)) { e.preventDefault(); ouvrir(liste(e), liste(e).__telListe || {}); } }, true);
+})();
+
 /* Rien ne défile sur le côté : si la page ou une fenêtre a été poussée de côté (champ qui prend la main, contenu trop large),
    elle revient aussitôt au bord gauche. Les rangées faites pour défiler (outils de mise en forme, onglets) ne sont pas touchées. */
 (function () {
@@ -624,7 +840,7 @@
     var h2 = tete.querySelector('h2'), id = idFil();
     var outils = document.createElement('div'); outils.className = 'tel-fil-outils';
     [['archiver', 'Archiver'], ['corbeille', 'Mettre à la corbeille'], ['nonLu', 'Marquer comme non lu']].forEach(function (x) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'tel-fil-bouton'; b.setAttribute('aria-label', x[1]); b.title = x[1]; b.innerHTML = svg(ICO[x[0]]);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'tel-fil-bouton tel-fb-' + x[0]; b.setAttribute('aria-label', x[1]); b.title = x[1]; b.innerHTML = svg(ICO[x[0]]);
       b.addEventListener('click', function () {
         var i = idFil(); if (!i || typeof actionBoite !== 'function') return;
         if (x[0] === 'nonLu') { revenir(); setTimeout(function () { actionBoite('nonLu', '', [i]); }, 60); return; }
@@ -652,6 +868,17 @@
     }
     arrangerMessages(fil);
   }
+  // Sur ses propres messages, la photo du compte (celle du rond en haut de la liste) remplace l'initiale.
+  function photos() {
+    var c = window.__telCompte; if (!c || !c.photo || !c.email) return;
+    [].forEach.call(document.querySelectorAll('#msg-fil .tel-av[data-tel-de]:not(.tel-av-photo)'), function (av) {
+      if (av.getAttribute('data-tel-de') !== c.email.toLowerCase()) return;
+      var i = new Image(); i.alt = ''; i.referrerPolicy = 'no-referrer';
+      i.onload = function () { av.classList.add('tel-av-photo'); av.textContent = ''; av.appendChild(i); };
+      i.src = c.photo;
+    });
+  }
+  window.__telPhotosFil = photos;
   function arrangerMessages(fil) {
     [].forEach.call(fil.querySelectorAll('.fil-message > header:not([data-tel])'), function (h) {
       h.dataset.tel = '1';
@@ -668,8 +895,10 @@
       }
       var av = document.createElement('span'); av.className = 'tel-av'; av.setAttribute('aria-hidden', 'true');
       av.textContent = initiale(nom); av.style.background = couleur(nom);
+      av.setAttribute('data-tel-de', String(m ? m[2] : (/@/.test(brut) ? brut : '')).toLowerCase());
       h.insertBefore(av, h.firstChild);
     });
+    photos();
     plier(fil);
   }
   /* Conversation de plusieurs messages, comme dans les applis mail de téléphone : seuls le dernier message et ceux pas encore lus
@@ -802,6 +1031,7 @@
     var d = ev.data || {};
     if (ev.source !== window.parent || d.boiteMail !== 'compte') return;
     compte = { nom: String(d.nom || ''), email: String(d.email || ''), couleur: String(d.couleur || ''), photo: String(d.photo || '') };
+    window.__telCompte = compte; try { if (window.__telPhotosFil) window.__telPhotosFil(); } catch (e) { /* rien */ }
     dessiner();
   });
   try { if (window.parent !== window) window.parent.postMessage({ boiteMail: 'compte?' }, '*'); } catch (e) { /* seul */ }

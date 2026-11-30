@@ -16,7 +16,9 @@ html.telephone.tel-sans-nav .appli { grid-template-columns: minmax(0, 1fr) !impo
 #tel-comptes.ouvert { background: rgba(0,0,0,.32); pointer-events: auto; }
 .tel-comptes-boite { position: absolute; left: 0; right: 0; bottom: 0; background: var(--carte, #fff); color: var(--texte, #202124); border-radius: 18px 18px 0 0; padding: 4px 8px calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(100%); transition: transform .22s cubic-bezier(.2,.8,.2,1); max-height: 85vh; overflow-y: auto; }
 #tel-comptes.ouvert .tel-comptes-boite { transform: none; }
-.tel-comptes-poignee { display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--ligne, #dadce0); margin: 4px auto 10px; }
+.tel-comptes-poignee { position: relative; display: block; width: 36px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--texte, #202124) 22%, transparent); margin: 6px auto 10px; }
+/* La poignée se prend facilement : sa zone sensible dépasse largement son trait. */
+.tel-comptes-poignee::after { content: ""; position: absolute; left: -90px; right: -90px; top: -10px; bottom: -12px; }
 .tel-comptes-moi { display: flex; align-items: center; gap: 14px; padding: 6px 14px 14px; border-bottom: 1px solid var(--ligne, #dadce0); margin-bottom: 4px; }
 .tel-comptes-moi b, .tel-comptes-liste b { display: block; font-size: 15px; font-weight: 500; }
 .tel-comptes-moi small, .tel-comptes-liste small { display: block; font-size: 12.5px; color: var(--doux, #5f6368); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -28,9 +30,40 @@ html.telephone.tel-sans-nav .appli { grid-template-columns: minmax(0, 1fr) !impo
 .tel-rond img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tel-rond b { font-weight: 500; }
 .tel-comptes-ico { flex: 0 0 32px; width: 32px; text-align: center; font-size: 20px; color: var(--doux, #5f6368); }
+/* Fond sombre derrière le volet des réglages : un toucher dessus le ferme (sans lui, le toucher tombait dans la boîte). */
+#tel-roue-fond { position: fixed; inset: 0; z-index: 209; background: rgba(0,0,0,0); pointer-events: none; transition: background .2s; }
+#tel-roue-fond.ouvert { background: rgba(0,0,0,.32); pointer-events: auto; }
+/* Petit volet de choix d'une liste déroulante de l'appli (au-dessus du volet des réglages). */
+#tel-liste { position: fixed; inset: 0; z-index: 220; background: rgba(0,0,0,0); pointer-events: none; transition: background .2s; }
+#tel-liste.ouvert { background: rgba(0,0,0,.32); pointer-events: auto; }
+#tel-liste.ouvert .tel-comptes-boite { transform: none; }
+#tel-liste .tel-comptes-liste button { min-height: 42px; gap: 8px; }
+#tel-liste .tel-comptes-liste button.actif { color: var(--accent, #1a73e8); }
+#tel-liste .tel-comptes-liste button.actif .tel-comptes-ico { color: inherit; font-size: 16px; }
 /* Menu des réglages (roue) sur le téléphone : un volet par le bas, quelle que soit la place de la roue. */
-html.telephone .menu-roue.visible { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; max-width: none !important; max-height: 85vh; overflow-y: auto; border-radius: 18px 18px 0 0 !important; padding: 10px 10px calc(12px + env(safe-area-inset-bottom, 0px)) !important; z-index: 210 !important; }
+html.telephone .menu-roue.visible { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; max-width: none !important; max-height: 85vh; overflow-y: auto; border-radius: 18px 18px 0 0 !important; padding: 2px 10px calc(12px + env(safe-area-inset-bottom, 0px)) !important; z-index: 210 !important; border: 0 !important; }
+html.telephone .menu-roue > button { min-height: 44px; font-size: 15px; padding: 8px 12px; }
+html.telephone .menu-roue .tele select { min-height: 34px; font-size: 14px !important; padding: 4px 10px !important; }
 
 /* Pas de barre de défilement visible dans l'appli (les écrans des boîtes font de même). */
 html.telephone, html.telephone * { scrollbar-width: none !important; }
 html.telephone ::-webkit-scrollbar, html.telephone *::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+
+/* Silhouette de la liste des mails pendant qu'une boîte démarre (jamais d'écran blanc, jamais la page de Google en attendant). */
+#tel-attente { position: absolute; inset: 0; z-index: 5; background: var(--carte, #fff); padding: 10px 14px; display: none; overflow: hidden; }
+#tel-attente.visible { display: block; }
+#tel-attente i, #tel-attente b, #tel-attente .tel-att-barre { display: block; background: color-mix(in srgb, var(--texte, #202124) 9%, transparent); border-radius: 8px; animation: tel-att 1.2s ease-in-out infinite alternate; }
+#tel-attente .tel-att-barre { height: 46px; border-radius: 23px; }
+#tel-attente .tel-att-onglets { display: flex; gap: 22px; padding: 16px 6px 12px; }
+#tel-attente .tel-att-onglets i { width: 74px; height: 12px; }
+#tel-attente .tel-att-ligne { display: flex; gap: 14px; align-items: center; padding: 11px 2px; }
+#tel-attente .tel-att-ligne b { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+#tel-attente .tel-att-ligne span { flex: 1; display: grid; gap: 7px; }
+#tel-attente .tel-att-ligne span i { height: 10px; }
+#tel-attente .tel-att-ligne span i:nth-child(1) { width: 46%; } #tel-attente .tel-att-ligne span i:nth-child(2) { width: 72%; } #tel-attente .tel-att-ligne span i:nth-child(3) { width: 90%; }
+#tel-attente .tel-att-mot { display: none; position: absolute; left: 0; right: 0; bottom: 26px; margin: 0; text-align: center; font-size: 14px; color: var(--doux, #5f6368); }
+#tel-attente.long .tel-att-mot { display: block; }
+@keyframes tel-att { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #tel-attente i, #tel-attente b, #tel-attente .tel-att-barre { animation: none; } }
+/* L'aperçu « mails de la dernière fois » de l'appli Mac (liste beige, à l'ancienne) ne s'affiche plus sur le téléphone : la silhouette le remplace. */
+html.telephone #page-apercu { display: none !important; }

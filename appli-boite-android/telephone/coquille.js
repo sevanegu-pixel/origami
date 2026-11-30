@@ -19,10 +19,78 @@
     return 'http://b' + n + '.localhost/' + id + '/index.html';
   }
   function telPasserAuLocal(c) {
+    // L'écran vient d'être gardé avec l'affichage téléphone de CETTE version de l'appli : on le note (voir le point 11).
+    if (ecrans[c.id]) { ecrans[c.id].tel = TEL_EMPREINTE; ecrans[c.id].echecs = 0; delete ecrans[c.id].rate; garderEcrans(); }
     var f = cadres[c.id];
     if (!f || locaux[c.id]) return;
-    locaux[c.id] = true;
+    // Page de Google déjà à l'écran et utilisée (dernier recours) : on ne la remplace pas sous les doigts, l'écran gardé servira à la prochaine ouverture.
+    if (f.__telDistante && sources[c.id] && vue === c.id) return;
+    locaux[c.id] = true; f.__telDistante = false;
     f.src = adresseEcran(c) + '?fenetre=boite&cadre=1';
+    setTimeout(function () { telGuetter(c, f, c.url + '?fenetre=boite&cadre=1&jeton=' + encodeURIComponent(c.jeton), 0); }, 12000);
+  }
+  /* 11. Jamais « l'ancienne version » à l'écran (Sévane, 30.11.2026 : sevane.gu revenu à l'ancien affichage après l'ajout d'un compte).
+        L'écran gardé d'une boîte contient l'affichage téléphone de la version de l'appli qui l'a gardé, et la page de Google, elle,
+        n'a pas d'affichage téléphone du tout. Donc, sur le téléphone :
+        - un écran gardé par une autre version de l'appli n'est plus montré tel quel : l'écran est redemandé d'abord (quelques secondes,
+          une fois par mise à jour) ; sans connexion, l'ancien sert quand même ;
+        - un compte tout juste relié attend son écran gardé au lieu de montrer la page de Google ;
+        - une boîte lente à démarrer n'est plus remplacée par la page de Google au bout de 12 secondes : on attend qu'elle soit à
+          l'écran, on recharge son écran gardé une fois, et la page de Google ne vient qu'en tout dernier recours ;
+        - pendant ces attentes, une silhouette de la liste des mails, pas un écran blanc. */
+  function telGardeMemeSiVieux(c) { var e = ecrans[c.id]; return !!(T && T.core && e && e.url === c.url && e.jeton === c.jeton); }
+  if (ANDROID) ecranLocal = function (c) { return telGardeMemeSiVieux(c) && ecrans[c.id].tel === TEL_EMPREINTE; };
+  function telGuetter(c, f, distante, tour) {
+    var id = c.id;
+    if (cadres[id] !== f || !locaux[id] || sources[id]) return; // elle a parlé, ou ce cadre n'est plus le sien
+    // Boîte pas à l'écran (chargée d'avance) ou appli en arrière-plan : on ne juge pas, on repasse.
+    if (vue !== id || document.visibilityState !== 'visible') { setTimeout(function () { telGuetter(c, f, distante, tour); }, 5000); return; }
+    if (!tour) { f.src = adresseEcran(c) + '?fenetre=boite&cadre=1'; setTimeout(function () { telGuetter(c, f, distante, 1); }, 20000); return; }
+    // Toujours muette : page de Google, et l'écran gardé sera redemandé à la prochaine ouverture.
+    if (ecrans[id]) { delete ecrans[id].tel; garderEcrans(); }
+    locaux[id] = false; f.__telDistante = true; f.src = distante; telAttenteMaj();
+  }
+  function telAttendreEcran(c, f, distante) {
+    var id = c.id, debut = Date.now(), relance = false;
+    rafraichirEcran(c);
+    (function voir() {
+      if (cadres[id] !== f || locaux[id]) return; // l'écran gardé est arrivé (telPasserAuLocal)
+      var age = Date.now() - debut, rate = !rafraichis[id];
+      if (rate && !relance && age < 9000) { relance = true; setTimeout(function () { if (cadres[id] === f && !locaux[id]) rafraichirEcran(c); }, 2500); }
+      else if ((rate && relance && age > 5000) || age > 20000) {
+        if (telGardeMemeSiVieux(c)) { locaux[id] = true; f.src = adresseEcran(c) + '?fenetre=boite&cadre=1'; setTimeout(function () { telGuetter(c, f, distante, 0); }, 12000); }
+        else { f.__telDistante = true; f.src = distante; setTimeout(telAttenteMaj, 12000); }
+        return;
+      }
+      setTimeout(voir, 500);
+    })();
+  }
+  var telAttenteEl = null, telAttenteT = null;
+  function telAttenteMaj() {
+    if (!ANDROID) return;
+    var id = comptes.some(function (c) { return c.id === vue; }) ? vue : '', f = id && cadres[id];
+    var oui = !!(f && !sources[id] && !(f.__telDistante && f.__telVue));
+    if (f && f.__telDistante) f.__telVue = true; // page de Google : la silhouette ne la masque que jusqu'au prochain passage
+    if (oui && !telAttenteEl) {
+      telAttenteEl = document.createElement('div'); telAttenteEl.id = 'tel-attente'; telAttenteEl.setAttribute('aria-hidden', 'true');
+      var ligne = '<div class="tel-att-ligne"><b></b><span><i></i><i></i><i></i></span></div>';
+      telAttenteEl.innerHTML = '<div class="tel-att-barre"></div><div class="tel-att-onglets"><i></i><i></i><i></i></div>' + new Array(9).join(ligne) + '<p class="tel-att-mot">La boîte s\'ouvre…</p>';
+      $('main').appendChild(telAttenteEl);
+    }
+    if (!telAttenteEl) return;
+    if (oui === telAttenteEl.classList.contains('visible')) return;
+    telAttenteEl.classList.toggle('visible', oui); telAttenteEl.classList.remove('long');
+    clearTimeout(telAttenteT);
+    if (oui) telAttenteT = setTimeout(function () { if (telAttenteEl.classList.contains('visible')) telAttenteEl.classList.add('long'); }, 4000);
+  }
+  if (ANDROID) {
+    var telMontrerAvant = montrer;
+    montrer = function (v) { var r = telMontrerAvant.apply(this, arguments); try { telAttenteMaj(); } catch (e) { /* rien */ } return r; };
+    window.addEventListener('message', function (ev) {
+      var d = ev.data; if (!d || (d.boiteMail !== 'pret' && d.boiteMail !== 'affiche')) return;
+      setTimeout(telAttenteMaj, d.boiteMail === 'pret' ? 250 : 0);
+    });
+    setInterval(telAttenteMaj, 1500);
   }
   if (ANDROID) {
     var telDemande = false;
@@ -238,4 +306,117 @@
       else { try { if (cadres[c.id]) cadres[c.id].contentWindow.postMessage({ boiteMail: 'reveil' }, '*'); } catch (e) { /* écran qui démarre : il lit sa liste */ } }
       return true;
     };
+  }
+  /* 8. Volets de l'appli (comptes, réglages de l'appli) : une poignée en haut, et ils se ferment en les tirant vers le bas
+        ou en touchant à côté, comme les volets des boîtes. Le volet des réglages n'avait aucun moyen de se fermer : le toucher
+        à côté tombait dans l'écran de la boîte. Ses listes déroulantes s'ouvrent en petit volet, pas en grande liste d'Android. */
+  if (ANDROID) {
+    var telTirer = function (zone, boite, fermer) {
+      var y0 = null, dy = 0, t0 = 0, tire = false, b = null;
+      zone.addEventListener('touchstart', function (e) {
+        b = boite(); y0 = null;
+        if (!b || e.touches.length !== 1 || !b.contains(e.target)) return;
+        var poignee = e.target.closest && e.target.closest('.tel-comptes-poignee');
+        if (!poignee && (b.scrollTop > 0 || (e.target.closest && e.target.closest('input, select, textarea')))) return;
+        y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); tire = false;
+      }, { passive: true });
+      zone.addEventListener('touchmove', function (e) {
+        if (y0 === null || !b) return;
+        dy = e.touches[0].clientY - y0;
+        if (!tire && dy < 6) { if (dy < -6) y0 = null; return; }
+        tire = true; if (e.cancelable) e.preventDefault();
+        b.style.transition = 'none'; b.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+      }, { passive: false });
+      var fin = function () {
+        if (y0 === null || !b) return;
+        var haut = b.offsetHeight || 1, rapide = dy > 40 && dy / Math.max(1, Date.now() - t0) > .6, bb = b; y0 = null;
+        if (!tire) return; tire = false;
+        bb.style.transition = 'transform .2s ease';
+        if (dy > haut * .3 || rapide) { bb.style.transform = 'translateY(105%)'; setTimeout(function () { fermer(); bb.style.transform = ''; bb.style.transition = ''; }, 190); }
+        else { bb.style.transform = ''; setTimeout(function () { bb.style.transition = ''; }, 220); }
+      };
+      zone.addEventListener('touchend', fin); zone.addEventListener('touchcancel', fin);
+    };
+    // Volet des comptes.
+    var telComptesBranche = false;
+    setInterval(function () {
+      var f = $('tel-comptes'); if (!f || telComptesBranche) return; telComptesBranche = true;
+      telTirer(f, function () { return f.querySelector('.tel-comptes-boite'); }, function () { telVoletComptes(false); });
+    }, 500);
+    // Volet des réglages (menu de la roue) : fond sombre derrière lui, poignée, tirer pour fermer.
+    var telRoue = $('menu-roue'), telRoueFond = document.createElement('div');
+    telRoueFond.id = 'tel-roue-fond'; document.body.appendChild(telRoueFond);
+    var telRoueFermer = function () { telRoue.classList.remove('visible'); };
+    telRoueFond.addEventListener('click', telRoueFermer);
+    var telRoueSuivre = function () {
+      var ouvert = telRoue.classList.contains('visible');
+      telRoueFond.classList.toggle('ouvert', ouvert);
+      if (!ouvert) { telRoue.style.transform = ''; telRoue.style.transition = ''; return; }
+      if (!telRoue.querySelector('.tel-comptes-poignee')) { var p = document.createElement('span'); p.className = 'tel-comptes-poignee'; telRoue.insertBefore(p, telRoue.firstChild); }
+    };
+    new MutationObserver(telRoueSuivre).observe(telRoue, { attributes: true, attributeFilter: ['class'], childList: true });
+    telTirer(telRoue, function () { return telRoue.classList.contains('visible') ? telRoue : null; }, telRoueFermer);
+    // Listes déroulantes de la coquille : un petit volet de choix.
+    var telListe = null;
+    var telListeFermer = function () { if (telListe) telListe.classList.remove('ouvert'); };
+    var telListeOuvrir = function (sel) {
+      if (!telListe) {
+        telListe = document.createElement('div'); telListe.id = 'tel-liste'; telListe.setAttribute('role', 'dialog');
+        document.body.appendChild(telListe);
+        telListe.addEventListener('click', function (e) {
+          var o = e.target.closest('[data-tel-option]'), s = telListe.__sel;
+          telListeFermer();
+          if (!o || !s) return;
+          var i = Number(o.getAttribute('data-tel-option'));
+          if (s.selectedIndex === i) return;
+          s.selectedIndex = i; s.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        telTirer(telListe, function () { return telListe.querySelector('.tel-comptes-boite'); }, telListeFermer);
+      }
+      telListe.__sel = sel;
+      var h = '<div class="tel-comptes-boite"><span class="tel-comptes-poignee"></span><div class="tel-comptes-liste">';
+      [].forEach.call(sel.options, function (o, i) {
+        h += '<button type="button" data-tel-option="' + i + '"' + (o.selected ? ' class="actif"' : '') + '><span class="tel-comptes-ico">' + (o.selected ? '✓' : '') + '</span><span><b>' + esc(o.textContent) + '</b></span></button>';
+      });
+      telListe.innerHTML = h + '</div></div>';
+      requestAnimationFrame(function () { telListe.classList.add('ouvert'); });
+    };
+    var telListeDe = function (e) { var s = e.target && e.target.closest ? e.target.closest('select') : null; return s && !s.multiple && !s.disabled ? s : null; };
+    document.addEventListener('mousedown', function (e) { if (telListeDe(e)) e.preventDefault(); }, true);
+    document.addEventListener('click', function (e) { var s = telListeDe(e); if (!s) return; e.preventDefault(); e.stopPropagation(); telListeOuvrir(s); }, true);
+    // Le bouton retour ferme d'abord ces volets.
+    var telRetourAvantVolets = window.__telRetour;
+    window.__telRetour = function () {
+      if (telListe && telListe.classList.contains('ouvert')) { telListeFermer(); return true; }
+      return telRetourAvantVolets ? telRetourAvantVolets() : false;
+    };
+  }
+  /* 9. « Ajouter un compte » sur le téléphone (Sévane, 30.11.2026) : un compte qui a DÉJÀ une Boîte mail se relie par son code,
+        sans rien installer. Ce chemin passe en premier, avec où trouver le code ; « Continuer avec Google » dit qu'il sert aux
+        comptes qui n'ont pas encore de boîte (sur une boîte faite à la main, la page en créerait une deuxième, vide). */
+  if (ANDROID && typeof dessinerAjouter === 'function') {
+    var telAjouter = function () {
+      var z = $('ajouter'); if (!z || z.querySelector('.tel-deja')) return;
+      var simple = z.querySelector('#aj-google') ? z.querySelector('#aj-google').closest('.boite') : null; if (!simple) return;
+      var d = document.createElement('div'); d.className = 'boite tel-deja'; d.style.marginBottom = '12px';
+      d.innerHTML = '<b>Ce compte a déjà une Boîte mail ?</b>' +
+        '<p class="doux">Reliez-la telle qu\'elle est, avec ses modèles et ses contacts : rien n\'est installé ni copié. Sur l\'ordinateur, ouvrez son classeur ' +
+        '(appli du Mac : Comptes reliés › Ouvrir le classeur), menu <b>Boîte mail › Relier à l\'appli Boîte mail</b>, puis « Copier le code ». Collez ce code ici :</p>' +
+        '<textarea id="tel-aj-code" placeholder="Code de liaison" rows="3" style="margin-bottom:8px"></textarea>' +
+        '<button type="button" class="prim" id="tel-aj-ok">Relier avec ce code</button>';
+      simple.parentNode.insertBefore(d, simple);
+      var titre = simple.querySelector('b'), texteSimple = simple.querySelector('p');
+      if (titre) titre.textContent = 'Ce compte n\'a pas encore de Boîte mail';
+      if (texteSimple) texteSimple.textContent = 'Connectez le compte à Google : une Boîte mail neuve s\'installe dans son Drive (dossier « Origami »), puis le compte apparaît ici. ' +
+        'Une boîte déjà installée de cette façon est retrouvée ; une boîte faite à la main ne l\'est pas : reliez-la par son code, ci-dessus.';
+      d.querySelector('#tel-aj-ok').onclick = function () { relier(d.querySelector('#tel-aj-code').value); };
+    };
+    var dessinerAjouterAvantTel = dessinerAjouter;
+    dessinerAjouter = function () { var r = dessinerAjouterAvantTel.apply(this, arguments); try { telAjouter(); } catch (e) { /* écran d'origine */ } return r; };
+    setTimeout(function () { try { telAjouter(); } catch (e) { /* plus tard */ } }, 800);
+  }
+  /* 10. Réglages : « Gardé sur ce Mac » se lit « Gardé sur ce téléphone ». */
+  if (ANDROID && typeof htmlGarde === 'function') {
+    var htmlGardeAvantTel = htmlGarde;
+    htmlGarde = function () { return String(htmlGardeAvantTel.apply(this, arguments)).replace(/sur ce Mac/g, 'sur ce téléphone'); };
   }
