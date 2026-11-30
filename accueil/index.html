@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="origami-version" content="2026-11-30.106">
+<meta name="origami-version" content="2026-11-30.107">
 <title>Origami</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f3f1ed">
@@ -613,7 +613,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
 <script src="fichiers.js?v=2026-11-29.102"></script>
 <script src="spectacle.js?v=2026-11-29.105"></script>
 <script src="google.js?v=2026-11-29.102"></script>
-<script src="scanner-hote.js?v=2026-11-30.106"></script>
+<script src="scanner-hote.js?v=2026-11-30.107"></script>
 <script>
 (function () {
   "use strict";
@@ -3664,8 +3664,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
         '<div class="actions"><a class="bouton" href="' + REGLAGES_API + (googleAdresse(id) ? "?authuser=" + encodeURIComponent(googleAdresse(id)) : "") + '" target="_blank" rel="noopener">Ouvrir la page de Google</a><button class="bouton fort" data-boite-installer="1">C\'est allumé, continuer</button></div>' + brut
       : seule && guideB.origami ? boiteSeuleAccord(nom)
       : guideB.maj ? "<p>Origami remet ta Boîte mail au niveau de la dernière version : même adresse, même classeur, rien de perdu. L'appli Boîte mail du Mac et le connecteur Claude restent reliés. Une minute environ.</p>" + '<div class="actions"><button class="bouton fort" data-boite-installer="1">Mettre à jour la Boîte mail</button></div>' + brut
-      : (seule ? "<p>Ta Boîte mail s'installe dans ton Drive, dans un dossier « Origami » (Origami › Boîte mail), et se met en ligne. Si tu installes Origami un jour, il se servira du même dossier.</p><p>Deux à trois minutes. Google te demandera encore ton accord deux fois en chemin.</p>" : "<p>Origami crée ta Boîte mail dans ton Drive (dossier Origami › Boîte mail) et la met en ligne. Une minute environ.</p>") +
-        "<p class=\"aide-fine\">Si ce compte a déjà une Boîte mail copiée à la main (« Copie de Boîte mail (vierge) »), tu n'as pas besoin d'en installer une autre : <a class=\"lien\" href=\"" + texte(urlRanger(seule ? "" : googleAdresse(id))) + "\" target=\"_blank\" rel=\"noopener\">range-la dans Origami</a>. Si tu en installes quand même une, elle prend sa place dans l'appli du Mac et l'ancienne reste dans ton Drive, sans rien perdre.</p>" + '<div class="actions"><button class="bouton fort" data-boite-installer="1">Installer la Boîte mail</button></div>' + brut;
+      : boiteEtapeInstaller(id, seule, s) + brut;
     var lienA = b && G ? G.lienAutorisation(b.projet, googleAdresse(id)) : "";
     var e3 = "<p>Google te demande d'autoriser ta Boîte mail à lire et envoyer tes mails. Vérifie que c'est bien le compte <strong>" + nom + "</strong>, puis accepte. S'il dit que l'appli n'est pas validée : « Paramètres avancés », puis « Accéder à Boîte mail » (c'est ta propre appli, dans ton compte).</p>" +
       '<div class="actions">' + (lienA ? '<a class="bouton" href="' + texte(lienA) + '" target="_blank" rel="noopener">Autoriser ma Boîte mail</a>' : "") + '<button class="bouton fort" data-boite-ping="1">C\'est fait, vérifier</button></div>' + aidePlusieursComptes(lienA, "<strong>" + nom + "</strong>");
@@ -3684,6 +3683,24 @@ p.aide-fine.lu { margin: 6px 0 0; }
       (seule && connu && actif >= 0 && !guideB.occupe ? '<p class="aide-fine">Pas le bon compte ? <button class="lien" data-boite-autre="1">Changer de compte</button>.</p>' : "") +
       (seule ? "" : '<div class="actions">' + (actif < 0 && appliMac ? '<button class="bouton fort" data-mac-ouvrir="boite">Ouvrir la Boîte mail</button>' : "") + (actif < 0 && b.relie === "ailleurs" && !guideB.codeAppli ? '<button class="bouton' + (appliMac ? "" : " fort") + '" data-boite-refaire="1">Relier à l\'appli de ce Mac</button>' : "") + '<button class="bouton" data-boite-fermer="1">Fermer</button></div>') + "</div>";
     ouvrirVoile(h);
+  }
+  // Étape « Installer » (30.11, Sévane a failli créer une deuxième Boîte mail vide pour la compagnie) : Origami regarde D'ABORD s'il
+  // en a déjà installé une dans ce compte, et le dit, avant de proposer quoi que ce soit. Une Boîte mail faite à la main (copie du
+  // classeur), Origami ne peut pas la voir : elle se relie par son propre classeur (menu Boîte mail › Relier à l'appli Boîte mail).
+  function boiteEtapeInstaller(id, seule, s) {
+    var G = window.OrigamiGoogle, cle = id + "|" + ((s && s.adresse) || "");
+    if (guideB.vuPour !== cle && G && G.chercherBoite && s && s.drive) {
+      guideB.vuPour = cle; guideB.vu = "cherche";
+      G.chercherBoite(id, true).then(function (b) { if (guideB.vuPour !== cle) return; guideB.vu = b && b.classeur ? "trouve" : "rien"; dessinerGuideBoite(); },
+        function () { if (guideB.vuPour !== cle) return; guideB.vu = "inconnu"; dessinerGuideBoite(); });
+    }
+    var vu = guideB.vuPour === cle ? guideB.vu : "inconnu";
+    var main = "<p class=\"aide-fine\"><strong>Ta Boîte mail a été faite à la main</strong> (une copie du classeur « Boîte mail ») ? N'installe rien : ouvre son classeur, menu <strong>Boîte mail › Relier à l'appli Boîte mail</strong>, puis colle le code dans l'appli Boîte mail (« Ajouter un compte »). Origami ne voit pas ce classeur-là : il en créerait un deuxième, vide. Tu peux aussi <a class=\"lien\" href=\"" + texte(urlRanger(seule ? "" : googleAdresse(id))) + "\" target=\"_blank\" rel=\"noopener\">la ranger dans Origami</a>.</p>";
+    if (vu === "cherche") return "<p>Je regarde si ce compte a déjà une Boîte mail…</p>" + occupeHtml("Recherche dans ton Drive…", true);
+    if (vu === "trouve") return "<p><strong>Ta Boîte mail est déjà dans ce compte</strong> (installée par Origami) : je la reprends telle quelle, rien n'est recréé ni effacé.</p>" + '<div class="actions"><button class="bouton fort" data-boite-installer="1">Reprendre ma Boîte mail</button></div>';
+    return "<p>" + (vu === "rien" ? "Aucune Boîte mail installée par Origami dans ce compte." : "Je n'ai pas pu vérifier si ce compte a déjà une Boîte mail.") + "</p>" + main +
+      (seule ? "<p>Sinon, une Boîte mail neuve s'installe dans ton Drive, dans un dossier « Origami » (Origami › Boîte mail). Deux à trois minutes ; Google te demandera encore ton accord deux fois en chemin.</p>" : "<p>Sinon, Origami crée une Boîte mail neuve dans ton Drive (dossier Origami › Boîte mail) et la met en ligne. Une minute environ.</p>") +
+      '<div class="actions"><button class="bouton" data-boite-installer="1">Installer une Boîte mail neuve</button></div>';
   }
   // Une Boîte mail déjà installée dans ce compte (par l'appli Boîte mail seule, ou depuis un autre appareil) : Origami la reconnaît
   // dès qu'il est connecté à Google pour ce compte, sans rien créer ni changer. « ailleurs » : reliée à l'appli du Mac, ou pas, on ne sait pas.
