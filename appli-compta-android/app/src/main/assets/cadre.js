@@ -95,7 +95,7 @@
         if (a.r) { if (d.infos) a.r.infos = d.infos; if (d.lecture) a.r.lecture = d.lecture; if (a.lu) a.lu(a.r); }
         delete attentes[d.id];
       }
-    });
+    }, true);   // en capture : le code de Google dans ce cadre arrête les messages avant les écouteurs ordinaires
     function ouvrir(options) {
       var ici = vrai;
       var id = "s" + Date.now().toString(36) + "-" + (++suivant);
