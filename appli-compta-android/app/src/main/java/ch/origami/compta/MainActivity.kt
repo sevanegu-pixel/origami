@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
         nom.includeFontPadding = false
         nom.gravity = Gravity.CENTER_VERTICAL
         nom.maxLines = 1
-        bloc.addView(nom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (19.5f * dp).toInt()).also { it.topMargin = (4 * dp).toInt() })
+        bloc.addView(nom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(19.5f * dp)).also { it.topMargin = Math.round(4 * dp) })
         colonne.addView(bloc, LinearLayout.LayoutParams((300 * dp).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
         // Largeur du bloc comme dans la Compta : min(380, 80 % de la largeur), ou 72 % sur une largeur de 400 au plus.
         fun largeurBloc(px: Int) {
@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
             if (bloc.layoutParams.width == (w * dp).toInt()) return
             bloc.layoutParams = bloc.layoutParams.also { it.width = (w * dp).toInt() }
             logo.layoutParams = (logo.layoutParams as LinearLayout.LayoutParams).also { it.height = (w * 121f / 520f * dp).toInt() }
-            nom.setPadding((w * 0.0973f * dp).toInt(), 0, 0, 0)
+            nom.setPadding(Math.round((w * 0.0973f - 2f) * dp), 0, 0, 0)   // - 2 : Android met la moitié de l'espacement avant la 1re lettre
         }
         largeurBloc(resources.displayMetrics.widthPixels)
         zone.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
@@ -202,14 +202,14 @@ class MainActivity : ComponentActivity() {
         piste.clipToOutline = true
         val trait = View(this)
         trait.setBackgroundColor(cAccent)
-        piste.addView(trait, FrameLayout.LayoutParams((56 * dp).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
-        colonne.addView(piste, LinearLayout.LayoutParams((140 * dp).toInt(), (3 * dp).toInt()).also { it.topMargin = (18 * dp).toInt() })
+        piste.addView(trait, FrameLayout.LayoutParams(Math.round(56 * dp), ViewGroup.LayoutParams.MATCH_PARENT))
+        colonne.addView(piste, LinearLayout.LayoutParams(Math.round(140 * dp), Math.round(3 * dp)).also { it.topMargin = Math.round(18 * dp) })
         val mot = TextView(this)
         mot.text = "Chargement des données…"
         mot.setTextColor(cDoux)
         mot.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f)
         mot.includeFontPadding = false
-        colonne.addView(mot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = (12 * dp).toInt() })
+        colonne.addView(mot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = Math.round(12 * dp) })
         // La barre glisse (1,1 s) et le logo « respire » (1,6 s), comme dans la Compta.
         // Animations coupées dans Android : tout reste immobile, comme la Compta le fait aussi dans ce cas.
         if (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) {

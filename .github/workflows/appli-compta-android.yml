@@ -139,8 +139,12 @@ jobs:
             adb shell pm grant ch.origami.compta android.permission.CAMERA
             adb shell wm size 1080x2280
             adb shell wm density 420
+            sleep 5
+            adb logcat -c
             adb shell am start -n ch.origami.compta/.MainActivity --ez sans_voile true
             sh -c 'for i in $(seq -w 1 32); do adb exec-out screencap -p > chargement-$i.png; sleep 0.4; done'
+            adb logcat -d > journal-chargement.txt
+            grep -E "AndroidRuntime|FATAL|ch.origami.compta|chromium.*(crash|Render)" journal-chargement.txt | grep -v -E "AiAiEcho|FontLog|ImeTracker" | tail -40 || true
             python3 appli-compta-android/essai/planche.py chargement-*.png essai-5-chargement.png || true
             sh -c 'zip -q essai-6-chargement-images.zip chargement-*.png || true'
             adb shell am force-stop ch.origami.compta
@@ -167,6 +171,7 @@ jobs:
           path: |
             journal.txt
             journal-camera.txt
+            journal-chargement.txt
             essai-*.png
 
       - name: Captures jointes à la version
