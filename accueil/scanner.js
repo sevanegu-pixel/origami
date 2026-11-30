@@ -35,11 +35,14 @@
  *   coquille.js de l'appli Compta Android), par messages « scanner-ouvrir » ; le résultat revient sous la même forme (base64()
  *   refait ici). Sans réponse en 1,5 s, ou si la page principale n'a pas pu charger le scanner : le scanner s'ouvre ici, comme
  *   avant. Option relais: false = jamais de relais.
+ * 30.11.2026 (version .2), retours de Sévane : bords mieux trouvés en pénombre et avec une ombre sur un coin (contraste étiré,
+ *   trous bouchés, côtés prolongés) ; téléphone tourné : caméra sur toute la largeur, déclencheur à droite ; barre du haut fine
+ *   posée sur l'image, Lampe et Autre caméra en pictogrammes ; recadrage affiché aussitôt la photo prise.
  */
 (function (global) {
   "use strict";
   if (global.OrigamiScanner) return;
-  var VERSION = "2026-11-30.1";
+  var VERSION = "2026-11-30.2";
   var ICI = (document.currentScript && document.currentScript.src) || "";   // lecture.js est à côté de ce fichier
   var MAX_SOURCE = 2600, MAX_SORTIE = 2000, MAX_APERCU = 1100, QUALITE = 0.86;
   var EFFETS = [
@@ -98,6 +101,17 @@
     ".osc-voile{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:3}",
     ".osc-camera{flex:1;position:relative;min-height:0;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}",
     ".osc-camera video{max-width:100%;max-height:100%;width:auto;height:auto;display:block;background:#000}",
+    // écran de la caméra (30.11, .2) : barre du haut fine posée sur l'image ; téléphone tourné : image sur toute la largeur, déclencheur à droite
+    ".osc-ecam{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}",
+    ".osc-ecam .osc-haut{position:absolute;left:0;right:0;top:0;z-index:2;padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 14px calc(8px + env(safe-area-inset-left));background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,0));gap:6px}",
+    ".osc-ecam .osc-haut .osc-b{min-height:34px;padding:6px 12px;background:rgba(30,30,30,.72)}",
+    ".osc-ecam .osc-titre{font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.8)}",
+    ".osc-b.ico{padding:6px;width:36px;min-width:36px}.osc-b.ico .osc-t{display:none}",
+    ".osc-b.ico[aria-pressed=true]{background:#f1f1f1;color:#141414}",
+    ".osc-attente-cam{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}",
+    ".osc-attente-cam:after{content:'';width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:osc-tourne .8s linear infinite}",
+    "@keyframes osc-tourne{to{transform:rotate(360deg)}}",
+    "@media (orientation:landscape) and (max-height:560px){.osc-ecam{flex-direction:row}.osc-ecam .osc-camera video{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}.osc-ecam .osc-haut{right:120px}.osc-ecam .osc-bas{width:120px;justify-content:center;padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 8px}.osc-ecam .osc-aide{font-size:12px;text-align:center}}",
     ".osc-declencher{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:var(--osc-accent);cursor:pointer;padding:0;box-shadow:0 0 0 3px rgba(0,0,0,.4)}",
     ".osc-declencher:disabled{opacity:.4;cursor:default}.osc-declencher:focus-visible{outline:3px solid #fff;outline-offset:3px}",
     ".osc-cible{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.osc-cible polygon{fill:rgba(47,107,255,.18);fill:color-mix(in srgb,var(--osc-accent) 20%,transparent);stroke:var(--osc-accent);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke;transition:all .18s}",
@@ -116,6 +130,8 @@
     photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />',
     image: '<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 17-5-5-9 8" />',
     camera: '<path d="M3 7h12v10H3z" /><path d="m15 11 6-3v8l-6-3" />',
+    lampe: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" />',
+    pivoter: '<path d="M4 4v5h5" /><path d="M20 20v-5h-5" /><path d="M5.5 15A7 7 0 0 0 18 17.5" /><path d="M18.5 9A7 7 0 0 0 6 6.5" />',
     corbeille: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />'
   };
   function icone(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONES[n] + "</svg>"; }
@@ -160,12 +176,24 @@
   }
 
   // ---------------------------------------------------------------- repérage automatique du ticket
-  // Le ticket est en général plus clair que ce qui l'entoure : seuil d'Otsu, plus grande tache claire, puis ses quatre coins.
+  // Le ticket est en général plus clair que ce qui l'entoure : contraste étiré (peu de lumière), seuil d'Otsu, plus grande tache
+  // claire (petits trous bouchés), puis le quadrilatère qui l'entoure le mieux. 30.11 (.2) : en pénombre, l'image est d'abord
+  // étirée et plus lissée ; un coin pris dans une ombre est retrouvé en prolongeant les bords (enveloppe réduite à 4 côtés).
   function detecter(c) {
     try {
       var p = reduire(c, 320), w = p.width, h = p.height, d = ctx2d(p).getImageData(0, 0, w, h).data, n = w * h, L = new Uint8Array(n), i;
       for (i = 0; i < n; i++) L[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
-      var B = flou(L, w, h, 2), hist = new Float64Array(256);
+      // contraste étiré entre les 2 % les plus sombres et les 2 % les plus clairs
+      var h0 = new Uint32Array(256), lo = 0, hi = 255, cumul = 0, moy = 0;
+      for (i = 0; i < n; i++) { h0[L[i]]++; moy += L[i]; }
+      moy /= n;
+      for (i = 0; i < 256; i++) { cumul += h0[i]; if (cumul >= n * 0.02) { lo = i; break; } }
+      for (cumul = 0, i = 255; i >= 0; i--) { cumul += h0[i]; if (cumul >= n * 0.02) { hi = i; break; } }
+      if (hi - lo < 12) return null;   // image presque unie : rien à repérer
+      var etire = 255 / (hi - lo);
+      for (i = 0; i < n; i++) { var v0 = (L[i] - lo) * etire; L[i] = v0 < 0 ? 0 : v0 > 255 ? 255 : v0; }
+      var sombre = moy < 80 || hi - lo < 90;
+      var B = flou(L, w, h, sombre ? 3 : 2), hist = new Float64Array(256);
       for (i = 0; i < n; i++) hist[B[i]]++;
       var somme = 0, sB = 0, wB = 0, best = 0, seuil = 128;
       for (i = 0; i < 256; i++) somme += i * hist[i];
@@ -174,35 +202,85 @@
         sB += i * hist[i]; var mB = sB / wB, mF = (somme - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
         if (v > best) { best = v; seuil = i; }
       }
+      // masque clair, puis fermeture (grossir puis amincir) : le bruit et l'écriture ne coupent plus le ticket en morceaux
+      var M = new Uint8Array(n);
+      for (i = 0; i < n; i++) M[i] = B[i] > seuil ? 255 : 0;
+      var G = flou(M, w, h, 2);
+      for (i = 0; i < n; i++) G[i] = G[i] > 0 ? 255 : 0;
+      var F = flou(G, w, h, 2);
+      for (i = 0; i < n; i++) M[i] = F[i] >= 255 || (M[i] && G[i]) ? 1 : 0;
       var etiq = new Int32Array(n), pile = new Int32Array(n), meilleur = 0, taille = 0, num = 0;
       for (i = 0; i < n; i++) {
-        if (etiq[i] || B[i] <= seuil) continue;
+        if (etiq[i] || !M[i]) continue;
         num++; var haut = 0, t = 0; pile[haut++] = i; etiq[i] = num;
         while (haut) {
           var q = pile[--haut], x = q % w, y = (q - x) / w; t++;
-          if (x > 0 && !etiq[q - 1] && B[q - 1] > seuil) { etiq[q - 1] = num; pile[haut++] = q - 1; }
-          if (x < w - 1 && !etiq[q + 1] && B[q + 1] > seuil) { etiq[q + 1] = num; pile[haut++] = q + 1; }
-          if (y > 0 && !etiq[q - w] && B[q - w] > seuil) { etiq[q - w] = num; pile[haut++] = q - w; }
-          if (y < h - 1 && !etiq[q + w] && B[q + w] > seuil) { etiq[q + w] = num; pile[haut++] = q + w; }
+          if (x > 0 && !etiq[q - 1] && M[q - 1]) { etiq[q - 1] = num; pile[haut++] = q - 1; }
+          if (x < w - 1 && !etiq[q + 1] && M[q + 1]) { etiq[q + 1] = num; pile[haut++] = q + 1; }
+          if (y > 0 && !etiq[q - w] && M[q - w]) { etiq[q - w] = num; pile[haut++] = q - w; }
+          if (y < h - 1 && !etiq[q + w] && M[q + w]) { etiq[q + w] = num; pile[haut++] = q + w; }
         }
         if (t > taille) { taille = t; meilleur = num; }
       }
       if (taille < n * 0.08 || taille > n * 0.97) return null;
-      var tl = null, tr = null, br = null, bl = null, a = Infinity, b = -Infinity, cc = -Infinity, dd = Infinity, bordure = 0;
+      var bordure = 0, bord = [];
       for (i = 0; i < n; i++) {
         if (etiq[i] !== meilleur) continue;
-        var xx = i % w, yy = (i - xx) / w, s = xx + yy, df = xx - yy;
-        if (xx === 0 || yy === 0 || xx === w - 1 || yy === h - 1) bordure++;
-        if (s < a) { a = s; tl = { x: xx, y: yy }; }
-        if (s > b) { b = s; br = { x: xx, y: yy }; }
-        if (df > cc) { cc = df; tr = { x: xx, y: yy }; }
-        if (df < dd) { dd = df; bl = { x: xx, y: yy }; }
+        var xx = i % w, yy = (i - xx) / w;
+        var auBord = xx === 0 || yy === 0 || xx === w - 1 || yy === h - 1;
+        if (auBord) bordure++;
+        if (auBord || etiq[i - 1] !== meilleur || etiq[i + 1] !== meilleur || etiq[i - w] !== meilleur || etiq[i + w] !== meilleur) bord.push({ x: xx + 0.5, y: yy + 0.5 });
       }
       if (bordure > (w + h) * 1.2) return null;   // la « tache » est le fond clair, pas le ticket
-      var k = c.width / w, pts = [tl, tr, br, bl].map(function (q) { return { x: borne((q.x + 0.5) * k, 0, c.width), y: borne((q.y + 0.5) * k, 0, c.height) }; });
-      if (aire(pts) < c.width * c.height * 0.06) return null;
+      var quad = quadrilatere(enveloppe(bord), w, h);
+      if (!quad) return null;
+      // dans l'ordre : haut-gauche, haut-droite, bas-droite, bas-gauche
+      var tl = quad[0], tr = quad[0], br = quad[0], bl = quad[0];
+      quad.forEach(function (q) { if (q.x + q.y < tl.x + tl.y) tl = q; if (q.x + q.y > br.x + br.y) br = q; if (q.x - q.y > tr.x - tr.y) tr = q; if (q.x - q.y < bl.x - bl.y) bl = q; });
+      if (tl === tr || tl === br || tl === bl || tr === br || tr === bl || br === bl) return null;
+      var k = c.width / w, pts = [tl, tr, br, bl].map(function (q) { return { x: borne(q.x * k, 0, c.width), y: borne(q.y * k, 0, c.height) }; });
+      if (!convexe(pts) || aire(pts) < c.width * c.height * 0.06) return null;
       return pts;
     } catch (e) { return null; }
+  }
+  function enveloppe(P) {   // enveloppe convexe (chaîne monotone)
+    P = P.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+    if (P.length < 3) return P;
+    function cr(o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
+    var bas = [], haut = [], i;
+    for (i = 0; i < P.length; i++) { while (bas.length >= 2 && cr(bas[bas.length - 2], bas[bas.length - 1], P[i]) <= 0) bas.pop(); bas.push(P[i]); }
+    for (i = P.length - 1; i >= 0; i--) { while (haut.length >= 2 && cr(haut[haut.length - 2], haut[haut.length - 1], P[i]) <= 0) haut.pop(); haut.push(P[i]); }
+    bas.pop(); haut.pop();
+    return bas.concat(haut);
+  }
+  // Réduit l'enveloppe à 4 côtés : on retire chaque fois le côté dont la disparition (ses deux voisins prolongés jusqu'à se
+  // croiser) ajoute le moins de surface. Un coin coupé par une ombre est ainsi retrouvé.
+  function quadrilatere(H, w, h) {
+    if (H.length < 4) return null;
+    H = H.slice();
+    function croise(a, b, c, d) {   // droites (a,b) et (c,d)
+      var x1 = b.x - a.x, y1 = b.y - a.y, x2 = d.x - c.x, y2 = d.y - c.y, den = x1 * y2 - y1 * x2;
+      if (Math.abs(den) < 1e-9) return null;
+      var t = ((c.x - a.x) * y2 - (c.y - a.y) * x2) / den;
+      return { x: a.x + t * x1, y: a.y + t * y1 };
+    }
+    var marge = Math.max(w, h) * 0.25;
+    while (H.length > 4) {
+      var m = H.length, choix = -1, cout = Infinity, pt = null;
+      for (var i = 0; i < m; i++) {
+        var a = H[(i - 1 + m) % m], b = H[i], c = H[(i + 1) % m], d = H[(i + 2) % m], X = croise(a, b, c, d);
+        if (!X || X.x < -marge || X.y < -marge || X.x > w + marge || X.y > h + marge) continue;
+        // le point doit être au-delà du côté retiré (sinon les voisins se croisent du mauvais côté)
+        var s1 = (c.x - b.x) * (X.y - b.y) - (c.y - b.y) * (X.x - b.x), s0 = (c.x - b.x) * (a.y - b.y) - (c.y - b.y) * (a.x - b.x);
+        if (s1 * s0 > 0) continue;
+        var ajout = Math.abs((b.x - X.x) * (c.y - X.y) - (c.x - X.x) * (b.y - X.y)) / 2;
+        if (ajout < cout) { cout = ajout; choix = i; pt = X; }
+      }
+      if (choix < 0) return null;
+      H.splice(choix, 1, pt);
+      H.splice((choix + 1) % H.length, 1);
+    }
+    return H;
   }
   function aire(p) { var s = 0; for (var i = 0; i < 4; i++) { var j = (i + 1) % 4; s += p[i].x * p[j].y - p[j].x * p[i].y; } return Math.abs(s) / 2; }
   function cadrePlein(c) { var m = Math.round(Math.min(c.width, c.height) * 0.04); return [{ x: m, y: m }, { x: c.width - m, y: m }, { x: c.width - m, y: c.height - m }, { x: m, y: c.height - m }]; }
@@ -555,7 +633,10 @@
             var zone = svg.getBoundingClientRect(), r = v.getBoundingClientRect();
             svg.setAttribute("viewBox", "0 0 " + Math.max(1, zone.width) + " " + Math.max(1, zone.height));
             if (pts && convexe(pts)) {
-              var ex = r.width / petite.width, ey = r.height / petite.height, dx = r.left - zone.left, dy = r.top - zone.top;
+              // image montrée entière (contain) ou, téléphone tourné, sur toute la largeur (cover, rognée en haut et en bas)
+              var couvre = false; try { couvre = getComputedStyle(v).objectFit === "cover"; } catch (e) {}
+              var sk = (couvre ? Math.max : Math.min)(r.width / petite.width, r.height / petite.height);
+              var ex = sk, ey = sk, dx = r.left - zone.left + (r.width - petite.width * sk) / 2, dy = r.top - zone.top + (r.height - petite.height * sk) / 2;
               poly.setAttribute("points", pts.map(function (q) { return (dx + q.x * ex).toFixed(1) + "," + (dy + q.y * ey).toFixed(1); }).join(" "));
               poly.style.display = "";
               if (aide) aide.textContent = "Ticket repéré : appuie sur le bouton rond.";
@@ -569,10 +650,10 @@
       }
       function ecranCamera() {
         etape = "camera"; arreterCamera();
-        contenu.innerHTML = '<div class="osc-haut">' + (pages.length ? bouton("retour-pages", "Retour", "", "t", "Revenir aux pages déjà faites") : bouton("annuler", "Annuler", "", "t")) + '<div class="osc-titre">' + (pages.length ? "Page " + (pages.length + 1) : (options.titre || "Scanner un ticket")) + "</div>" +
-          '<span data-cam-autre style="min-width:72px;display:flex;justify-content:flex-end;gap:6px"></span></div>' +
-          '<div class="osc-camera"><video playsinline muted autoplay></video><svg class="osc-cible" aria-hidden="true"><polygon style="display:none"></polygon></svg></div>' +
-          '<div class="osc-bas"><div class="osc-aide" data-cam-aide>Ouverture de la caméra…</div><div class="osc-rang"><button type="button" class="osc-declencher" data-osc="declencher" aria-label="Prendre la photo" title="Prendre la photo" disabled></button></div></div>';
+        contenu.innerHTML = '<div class="osc-ecam"><div class="osc-haut">' + (pages.length ? bouton("retour-pages", "Retour", "", "t", "Revenir aux pages déjà faites") : bouton("annuler", "Annuler", "", "t")) + '<div class="osc-titre">' + (pages.length ? "Page " + (pages.length + 1) : (options.titre || "Scanner un ticket")) + "</div>" +
+          '<span data-cam-autre style="min-width:78px;display:flex;justify-content:flex-end;gap:6px"></span></div>' +
+          '<div class="osc-camera"><video playsinline muted autoplay></video><svg class="osc-cible" aria-hidden="true"><polygon style="display:none"></polygon></svg><div class="osc-attente-cam" data-cam-attente></div></div>' +
+          '<div class="osc-bas"><div class="osc-aide" data-cam-aide>Ouverture de la caméra…</div><div class="osc-rang"><button type="button" class="osc-declencher" data-osc="declencher" aria-label="Prendre la photo" title="Prendre la photo" disabled></button></div></div></div>';
         video = contenu.querySelector("video");
         demarrerCamera();
       }
@@ -585,7 +666,7 @@
           if (fini || etape !== "camera" || video !== v) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
           flux = s; v.srcObject = s;
           var p = v.play(); if (p && p.catch) p.catch(function () {});
-          var pret = function () { var b = contenu.querySelector('[data-osc="declencher"]'); if (b) { b.disabled = false; try { b.focus(); } catch (e) {} } var a = contenu.querySelector("[data-cam-aide]"); if (a) a.textContent = "Tiens le ticket bien à plat devant la caméra, sur un fond plus foncé que lui."; };
+          var pret = function () { var b = contenu.querySelector('[data-osc="declencher"]'); if (b) { b.disabled = false; try { b.focus(); } catch (e) {} } var a = contenu.querySelector("[data-cam-aide]"); if (a) a.textContent = "Tiens le ticket bien à plat devant la caméra, sur un fond plus foncé que lui."; var at = contenu.querySelector("[data-cam-attente]"); if (at) at.remove(); };
           if (v.readyState >= 2) pret(); else v.addEventListener("loadeddata", pret, { once: true });
           if (visee) clearTimeout(visee); visee = setTimeout(viser, 400);
           if (navigator.mediaDevices.enumerateDevices) navigator.mediaDevices.enumerateDevices().then(function (l) {
@@ -594,7 +675,7 @@
             cameras.forEach(function (d, i) { if (reglage.deviceId && d.deviceId === reglage.deviceId) cameraNo = i; });
             var z = contenu.querySelector("[data-cam-autre]"), capa = {};
             try { capa = piste && piste.getCapabilities ? piste.getCapabilities() : {}; } catch (x) { capa = {}; }
-            if (z && video === v) z.innerHTML = (capa.torch ? bouton("lampe", "Lampe", "", "t", "Allumer la lampe").replace('data-osc="lampe"', 'data-osc="lampe" aria-pressed="false"') : "") + (cameras.length > 1 ? bouton("autre-camera", "Autre caméra", "camera", "t", "Changer de caméra") : "");
+            if (z && video === v) z.innerHTML = (capa.torch ? bouton("lampe", "Lampe", "lampe", "ico", "Allumer la lampe").replace('data-osc="lampe"', 'data-osc="lampe" aria-pressed="false"') : "") + (cameras.length > 1 ? bouton("autre-camera", "Autre caméra", "pivoter", "ico", "Changer de caméra") : "");
           }, function () {});
         }, function (e) {
           if (fini || etape !== "camera" || video !== v) return;
@@ -610,17 +691,17 @@
       function declencher() {
         var v = video;
         if (!v || !flux || !v.videoWidth) return;
-        var c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
-        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-        var e = el("div", "osc-eclair"); var sc = contenu.querySelector(".osc-camera"); if (sc) { sc.appendChild(e); requestAnimationFrame(function () { e.style.opacity = "0"; }); }
-        var b = contenu.querySelector('[data-osc="declencher"]'); if (b) b.disabled = true;
-        c.toBlob(function (blob) {
-          if (fini) return;
-          if (!blob) { if (b) b.disabled = false; avertir("La photo n'a pas pu être prise. Réessaie."); return; }
-          arreterCamera();
-          var f; try { f = new File([blob], "photo.jpg", { type: "image/jpeg" }); } catch (x) { f = blob; f.name = "photo.jpg"; }
-          recevoir([f]);
-        }, "image/jpeg", 0.92);
+        // 30.11 (.2) : l'image de la caméra va directement dans la page (taille de travail), sans passer par un fichier JPEG à
+        // fabriquer puis relire : le recadrage s'affiche presque aussitôt.
+        var kk = Math.min(1, MAX_SOURCE / Math.max(v.videoWidth, v.videoHeight));
+        var c = toile(v.videoWidth * kk, v.videoHeight * kk), cx = c.getContext("2d");
+        cx.imageSmoothingQuality = "high";
+        try { cx.drawImage(v, 0, 0, c.width, c.height); } catch (x) { avertir("La photo n'a pas pu être prise. Réessaie."); return; }
+        arreterCamera();
+        var ou = remplacer != null ? remplacer : pages.length; remplacer = null;
+        var pts = detecter(c);
+        pages.splice(ou, 0, { source: c, pts: pts || cadrePlein(c), auto: !!pts, effet: "texte", reglages: { lum: 0, con: 0, trait: 50 }, brut: null, apercu: null, rendu: null });
+        ecranRecadrer(ou);
       }
 
       // ---- recadrage : 4 coins + 4 milieux de bords, loupe pendant qu'on déplace
@@ -953,5 +1034,5 @@
   }
   function ouvrirPartout(options) { return relaisPossible(options) ? ouvrirParRelais(options) : ouvrir(options); }
 
-  global.OrigamiScanner = { version: VERSION, ouvrir: ouvrirPartout, _interne: { detecter: detecter, redresser: redresser, appliquer: appliquer, fabriquerPdf: fabriquerPdf, convexe: convexe, ouvrirIci: ouvrir, relaisPossible: relaisPossible } };
+  global.OrigamiScanner = { version: VERSION, ouvrir: ouvrirPartout, _interne: { detecter: detecter, enveloppe: enveloppe, quadrilatere: quadrilatere, redresser: redresser, appliquer: appliquer, fabriquerPdf: fabriquerPdf, convexe: convexe, ouvrirIci: ouvrir, relaisPossible: relaisPossible } };
 })(typeof window !== "undefined" ? window : this);

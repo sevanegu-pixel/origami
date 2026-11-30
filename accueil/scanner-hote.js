@@ -14,7 +14,7 @@
   "use strict";
   if (window.__origamiScannerHote) return;
   window.__origamiScannerHote = true;
-  var SCANNER = "https://sevanegu-pixel.github.io/origami/accueil/scanner.js?v=2026-11-30.1", chargement = null;
+  var SCANNER = "https://sevanegu-pixel.github.io/origami/accueil/scanner.js?v=2026-11-30.2", chargement = null;
   var GOOGLE = /^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/;
 
   function chargerScanner() {
