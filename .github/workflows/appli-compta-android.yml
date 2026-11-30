@@ -53,7 +53,7 @@ jobs:
         working-directory: appli-compta-android
         env:
           NUMERO: ${{ github.run_number }}
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon assembleRelease assembleDebug
 
       - name: Fichier à télécharger
         run: |
@@ -67,6 +67,12 @@ jobs:
         with:
           name: Compta-Android
           path: Compta-Android.apk
+
+      # Version d'essai (jamais publiée) : la même appli, WebView ouverte au débogage, pour essayer la caméra du scanner.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Compta-Android-essai
+          path: appli-compta-android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Version à télécharger
         uses: softprops/action-gh-release@v2
@@ -86,9 +92,18 @@ jobs:
     needs: android
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: Compta-Android
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Compta-Android-essai
+
+      - name: Outil d'essai de la caméra
+        run: pip install --quiet websocket-client
 
       - name: Accélération du téléphone virtuel
         run: |
@@ -103,7 +118,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb install -r Compta-Android.apk
             adb logcat -c
@@ -118,7 +133,18 @@ jobs:
             sleep 5
             adb exec-out screencap -p > essai-2-rouverte.png
             adb logcat -d > journal.txt
-            grep -E "AndroidRuntime|FATAL|chromium|compta" journal.txt | tail -80 || true
+            grep -E "AndroidRuntime|FATAL|compta" journal.txt | grep -v -E "WindowManager|TransitionRequest" | tail -40 || true
+            adb uninstall ch.origami.compta
+            adb install -r app-debug.apk
+            adb shell pm grant ch.origami.compta android.permission.CAMERA
+            adb logcat -c
+            adb shell am start -n ch.origami.compta/.MainActivity
+            sleep 50
+            adb exec-out screencap -p > essai-3-compta-ouverte.png
+            adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof ch.origami.compta | tr -d '\r')
+            python3 appli-compta-android/essai/camera.py || echo "ESSAI CAMÉRA : échec du script"
+            adb logcat -d > journal-camera.txt
+            grep -E "ComptaCamera|AndroidRuntime|FATAL" journal-camera.txt | tail -40 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -126,6 +152,7 @@ jobs:
           name: essai-telephone
           path: |
             journal.txt
+            journal-camera.txt
             essai-*.png
 
       - name: Captures jointes à la version

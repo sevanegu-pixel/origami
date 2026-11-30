@@ -33,6 +33,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.view.Gravity
+import android.content.pm.ApplicationInfo
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -65,6 +73,10 @@ class MainActivity : ComponentActivity() {
     private var photoFichier: File? = null
     private var mort = false
     private var apresCamera: ((Boolean) -> Unit)? = null
+    @Volatile private var etatCamera = ""
+    private var fenetreReglages: AlertDialog? = null
+    private var voile: View? = null
+    private val minuterie = Handler(Looper.getMainLooper())
 
     // Permission « appareil photo » d'Android, demandée la première fois qu'elle sert (scanner, photo d'un justificatif).
     private val permissionCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -76,8 +88,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun proposerReglagesCamera() {
-        if (isFinishing) return
-        AlertDialog.Builder(this)
+        if (isFinishing || fenetreReglages?.isShowing == true) return
+        fenetreReglages = AlertDialog.Builder(this)
             .setTitle("Caméra refusée")
             .setMessage("Android a refusé la caméra pour Compta. Pour scanner un justificatif, autorise-la dans les réglages de l'appli (Autorisations › Appareil photo), puis réessaie.")
             .setPositiveButton("Ouvrir les réglages") { _, _ ->
@@ -130,7 +142,31 @@ class MainActivity : ComponentActivity() {
         racine.addView(vue, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         racine.addView(bas, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
         mettreCouleurs(Color.rgb(7, 7, 7), Color.rgb(7, 7, 7))
-        setContentView(racine)
+
+        // Pendant que la Compta arrive de chez Google (souvent plusieurs secondes), un écran d'attente au lieu d'un écran noir.
+        val dp = resources.displayMetrics.density
+        val attente = LinearLayout(this)
+        attente.orientation = LinearLayout.VERTICAL
+        attente.gravity = Gravity.CENTER
+        attente.setBackgroundColor(Color.rgb(7, 7, 7))
+        attente.isClickable = true
+        val icone = ImageView(this)
+        icone.setImageResource(R.drawable.icone)
+        attente.addView(icone, LinearLayout.LayoutParams((88 * dp).toInt(), (88 * dp).toInt()))
+        val mot = TextView(this)
+        mot.text = "Ouverture de la Compta…"
+        mot.setTextColor(Color.rgb(200, 200, 200))
+        mot.textSize = 15f
+        mot.setPadding(0, (18 * dp).toInt(), 0, (14 * dp).toInt())
+        attente.addView(mot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        attente.addView(ProgressBar(this), LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()))
+        val cadre = FrameLayout(this)
+        cadre.addView(racine, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        cadre.addView(attente, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        voile = attente
+        minuterie.postDelayed({ cacherVoile() }, 30_000)   // au pire, la page se montre telle qu'elle est
+        setContentView(cadre)
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)   // version d'essai seulement
 
         ViewCompat.setOnApplyWindowInsetsListener(racine) { v, insets ->
             val b = insets.getInsets(
@@ -166,6 +202,10 @@ class MainActivity : ComponentActivity() {
                 if (web) return false
                 ouvrirAilleurs(u)   // tel:, sms:, mailto:… dans un cadre
                 return true
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                if (request.isForMainFrame) cacherVoile()   // pas de réseau : montrer le message au lieu d'attendre
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -221,10 +261,10 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     // Android donne parfois l'origine de la page principale (github.io) et non celle du cadre de la Compta :
                     // les deux sont acceptées. Seule la caméra est accordée, et la page principale ne peut être que github.io/origami.
-                    val hote = request.origin?.host ?: ""
-                    val connu = hote == HOTE || hote.endsWith(".googleusercontent.com") || hote == "script.google.com"
-                    Log.i("ComptaCamera", "demande de " + hote + " : " + request.resources.joinToString())
-                    if (!connu || !request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { request.deny(); return@runOnUiThread }
+                    // 30.11 : l'origine peut aussi être « null » (cadre isolé de Google). La page principale ne peut être que
+                    // github.io/origami (shouldOverrideUrlLoading) : la caméra est accordée à ce qu'elle contient, et rien d'autre (pas le micro).
+                    Log.i("ComptaCamera", "demande de '" + (request.origin?.toString() ?: "") + "' : " + request.resources.joinToString())
+                    if (!request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { request.deny(); return@runOnUiThread }
                     avecCamera { ok -> if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else request.deny() }
                 }
             }
@@ -367,6 +407,30 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** La Compta est là (cadre.js) : l'écran d'attente s'efface. */
+        @JavascriptInterface
+        fun pret() { runOnUiThread { cacherVoile() } }
+
+        /** Caméra du scanner (cadre.js) : la permission d'Android est demandée avant que la page ouvre la caméra. */
+        @JavascriptInterface
+        fun cameraPermise(): Boolean = this@MainActivity.cameraPermise()
+
+        @JavascriptInterface
+        fun demanderCamera() {
+            etatCamera = "attente"
+            runOnUiThread { avecCamera { ok -> etatCamera = if (ok) "oui" else "non" } }
+        }
+
+        @JavascriptInterface
+        fun etatCamera(): String = etatCamera
+
+        /** La page n'a pas pu ouvrir la caméra : si c'est la permission d'Android, un bouton mène tout droit aux réglages de l'appli. */
+        @JavascriptInterface
+        fun cameraRefusee(detail: String) {
+            Log.i("ComptaCamera", "refus dans la page : " + detail.take(200))
+            runOnUiThread { if (!this@MainActivity.cameraPermise()) proposerReglagesCamera() }
+        }
+
         /** L'appli Boîte mail Android est-elle installée (elle reçoit les adresses boitemail://) ? */
         @JavascriptInterface
         fun boiteInstallee(): Boolean = try {
@@ -389,12 +453,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun cacherVoile() {
+        val v = voile ?: return
+        voile = null
+        v.animate().alpha(0f).setDuration(200).withEndAction { v.visibility = View.GONE }.start()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         if (!mort) try { vue.saveState(outState) } catch (e: Exception) {}
     }
 
     override fun onDestroy() {
+        minuterie.removeCallbacksAndMessages(null)
         try { vue.destroy() } catch (e: Exception) {}
         super.onDestroy()
     }

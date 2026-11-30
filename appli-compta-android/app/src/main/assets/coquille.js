@@ -3,6 +3,10 @@
   // Le bandeau « Installer Compta » n'a pas de sens ici : l'appli est déjà installée.
   try { localStorage.setItem("origami_install_masque", String(Date.now() + 3650 * 864e5)); } catch (e) {}
 
+  // Page d'accueil des Comptas (accueil/) : elle s'affiche d'elle-même, l'écran d'attente de l'appli peut s'effacer une fois
+  // la page chargée (la page Compta seule, index.html, attend la Compta : c'est cadre.js qui le dit).
+  if (/\/accueil\//.test(location.pathname)) window.addEventListener("load", function () { setTimeout(function () { try { window.ComptaTel.pret(); } catch (e) {} }, 800); });
+
   // ---- « Ouvrir dans Boîte mail » (28.11) ----
   // Même échange que la page Origami du Mac : la Compta demande (« boite-demande ») si un brouillon peut s'ouvrir dans l'appli
   // Boîte mail ; si l'appli Boîte mail Android est installée, on dit oui, et le brouillon préparé (PDF joint) s'y ouvre par une

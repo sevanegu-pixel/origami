@@ -24,3 +24,9 @@ aperçu dans une autre fenêtre.
 `coquille.js` y répond aussi à « Ouvrir dans Boîte mail » (et coupe la réponse de la page, qui ne connaît la Boîte mail que sur le Mac).
 Limite : dans l'appli Android, Google refuse la connexion « Continuer avec Google » (fenêtre ouverte dans le navigateur, elle ne revient pas) :
 une autre Compta s'ajoute en collant son adresse (Outils › Accès par code PIN › Copier l'adresse), puis son code PIN.
+
+## Version 7 (30.11)
+
+- Caméra du scanner : la caméra est accordée à ce que contient la page github.io/origami quelle que soit l'origine annoncée par Android (elle peut être « null » pour un cadre isolé de Google) ; jamais le micro. `cadre.js` enveloppe `navigator.mediaDevices.getUserMedia` : la permission CAMERA d'Android est demandée avant (ComptaTel.demanderCamera / etatCamera), et un refus faute de permission ouvre une fenêtre avec un bouton « Ouvrir les réglages » (ComptaTel.cameraRefusee).
+- Écran d'attente (icône, « Ouverture de la Compta… ») au lieu de l'écran noir pendant que la Compta arrive de chez Google ; il s'efface quand un cadre Google de la Compta est chargé (ComptaTel.pret, cadre.js), sur la page accueil/ une fois chargée (coquille.js), en cas d'erreur réseau, ou au bout de 30 s.
+- Essai automatique de la caméra : la fabrication fait aussi une version d'essai (debug, jamais publiée, WebView ouverte au débogage) ; sur le téléphone virtuel, `essai/camera.py` passe par les outils de développement de la WebView et essaie getUserMedia dans chaque cadre du vrai chemin (écran PIN), avec la permission accordée. Résultat dans le journal du travail « essai ».
