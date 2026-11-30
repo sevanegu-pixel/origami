@@ -29,11 +29,17 @@
  *   PDF (par défaut), JPEG, PNG, WebP (si l'appareil sait le faire) ; plusieurs pages en image = mises l'une sous l'autre dans une
  *   seule image. Le résultat porte alors r.fichier (Blob), r.type et r.format ; r.pdf n'existe que pour un PDF. Sans « formats » :
  *   toujours un PDF, comme avant (r.pdf, et aussi r.fichier). Le dernier format choisi est gardé sur l'appareil.
+ * 30.11.2026 (version 2026-11-30.1) : RELAIS vers la page principale. Google pose les applis Apps Script dans un cadre dont
+ *   l'attribut allow ne contient pas camera : la caméra y est toujours refusée. Quand le scanner tourne dans un tel cadre et que
+ *   la page principale est sur sevanegu-pixel.github.io, il s'ouvre donc DANS la page principale (accueil/scanner-hote.js, ou
+ *   coquille.js de l'appli Compta Android), par messages « scanner-ouvrir » ; le résultat revient sous la même forme (base64()
+ *   refait ici). Sans réponse en 1,5 s, ou si la page principale n'a pas pu charger le scanner : le scanner s'ouvre ici, comme
+ *   avant. Option relais: false = jamais de relais.
  */
 (function (global) {
   "use strict";
   if (global.OrigamiScanner) return;
-  var VERSION = "2026-11-28.2";
+  var VERSION = "2026-11-30.1";
   var ICI = (document.currentScript && document.currentScript.src) || "";   // lecture.js est à côté de ce fichier
   var MAX_SOURCE = 2600, MAX_SORTIE = 2000, MAX_APERCU = 1100, QUALITE = 0.86;
   var EFFETS = [
@@ -889,5 +895,63 @@
     });
   }
 
-  global.OrigamiScanner = { version: VERSION, ouvrir: ouvrir, _interne: { detecter: detecter, redresser: redresser, appliquer: appliquer, fabriquerPdf: fabriquerPdf, convexe: convexe } };
+  // ---- Relais vers la page principale (30.11.2026), voir l'en-tête ----
+  var HAUT = "https://sevanegu-pixel.github.io", relaisNo = 0, attentes = {}, ecoute = false;
+  function cameraPermiseIci() {
+    try {
+      var p = document.permissionsPolicy || document.featurePolicy;
+      if (p && typeof p.allowsFeature === "function") return p.allowsFeature("camera");
+    } catch (e) {}
+    return null;   // on ne sait pas (Safari, Firefox)
+  }
+  function relaisPossible(options) {
+    if (options && (options.relais === false || options.camera === false)) return false;
+    try {
+      if (window.top === window) return false;
+      if (location.origin === HAUT) return false;   // page github.io dans un cadre github.io : elle a déjà droit à la caméra
+      var a = location.ancestorOrigins;
+      if (a && a.length && a[a.length - 1] !== HAUT) return false;   // page principale ailleurs : personne pour répondre
+    } catch (e) { return false; }
+    return cameraPermiseIci() !== true;
+  }
+  function base64De(b) { return new Promise(function (ok, ko) { var l = new FileReader(); l.onload = function () { var s = String(l.result || ""); ok(s.slice(s.indexOf(",") + 1)); }; l.onerror = function () { ko(l.error); }; l.readAsDataURL(b); }); }
+  function refaire(r) { if (!r || typeof r !== "object") return r; var b = r.fichier || r.pdf; r.base64 = function () { return base64De(b); }; return r; }
+  function ecouter() {
+    if (ecoute) return; ecoute = true;
+    window.addEventListener("message", function (ev) {
+      var d = ev.data;
+      if (ev.origin !== HAUT || ev.source !== window.top || !d || typeof d !== "object" || typeof d.origami !== "string" || d.origami.indexOf("scanner-") !== 0) return;
+      var a = attentes[d.id];
+      if (!a) return;
+      if (d.origami === "scanner-recu") { a.recu = true; return; }
+      if (d.origami === "scanner-prep") { a.fond = true; a.fin({ enPreparation: true, nom: d.nom, pages: d.pages, pret: new Promise(function (ok, ko) { a.pret = ok; a.rate = ko; }) }); return; }
+      if (d.origami === "scanner-erreur") { delete attentes[d.id]; if (a.rate) a.rate(new Error(d.message || "Le scan n'a pas pu être préparé.")); else a.fin(null); return; }
+      if (d.origami === "scanner-resultat") {
+        if (!d.r && d.souci && !a.fond) { delete attentes[d.id]; a.fin(ouvrir(a.options)); return; }   // la page principale n'a pas pu : ici
+        var r = refaire(d.r);
+        if (r && d.lectureEnCours) { r.lecturePrete = new Promise(function (ok) { a.lu = ok; }); a.r = r; }
+        if (a.fond) { if (a.pret) a.pret(r); } else a.fin(r);
+        if (!(r && d.lectureEnCours)) delete attentes[d.id];
+        return;
+      }
+      if (d.origami === "scanner-lecture") {
+        if (a.r) { if (d.infos) a.r.infos = d.infos; if (d.lecture) a.r.lecture = d.lecture; if (a.lu) a.lu(a.r); }
+        delete attentes[d.id];
+      }
+    });
+  }
+  function ouvrirParRelais(options) {
+    options = options || {};
+    ecouter();
+    var id = "s" + Date.now().toString(36) + "-" + (++relaisNo);
+    return new Promise(function (fin) {
+      var a = attentes[id] = { fin: fin, recu: false, options: options };
+      try { window.top.postMessage({ origami: "scanner-ouvrir", id: id, options: options }, HAUT); }
+      catch (e) { delete attentes[id]; fin(ouvrir(options)); return; }   // options impossibles à transmettre : ici
+      setTimeout(function () { if (a.recu) return; delete attentes[id]; fin(ouvrir(options)); }, 1500);
+    });
+  }
+  function ouvrirPartout(options) { return relaisPossible(options) ? ouvrirParRelais(options) : ouvrir(options); }
+
+  global.OrigamiScanner = { version: VERSION, ouvrir: ouvrirPartout, _interne: { detecter: detecter, redresser: redresser, appliquer: appliquer, fabriquerPdf: fabriquerPdf, convexe: convexe, ouvrirIci: ouvrir, relaisPossible: relaisPossible } };
 })(typeof window !== "undefined" ? window : this);
