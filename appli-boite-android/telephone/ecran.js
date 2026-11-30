@@ -117,6 +117,19 @@
         // Étoile, lu / non lu d'un mail : changé sur place, tout de suite, sans redessiner la liste (pas de clignotement).
         var surPlace = ['suivre', 'nePlusSuivre', 'lu', 'nonLu'].indexOf(action) >= 0 && ids && ids.length && !l.querySelector('.conv input[type="checkbox"]:checked') &&
           ids.every(function (id) { return !!l.querySelector('.conv[data-conv="' + CSS.escape(id) + '"]'); });
+        // Mail glissé hors de la liste (archiver, corbeille) : sa ligne, déjà refermée, est simplement ôtée. Redessiner toute la liste
+        // bloquait le téléphone un instant et laissait la ligne figée à moitié refermée (« 1 mm ouvert »).
+        var glisse = retire && ids && ids.length === 1 && window.__telRetirerSurPlace === String(ids[0]) && !l.querySelector('.conv input[type="checkbox"]:checked') ?
+          l.querySelector('.conv[data-conv="' + CSS.escape(ids[0]) + '"]') : null;
+        if (glisse && l.querySelectorAll('.conv').length > 1) {
+          sansDessin = true;
+          try { return actionAvant.call(this, action, param, ids); }
+          finally {
+            sansDessin = false;
+            if (glisse.parentNode) glisse.parentNode.removeChild(glisse);
+            try { if (typeof majActionsBoite === 'function') majActionsBoite(); } catch (e) { /* rien à cocher */ }
+          }
+        }
         if (!surPlace) return actionAvant.call(this, action, param, ids);
         ids.forEach(function (id) {
           var c = l.querySelector('.conv[data-conv="' + CSS.escape(id) + '"]'), et = c.querySelector('[data-etoile]');
@@ -347,6 +360,15 @@
     if (getComputedStyle(l).position === 'static') l.style.position = 'relative';
     var fond = document.createElement('div'); fond.className = 'tel-glisse-fond'; fond.style.display = 'none'; l.appendChild(fond);
     var g = null;
+    // fn quand la transition de « prop » est finie sur el, ou au plus tard après ms.
+    function apres(el, prop, ms, fn) {
+      var fait = false, t = 0;
+      function fin(e) {
+        if (e && (e.target !== el || e.propertyName !== prop)) return;
+        if (fait) return; fait = true; clearTimeout(t); el.removeEventListener('transitionend', fin); fn();
+      }
+      el.addEventListener('transitionend', fin); t = setTimeout(fin, ms);
+    }
     function actionPour(dx) { return dx > 0 ? reglage.droite : reglage.gauche; }
     function vraieAction(a, conv) {
       if (a === 'lu') return conv.classList.contains('non-lu') ? 'lu' : 'nonLu';
@@ -397,18 +419,22 @@
       if (loin && a && a !== 'rien') {
         var act = vraieAction(a, conv), retire = act === 'archiver' || act === 'corbeille';
         conv.style.transform = 'translateX(' + (dx > 0 ? '' : '-') + (retire ? '110%' : '0') + ')';
-        var faire = function () { try { actionBoite(act, '', [conv.dataset.conv]); } catch (e) { /* l'écran le dira */ } };
-        setTimeout(function () {
+        var faire = function () {
+          window.__telRetirerSurPlace = retire ? String(conv.dataset.conv) : '';
+          try { actionBoite(act, '', [conv.dataset.conv]); } catch (e) { /* l'écran le dira */ } finally { window.__telRetirerSurPlace = ''; }
+        };
+        apres(conv, 'transform', 320, function () {
           if (!retire) { fond.style.display = 'none'; conv.style.transition = ''; conv.style.transform = ''; conv.classList.remove('tel-glisse'); return faire(); }
           // Le mail parti, sa place se referme en douceur (le fond coloré se replie avec elle), puis la liste suit.
           var h = conv.offsetHeight;
-          conv.style.overflow = 'hidden'; conv.style.height = h + 'px'; fond.style.transition = 'height .16s ease-in, top .16s ease-in';
+          conv.style.overflow = 'hidden'; conv.style.height = h + 'px'; conv.style.boxShadow = 'none'; fond.style.transition = 'height .16s ease-in, top .16s ease-in';
           void conv.offsetHeight;
           conv.style.transition = 'height .16s ease-in, padding .16s ease-in, margin .16s ease-in';
           conv.style.height = '0px'; conv.style.paddingTop = '0px'; conv.style.paddingBottom = '0px'; conv.style.marginTop = '0px'; conv.style.marginBottom = '0px'; conv.style.borderWidth = '0px';
           fond.style.height = '0px';
-          setTimeout(function () { fond.style.display = 'none'; fond.style.transition = ''; faire(); }, 170);
-        }, 190);
+          // Attendre que la place soit vraiment refermée (sur un téléphone chargé, l'animation peut partir en retard).
+          apres(conv, 'height', 320, function () { fond.style.display = 'none'; fond.style.transition = ''; faire(); });
+        });
       } else {
         conv.style.transform = 'translateX(0)';
         setTimeout(function () { fond.style.display = 'none'; conv.style.transition = ''; conv.style.transform = ''; conv.classList.remove('tel-glisse'); }, 190);
@@ -658,7 +684,7 @@
   function depuisRecherche() { try { return !!(marquerRecherche.pour && msg.fil && marquerRecherche.pour.id === msg.fil.id); } catch (e) { return false; } }
   function mesurer(art) {
     var fr = art.querySelector('iframe.fil-corps'); if (!fr) return;
-    var une = function () { try { var d = fr.contentDocument; if (!d || !d.documentElement || !fr.offsetParent) return; fr.style.height = '0px'; fr.style.height = (Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0) + 8) + 'px'; } catch (e) { /* cadre illisible : hauteur d'origine */ } };
+    var une = function () { if (window.__telAjusterLarge) window.__telAjusterLarge(fr); try { var d = fr.contentDocument; if (!d || !d.documentElement || !fr.offsetParent) return; fr.style.height = '0px'; fr.style.height = (Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0) + 8) + 'px'; } catch (e) { /* cadre illisible : hauteur d'origine */ } };
     une(); setTimeout(une, 350);
   }
   function ouvrirArt(art, oui, garder) {
@@ -716,6 +742,34 @@
     arranger();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
+
+/* Mail plus large que l'écran (fait pour un ordinateur, avec une largeur fixe) : réduit pour tenir dans la largeur, comme dans
+   Gmail sur téléphone, au lieu de défiler sur le côté. Un mail fait pour le téléphone ne change pas. Le cadre prend la largeur
+   du mail et est réduit d'un bloc (zoom) : la hauteur mesurée par l'écran reste juste. */
+(function () {
+  if (window.__telAjusterLarge) return;
+  function ajuster(fr) {
+    var d, h; try { d = fr.contentDocument; h = d && d.documentElement; } catch (e) { return; }
+    if (!h || !d.body || !fr.offsetParent || !fr.parentNode) return;
+    var place = fr.parentNode.clientWidth;
+    if (!place || fr.getAttribute('data-tel-place') === String(place)) return;
+    fr.setAttribute('data-tel-place', String(place));
+    fr.style.zoom = ''; fr.style.width = '';
+    var cw = fr.clientWidth, sw = Math.max(h.scrollWidth, d.body.scrollWidth);
+    if (cw && sw > cw + 4) { fr.style.width = sw + 'px'; fr.style.zoom = String(Math.max(0.2, cw / sw)); fr.classList.add('tel-reduit'); }
+    else fr.classList.remove('tel-reduit');
+    try { fr.style.height = '0px'; fr.style.height = (Math.max(h.scrollHeight, d.body.scrollHeight) + 8) + 'px'; } catch (e) { /* hauteur d'origine */ }
+  }
+  window.__telAjusterLarge = function (fr) { if (fr) { fr.removeAttribute('data-tel-place'); ajuster(fr); } };
+  function tous() { [].forEach.call(document.querySelectorAll('#msg-fil iframe.fil-corps'), ajuster); }
+  document.addEventListener('load', function (e) {
+    var f = e.target; if (!f || f.tagName !== 'IFRAME' || !/\bfil-corps\b/.test(f.className || '')) return;
+    f.removeAttribute('data-tel-place'); ajuster(f);
+    setTimeout(function () { window.__telAjusterLarge(f); }, 600);
+  }, true);
+  window.addEventListener('resize', tous);
+  setInterval(tous, 1000);   // message déplié, écran tourné : la place a changé
 })();
 
 /* Rond du compte à droite de la recherche (photo du profil Google, ou initiale en couleur) : un toucher demande à l'appli
