@@ -75,7 +75,7 @@
       r.base64 = function () { return base64De(b); };
       return r;
     }
-    window.addEventListener("message", function (ev) {
+    function recevoir(ev) {
       var d = ev.data;
       try { if (d && typeof d === "object" && /^scanner-/.test(d.origami || "")) (window.__scanVu = window.__scanVu || []).push(ev.origin + " " + d.origami + " " + d.id); } catch (e) {}
       if (ev.origin !== HAUT || !d || typeof d !== "object" || typeof d.origami !== "string" || d.origami.indexOf("scanner-") !== 0) return;
@@ -95,8 +95,11 @@
         if (a.r) { if (d.infos) a.r.infos = d.infos; if (d.lecture) a.r.lecture = d.lecture; if (a.lu) a.lu(a.r); }
         delete attentes[d.id];
       }
-    }, true);   // en capture : le code de Google dans ce cadre arrête les messages avant les écouteurs ordinaires
+    }
     function ouvrir(options) {
+      // Écoute posée ici et non au chargement : Google réécrit le document de ce cadre (document.open), ce qui retire les écouteurs
+      // posés avant (vu sur le téléphone virtuel : aucune réponse n'arrivait). Le même écouteur n'est jamais posé deux fois.
+      window.addEventListener("message", recevoir, true);
       var ici = vrai;
       var id = "s" + Date.now().toString(36) + "-" + (++suivant);
       return new Promise(function (fin) {
