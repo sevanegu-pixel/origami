@@ -53,7 +53,7 @@
   }
   function scanner(ev, d) {
     var id = String(d.id || "").slice(0, 60);
-    function dire(m) { m.id = id; try { ev.source.postMessage(m, ev.origin); } catch (e) {} }
+    function dire(m) { m.id = id; try { ev.source.postMessage(m, ev.origin); (window.__scanDit = window.__scanDit || []).push(m.origami + " -> " + ev.origin); } catch (e) { (window.__scanDit = window.__scanDit || []).push("ERREUR " + e); } }
     dire({ origami: "scanner-recu" });
     function rendre(r) {
       var lu = r && r.lecturePrete;

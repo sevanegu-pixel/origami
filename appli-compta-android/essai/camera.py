@@ -90,6 +90,10 @@ for c in cibles:
         time.sleep(3)
         print("HAUT", evaluer(haut[0], ETAT_HAUT))
         print("COMPTA", evaluer(compta[0], FIN, 20))
+        print("COMPTA VU", evaluer(compta[0], "JSON.stringify(window.__scanVu || [])"))
+        print("HAUT DIT", evaluer(haut[0], "JSON.stringify(window.__scanDit || [])"))
+        for x, d in infos:
+            print("VU", d.get("origine"), evaluer(x, "JSON.stringify(window.__scanVu || [])"))
     else:
         print("RELAIS : cadres introuvables")
     ws.close()

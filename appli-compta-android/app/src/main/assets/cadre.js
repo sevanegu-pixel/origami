@@ -77,6 +77,7 @@
     }
     window.addEventListener("message", function (ev) {
       var d = ev.data;
+      try { if (d && typeof d === "object" && /^scanner-/.test(d.origami || "")) (window.__scanVu = window.__scanVu || []).push(ev.origin + " " + d.origami + " " + d.id); } catch (e) {}
       if (ev.origin !== HAUT || !d || typeof d !== "object" || typeof d.origami !== "string" || d.origami.indexOf("scanner-") !== 0) return;
       var a = attentes[d.id];
       if (!a) return;
