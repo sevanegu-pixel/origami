@@ -53,7 +53,11 @@
   }
   function scanner(ev, d) {
     var id = String(d.id || "").slice(0, 60);
-    function dire(m) { m.id = id; try { ev.source.postMessage(m, ev.origin); (window.__scanDit = window.__scanDit || []).push(m.origami + " -> " + ev.origin); } catch (e) { (window.__scanDit = window.__scanDit || []).push("ERREUR " + e); } }
+    // Réponse à la fenêtre même qui a demandé (ev.source), avec « * » : sur le téléphone, un message adressé à l'origine exacte du
+    // cadre Google n'arrive pas (cadre « credentialless » de la page, vérifié sur le téléphone virtuel le 30.11).
+    var source = ev.source;
+    window.__scanSource = source; window.__scanOrigine = ev.origin;
+    function dire(m) { m.id = id; try { source.postMessage(m, "*"); (window.__scanDit = window.__scanDit || []).push(m.origami); } catch (e) { (window.__scanDit = window.__scanDit || []).push("ERREUR " + e); } }
     dire({ origami: "scanner-recu" });
     function rendre(r) {
       var lu = r && r.lecturePrete;

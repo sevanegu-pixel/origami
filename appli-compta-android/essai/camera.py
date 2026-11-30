@@ -31,6 +31,13 @@ ETAT_HAUT = r"""JSON.stringify({ scanner: !!document.querySelector('.osc'),
   texte: (document.querySelector('.osc') || {}).innerText ? document.querySelector('.osc').innerText.replace(/\s+/g, ' ').slice(0, 220) : '' })"""
 ECHAP = "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); 'echap'"
 FIN = "window.__essaiScan"
+SONDE = r"""(() => { const w = window.__scanSource, o = window.__scanOrigine; if (!w) return 'pas de source';
+  const r = [];
+  try { w.postMessage({ origami: 'scanner-essai', id: 'exact' }, o); r.push('exact envoyé'); } catch (e) { r.push('exact ' + e); }
+  try { w.postMessage({ origami: 'scanner-essai', id: 'etoile' }, '*'); r.push('etoile envoyé'); } catch (e) { r.push('etoile ' + e); }
+  try { const a = document.getElementById('app').contentWindow; const f = a.frames[0] && a.frames[0].frames[0]; r.push('même fenêtre : ' + (f === w));
+        if (f) { f.postMessage({ origami: 'scanner-essai', id: 'chemin-exact' }, o); f.postMessage({ origami: 'scanner-essai', id: 'chemin-etoile' }, '*'); } } catch (e) { r.push('chemin ' + e); }
+  return JSON.stringify(r); })()"""
 
 import subprocess
 cibles = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=20))
@@ -91,6 +98,8 @@ for c in cibles:
         print("HAUT", evaluer(haut[0], ETAT_HAUT))
         print("COMPTA", evaluer(compta[0], FIN, 20))
         print("COMPTA VU", evaluer(compta[0], "JSON.stringify(window.__scanVu || [])"))
+        print("SONDE", evaluer(haut[0], SONDE))
+        time.sleep(2)
         print("HAUT DIT", evaluer(haut[0], "JSON.stringify(window.__scanDit || [])"))
         for x, d in infos:
             print("VU", d.get("origine"), evaluer(x, "JSON.stringify(window.__scanVu || [])"))
