@@ -144,6 +144,11 @@ jobs:
             python3 appli-compta-android/essai/planche.py chargement-*.png essai-5-chargement.png || true
             sh -c 'zip -q essai-6-chargement-images.zip chargement-*.png || true'
             adb shell am force-stop ch.origami.compta
+            adb shell am start -n ch.origami.compta/.MainActivity
+            sh -c 'for i in $(seq -w 1 32); do adb exec-out screencap -p > demarrage-$i.png; sleep 0.4; done'
+            python3 appli-compta-android/essai/planche.py demarrage-*.png essai-7-demarrage.png || true
+            sh -c 'zip -q essai-8-demarrage-images.zip demarrage-*.png || true'
+            adb shell am force-stop ch.origami.compta
             adb shell wm size reset
             adb shell wm density reset
             adb logcat -c
@@ -175,3 +180,5 @@ jobs:
             essai-4-scanner.png
             essai-5-chargement.png
             essai-6-chargement-images.zip
+            essai-7-demarrage.png
+            essai-8-demarrage-images.zip

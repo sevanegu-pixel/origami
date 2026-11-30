@@ -125,8 +125,45 @@
     } catch (e) {}
   })();
   // 6) La Compta est là : l'écran d'attente de l'appli s'efface.
-  function pret() { try { if (window.ComptaTel && window.ComptaTel.pret) window.ComptaTel.pret(); } catch (e) {} }
-  if (document.readyState !== "loading") pret(); else document.addEventListener("DOMContentLoaded", pret);
+  // Couleurs de l'écran de chargement de la Compta (selon l'apparence choisie), gardées par l'appli pour son écran de démarrage.
+  function lireC(c, sur) {
+    var m = /rgba?\(([^)]+)\)/.exec(c || ""); if (!m) return null;
+    var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat), a = p.length > 3 ? p[3] : 1;
+    if (sur && a < 1) return [0, 1, 2].map(function (i) { return p[i] * a + sur[i] * (1 - a); }).concat(1);
+    return [p[0], p[1], p[2], a];
+  }
+  function texteC(c) { return c ? "rgb(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + ")" : ""; }
+  function couleursChargement() {
+    try {
+      var t = window.ComptaTel, ec = document.querySelector(".ecran-charge");
+      if (!t || !t.couleursChargement || !ec) return;
+      var fond = lireC(getComputedStyle(ec).backgroundColor, null);
+      if (!fond || fond[3] < 1) return;
+      var s = document.createElement("span"); s.style.display = "none"; ec.appendChild(s);
+      var v = function (n) { s.style.color = "var(" + n + ")"; return lireC(getComputedStyle(s).color, fond); };
+      var r = [v("--ec-logo"), v("--ec-doux"), v("--ec-ligne"), v("--ec-accent")];
+      s.remove();
+      t.couleursChargement(texteC(fond), texteC(r[0]), texteC(r[1]), texteC(r[2]), texteC(r[3]));
+    } catch (e) {}
+  }
+  // La page de départ de Google (avant qu'il écrive la Compta par document.open) ne compte pas : on attend que l'écran de
+  // chargement de la Compta (ou un autre écran à elle) soit affiché, puis l'écran de l'appli s'efface pour laisser voir le même.
+  var dit = false, essais = 0;
+  function comptaAffichee() {
+    var d = document;
+    if (d.querySelector(".ecran-charge")) return true;
+    return !!(d.body && (d.body.innerText || "").replace(/\s+/g, "").length > 20);
+  }
+  function pret() {
+    if (dit) return;
+    if (!comptaAffichee()) { if (++essais < 300) setTimeout(pret, 100); return; }
+    dit = true;
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      try { if (window.ComptaTel && window.ComptaTel.pret) window.ComptaTel.pret(); } catch (e) {}
+    }); });
+    couleursChargement(); setTimeout(couleursChargement, 1200);
+  }
+  if (document.readyState !== "loading") pret(); else { document.addEventListener("DOMContentLoaded", pret); setTimeout(pret, 300); }
   brancher();
   setInterval(brancher, 1000);
   setInterval(tour, 600);

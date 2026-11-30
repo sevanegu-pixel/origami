@@ -35,7 +35,6 @@ import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.view.Gravity
 import android.content.pm.ApplicationInfo
@@ -77,6 +76,8 @@ class MainActivity : ComponentActivity() {
     @Volatile private var scannerOuvert = false
     private var fenetreReglages: AlertDialog? = null
     private var voile: View? = null
+    private var zoneAttente: View? = null
+    private val animations = mutableListOf<android.animation.Animator>()
     private val minuterie = Handler(Looper.getMainLooper())
 
     // Permission « appareil photo » d'Android, demandée la première fois qu'elle sert (scanner, photo d'un justificatif).
@@ -142,25 +143,88 @@ class MainActivity : ComponentActivity() {
         racine.addView(haut, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
         racine.addView(vue, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         racine.addView(bas, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
-        mettreCouleurs(Color.rgb(7, 7, 7), Color.rgb(7, 7, 7))
 
-        // Pendant que la Compta arrive de chez Google (souvent plusieurs secondes), un écran d'attente au lieu d'un écran noir.
+        // Écran de démarrage = celui de la Compta (logo Origami, « COMPTA », barre bleue qui glisse, « Chargement des données… »),
+        // montré dès l'ouverture et retiré quand la Compta est là (pret) : un seul écran de chargement, sans écran noir.
+        // Mêmes mesures que dans la Compta (en dp = px CSS), mêmes couleurs que la dernière fois (gardées par couleursChargement).
         val dp = resources.displayMetrics.density
-        val attente = LinearLayout(this)
-        attente.orientation = LinearLayout.VERTICAL
-        attente.gravity = Gravity.CENTER
-        attente.setBackgroundColor(Color.rgb(7, 7, 7))
+        val reg = getSharedPreferences("demarrage", MODE_PRIVATE)
+        val cFond = reg.getInt("fond", Color.rgb(22, 22, 22))
+        val cLogo = reg.getInt("logo", Color.WHITE)
+        val cDoux = reg.getInt("doux", Color.rgb(163, 163, 163))
+        val cLigne = reg.getInt("ligne", Color.rgb(53, 53, 53))
+        val cAccent = reg.getInt("accent", Color.rgb(74, 176, 255))
+        mettreCouleurs(cFond, cFond)
+        val attente = FrameLayout(this)
+        attente.setBackgroundColor(cFond)
         attente.isClickable = true
-        val icone = ImageView(this)
-        icone.setImageResource(R.drawable.icone)
-        attente.addView(icone, LinearLayout.LayoutParams((88 * dp).toInt(), (88 * dp).toInt()))
+        val zone = FrameLayout(this)   // la place de la page : entre la bande du haut et celle du bas
+        zoneAttente = zone
+        attente.addView(zone, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val colonne = LinearLayout(this)
+        colonne.orientation = LinearLayout.VERTICAL
+        colonne.gravity = Gravity.CENTER_HORIZONTAL
+        colonne.setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+        zone.addView(colonne, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        val bloc = LinearLayout(this)
+        bloc.orientation = LinearLayout.VERTICAL
+        val logo = ImageView(this)
+        logo.setImageResource(R.drawable.logo_origami)
+        logo.scaleType = ImageView.ScaleType.FIT_XY
+        logo.setColorFilter(cLogo, android.graphics.PorterDuff.Mode.SRC_IN)
+        bloc.addView(logo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+        val nom = TextView(this)
+        nom.text = "COMPTA"
+        nom.setTextColor(cDoux)
+        nom.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f)
+        nom.letterSpacing = 4f / 15f
+        nom.includeFontPadding = false
+        nom.gravity = Gravity.CENTER_VERTICAL
+        nom.maxLines = 1
+        bloc.addView(nom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (19.5f * dp).toInt()).also { it.topMargin = (4 * dp).toInt() })
+        colonne.addView(bloc, LinearLayout.LayoutParams((300 * dp).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Largeur du bloc comme dans la Compta : min(380, 80 % de la largeur), ou 72 % sur une largeur de 400 au plus.
+        fun largeurBloc(px: Int) {
+            val large = px / dp
+            val w = minOf(380f, large * (if (large <= 400f) 0.72f else 0.8f))
+            if (bloc.layoutParams.width == (w * dp).toInt()) return
+            bloc.layoutParams = bloc.layoutParams.also { it.width = (w * dp).toInt() }
+            logo.layoutParams = (logo.layoutParams as LinearLayout.LayoutParams).also { it.height = (w * 121f / 520f * dp).toInt() }
+            nom.setPadding((w * 0.0973f * dp).toInt(), 0, 0, 0)
+        }
+        largeurBloc(resources.displayMetrics.widthPixels)
+        zone.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+            val w = r - l - v.paddingLeft - v.paddingRight
+            if (w > 0) v.post { largeurBloc(w) }
+        }
+        val piste = FrameLayout(this)
+        piste.background = android.graphics.drawable.GradientDrawable().also { it.setColor(cLigne); it.cornerRadius = 3 * dp }
+        piste.clipToOutline = true
+        val trait = View(this)
+        trait.setBackgroundColor(cAccent)
+        piste.addView(trait, FrameLayout.LayoutParams((56 * dp).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
+        colonne.addView(piste, LinearLayout.LayoutParams((140 * dp).toInt(), (3 * dp).toInt()).also { it.topMargin = (18 * dp).toInt() })
         val mot = TextView(this)
-        mot.text = "Ouverture de la Compta…"
-        mot.setTextColor(Color.rgb(200, 200, 200))
-        mot.textSize = 15f
-        mot.setPadding(0, (18 * dp).toInt(), 0, (14 * dp).toInt())
-        attente.addView(mot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        attente.addView(ProgressBar(this), LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()))
+        mot.text = "Chargement des données…"
+        mot.setTextColor(cDoux)
+        mot.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f)
+        mot.includeFontPadding = false
+        colonne.addView(mot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = (12 * dp).toInt() })
+        // La barre glisse (1,1 s) et le logo « respire » (1,6 s), comme dans la Compta.
+        // Animations coupées dans Android : tout reste immobile, comme la Compta le fait aussi dans ce cas.
+        if (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            animations.add(android.animation.ObjectAnimator.ofFloat(trait, "translationX", -56 * dp, 145.6f * dp).also {
+            it.duration = 1100; it.repeatCount = android.animation.ValueAnimator.INFINITE
+            it.interpolator = android.view.animation.AccelerateDecelerateInterpolator(); it.start()
+        })
+        animations.add(android.animation.ObjectAnimator.ofPropertyValuesHolder(bloc,
+            android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.05f),
+            android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.05f)).also {
+            it.duration = 800; it.repeatCount = android.animation.ValueAnimator.INFINITE
+            it.repeatMode = android.animation.ValueAnimator.REVERSE
+            it.interpolator = android.view.animation.AccelerateDecelerateInterpolator(); it.start()
+        })
+        }
         val cadre = FrameLayout(this)
         cadre.addView(racine, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // Version d'essai seulement : « sans_voile » montre ce que la page affiche elle-même pendant le chargement.
@@ -180,6 +244,7 @@ class MainActivity : ComponentActivity() {
             v.setPadding(b.left, 0, b.right, 0)
             haut.layoutParams = (haut.layoutParams as LinearLayout.LayoutParams).also { it.height = b.top }
             bas.layoutParams = (bas.layoutParams as LinearLayout.LayoutParams).also { it.height = b.bottom }
+            zoneAttente?.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
 
@@ -420,6 +485,18 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun pret() { runOnUiThread { cacherVoile() } }
 
+        /** Couleurs de l'écran de chargement de la Compta (cadre.js), gardées pour le prochain démarrage. */
+        @JavascriptInterface
+        fun couleursChargement(fond: String, logo: String, doux: String, ligne: String, accent: String) {
+            val e = getSharedPreferences("demarrage", MODE_PRIVATE).edit()
+            lireCouleur(fond)?.let { e.putInt("fond", it) }
+            lireCouleur(logo)?.let { e.putInt("logo", it) }
+            lireCouleur(doux)?.let { e.putInt("doux", it) }
+            lireCouleur(ligne)?.let { e.putInt("ligne", it) }
+            lireCouleur(accent)?.let { e.putInt("accent", it) }
+            e.apply()
+        }
+
         /** Caméra du scanner (cadre.js) : la permission d'Android est demandée avant que la page ouvre la caméra. */
         @JavascriptInterface
         fun cameraPermise(): Boolean = this@MainActivity.cameraPermise()
@@ -472,7 +549,7 @@ class MainActivity : ComponentActivity() {
     private fun cacherVoile() {
         val v = voile ?: return
         voile = null
-        v.animate().alpha(0f).setDuration(200).withEndAction { v.visibility = View.GONE }.start()
+        v.animate().alpha(0f).setDuration(200).withEndAction { v.visibility = View.GONE; animations.forEach { it.cancel() }; animations.clear() }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -482,6 +559,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         minuterie.removeCallbacksAndMessages(null)
+        animations.forEach { it.cancel() }
         try { vue.destroy() } catch (e: Exception) {}
         super.onDestroy()
     }
