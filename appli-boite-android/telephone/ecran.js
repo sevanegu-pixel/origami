@@ -719,6 +719,30 @@
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && liste(e)) { e.preventDefault(); ouvrir(liste(e), liste(e).__telListe || {}); } }, true);
 })();
 
+/* Programmer l'envoi (Sévane, 1.12.2026 : « Échec : … Choisissez une heure à venir (au moins dans une minute) ») : la fenêtre acceptait
+   une heure à 61 secondes, mais le moteur revérifie à l'arrivée, après l'enregistrement du brouillon : quelques secondes de route, ou une
+   horloge de téléphone un peu en retard, et le mail était refusé après coup. Sur le téléphone, la fenêtre demande 3 minutes de marge
+   et le dit tout de suite, avant de fermer le mail. (Les envois programmés partent de toute façon par passages.) */
+(function () {
+  if (window.__telProgMarge) return; window.__telProgMarge = true;
+  var MARGE = 180000;
+  function trop() {
+    var d = document.getElementById('prog-date'), h = document.getElementById('prog-heure'); if (!d || !h || typeof heureGeneve !== 'function') return false;
+    var dv = String(d.value || '').split('-').map(Number), hv = String(h.value || '').split(':').map(Number);
+    if (dv.length < 3 || !dv[0] || !dv[1] || !dv[2] || hv.length < 2 || isNaN(hv[0]) || isNaN(hv[1])) return false; // la fenêtre le dit elle-même
+    var ms = heureGeneve(dv[0], dv[1], dv[2], hv[0], hv[1]);
+    return ms >= Date.now() && ms < Date.now() + MARGE;
+  }
+  var MOT = 'C\'est trop proche : choisissez une heure dans au moins 3 minutes, ou « Envoyer » tout de suite.';
+  function dire() { var p = document.getElementById('prog-phrase'); if (p && trop()) { p.textContent = MOT; p.classList.add('avert'); } }
+  document.addEventListener('click', function (e) {
+    var ok = e.target.closest && e.target.closest('#dialogue-ok'); if (!ok || !trop()) return;
+    e.preventDefault(); e.stopImmediatePropagation(); dire();
+    try { if (typeof annoncer === 'function') annoncer(MOT); } catch (x) { /* la phrase est déjà dans la fenêtre */ }
+  }, true);
+  ['input', 'change', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.target.closest && e.target.closest('#dialogue')) setTimeout(dire, 0); }); });
+})();
+
 /* Rien ne défile sur le côté : si la page ou une fenêtre a été poussée de côté (champ qui prend la main, contenu trop large),
    elle revient aussitôt au bord gauche. Les rangées faites pour défiler (outils de mise en forme, onglets) ne sont pas touchées. */
 (function () {
