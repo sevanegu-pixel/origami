@@ -104,6 +104,21 @@
       var actionAvant = actionBoite;
       actionBoite = function (action, param, ids) {
         var liste = ids || (typeof idsCoches === 'function' ? idsCoches() : []);
+        /* Dossier Brouillons (Sévane, 1.12.2026 : supprimer un brouillon a mis TOUTE la conversation à la corbeille) : le glisser et la
+           corbeille du mail ouvert passent par ici, pas par la barre de l'écran qui, elle, ne retire que les brouillons. Même règle
+           partout sur le téléphone : dans Brouillons, « supprimer » retire le brouillon, jamais les messages reçus et envoyés. */
+        if (action === 'corbeille' && bx.dossier === 'brouillons' && !bx.libelle && liste.length && typeof demander === 'function') {
+          try { dessinerFils(); } catch (e) { /* la liste se redessinera */ }
+          var lesIds = liste.slice();
+          return demander('Les brouillons de ' + pluriel(lesIds.length, 'conversation', 'conversations') + ' seront supprimés définitivement de Gmail. Les messages reçus et envoyés de ces conversations restent.',
+            { titre: lesIds.length > 1 ? 'Supprimer les brouillons ?' : 'Supprimer le brouillon ?', ok: lesIds.length > 1 ? 'Supprimer les brouillons' : 'Supprimer le brouillon', danger: true }, function () {
+              gsr().withFailureHandler(function (er) { erreur(er); chargerFils(); }).withSuccessHandler(function (r) {
+                lesIds.forEach(function (id) { delete msg.cache[id]; }); bx.cache = {}; bx.coches = {};
+                annoncer(pluriel(r.n, 'brouillon supprimé', 'brouillons supprimés') + '.'); chargerFils(); chargerDossiers();
+                if (msg.fil && lesIds.indexOf(msg.fil.id) >= 0 && document.getElementById('msg-grille').classList.contains('detail')) ouvrirConversation(msg.fil.id);
+              }).supprimerBrouillons({ fils: lesIds });
+            });
+        }
         var retire = ['archiver', 'corbeille', 'deplacer', 'restaurer'].indexOf(action) >= 0 || (action === 'boiteReception' && bx.dossier !== 'tous');
         anciens().forEach(function (p) {
           p.fils = p.fils.filter(function (f) {
@@ -868,8 +883,9 @@
       b.addEventListener('click', function () {
         var i = idFil(); if (!i || typeof actionBoite !== 'function') return;
         if (x[0] === 'nonLu') { revenir(); setTimeout(function () { actionBoite('nonLu', '', [i]); }, 60); return; }
+        var brouillons = x[0] === 'corbeille' && bx.dossier === 'brouillons' && !bx.libelle; // là, seul le brouillon part : on reste sur la conversation
         actionBoite(x[0], '', [i]);
-        setTimeout(revenir, 30);
+        if (!brouillons) setTimeout(revenir, 30);
       });
       outils.appendChild(b);
     });
