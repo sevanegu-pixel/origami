@@ -256,7 +256,7 @@
           if (e.target.closest('[data-tel-reglages]')) { telVoletComptes(false); setTimeout(ouvrirMenuRoue, 60); }
         });
       }
-      var actuel = comptes.filter(function (c) { return c.id === vue; })[0] || comptes[0];
+      var actuel = comptes.filter(function (c) { return c.id === vue; })[0] || (vue === 'toutes' ? null : comptes[0]);   // dans « Toutes les boîtes », chaque compte reste proposé
       var h = '<div class="tel-comptes-boite"><span class="tel-comptes-poignee"></span>';
       if (actuel) h += '<div class="tel-comptes-moi">' + telRond(actuel, 44) + '<div><b>' + esc(nomCourt(actuel)) + '</b><small>' + esc(actuel.email || '') + '</small></div></div>';
       h += '<div class="tel-comptes-liste">';
@@ -264,7 +264,7 @@
         if (actuel && c.id === actuel.id) return;
         h += '<button type="button" data-tel-vue="' + esc(c.id) + '">' + telRond(c, 32) + '<span><b>' + esc(nomCourt(c)) + '</b><small>' + esc(c.email || '') + '</small></span></button>';
       });
-      if (comptes.length > 1) h += '<button type="button" data-tel-vue="toutes"><span class="tel-comptes-ico">≡</span><span><b>Toutes les boîtes</b></span></button>';
+      if (comptes.length > 1 && vue !== 'toutes') h += '<button type="button" data-tel-vue="toutes"><span class="tel-comptes-ico">≡</span><span><b>Toutes les boîtes</b></span></button>';
       h += '<button type="button" data-tel-vue="ajouter"><span class="tel-comptes-ico">＋</span><span><b>Ajouter un compte</b></span></button>';
       if (comptes.length) h += '<button type="button" data-tel-vue="comptes"><span class="tel-comptes-ico">⚇</span><span><b>Gérer les comptes</b></span></button>';
       h += '<button type="button" data-tel-reglages><span class="tel-comptes-ico">⚙</span><span><b>Réglages de l\'appli</b></span></button>';
@@ -275,8 +275,37 @@
     // Barre des comptes du haut : effacée tant qu'une boîte est à l'écran (le rond la remplace), visible ailleurs.
     setInterval(function () {
       var boite = comptes.some(function (c) { return c.id === vue; });
-      document.documentElement.classList.toggle('tel-sans-nav', boite);
+      document.documentElement.classList.toggle('tel-sans-nav', boite || vue === 'toutes');
     }, 300);
+    /* « Toutes les boîtes » dans l'habit du téléphone (Sévane, 1.12.2026) : une recherche en pilule avec le rond des comptes,
+       le dossier en petite pilule, et des lignes comme dans chaque boîte (rond à l'initiale, pastille de la couleur du compte).
+       Toucher le rond d'une ligne la coche (les actions sur les mails cochés restent) ; toucher la ligne ouvre le mail. */
+    (function () {
+      var forme = $('cherche-toutes'), liste = $('liste-toutes'); if (!forme || !liste) return;
+      $('mots-toutes').placeholder = 'Rechercher dans toutes les boîtes'; $('mots-toutes').setAttribute('enterkeyhint', 'search');
+      var rond = document.createElement('button'); rond.type = 'button'; rond.id = 'tel-toutes-rond'; rond.setAttribute('aria-label', 'Comptes'); rond.textContent = '≡';
+      forme.appendChild(rond);
+      rond.addEventListener('click', function () { telVoletComptes(true); });
+      var teintes = ['#b06000', '#3367d6', '#9334e6', '#d93025', '#188038', '#00838f', '#c2185b', '#5d4037'];
+      var habiller = function () {
+        rond.style.background = comptes.length > 1 ? 'conic-gradient(' + comptes.map(function (c, i) { return (c.couleur || '#1a73e8') + ' ' + Math.round(i * 360 / comptes.length) + 'deg ' + Math.round((i + 1) * 360 / comptes.length) + 'deg'; }).join(', ') + ')' : '';
+        Array.prototype.forEach.call(liste.querySelectorAll('.conv'), function (cv) {
+          if (cv.querySelector('.tel-av')) return;
+          var qui = cv.querySelector('.qui'), nom = qui ? qui.textContent : '', m = nom.replace(/^Moi\s*→\s*/, '').match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]/), n = 0, i;
+          for (i = 0; i < nom.length; i++) n = (n * 31 + nom.charCodeAt(i)) % 9973;
+          var av = document.createElement('span'); av.className = 'tel-av'; av.textContent = m ? m[0].toUpperCase() : '?'; av.style.background = teintes[n % teintes.length];
+          av.setAttribute('role', 'checkbox'); av.setAttribute('aria-label', 'Cocher ce mail');
+          cv.insertBefore(av, cv.firstChild);
+          var bord = cv.querySelector('.bord'), cpt = cv.querySelector('.cpt'); if (bord && cpt) cpt.style.setProperty('--tel-compte', bord.style.background);
+        });
+      };
+      new MutationObserver(habiller).observe(liste, { childList: true }); habiller();
+      liste.addEventListener('click', function (e) {
+        var av = e.target.closest && e.target.closest('.tel-av'); if (!av) return;
+        e.stopPropagation(); e.preventDefault();
+        var co = av.parentNode.querySelector('.coche'); if (co) co.click();
+      }, true);
+    })();
     // Le bouton retour ferme d'abord le volet des comptes ; hors d'une boîte, il ramène à la dernière boîte.
     var telRetourAvantComptes = window.__telRetour;
     window.__telRetour = function () {

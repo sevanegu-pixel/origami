@@ -532,3 +532,6 @@ html.telephone .volet-antispam .as-boutons .btn, html.telephone .volet-antispam 
 html.telephone .volet-antispam .tel-as-etapes { margin: 8px 0 6px; padding-left: 20px; }
 html.telephone .volet-antispam .tel-as-etapes li { margin: 3px 0; }
 html.telephone .volet-antispam .as-texte small { color: var(--doux); }
+
+/* Avertissements de l'aperçu (1.12.2026) : « Voir l'image » et « Voir le lien » en petits boutons dans la phrase. */
+html.telephone .avert .btn[data-voir] { display: inline-flex; align-items: center; width: auto; min-height: 0; height: 28px; padding: 0 12px; margin: 4px 0 0 0; font-size: 13px; border-radius: 999px; vertical-align: middle; white-space: nowrap; }

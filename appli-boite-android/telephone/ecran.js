@@ -1350,6 +1350,19 @@
     });
   }
   setInterval(antiSpam, 400);
+  // Aperçu : l'avertissement disait « Le mail peut quand même partir » alors que « Envoyer » le refuse. Une seule consigne partout.
+  function avertis() {
+    Array.prototype.forEach.call(document.querySelectorAll('.avert'), function (z) {
+      if (z.getAttribute('data-tel') === z.textContent) return;
+      Array.prototype.forEach.call(z.childNodes, function (n) {
+        if (n.nodeType !== 3) return;
+        if (/image d.exemple/.test(n.nodeValue) && /peut quand même partir/.test(n.nodeValue)) n.nodeValue = 'Il reste une image d\'exemple (photo factice d\'un bloc) : remplacez-la ou retirez le bloc avant d\'envoyer. ';
+        else if (/pas encore d.adresse/.test(n.nodeValue) && /peut quand même partir/.test(n.nodeValue)) n.nodeValue = 'Un bouton ou un lien n\'a pas encore d\'adresse : complétez-le avant d\'envoyer. ';
+      });
+      z.setAttribute('data-tel', z.textContent);
+    });
+  }
+  setInterval(avertis, 500);
   function tiroir() { var p = document.getElementById('ti-plein'); if (p && !p.getAttribute('data-tel')) { p.setAttribute('data-tel', '1'); p.textContent = 'Éditer dans Modèles →'; } }
   function demarrer() {
     var d = document.getElementById('dialogue'); if (!d) return setTimeout(demarrer, 300);
