@@ -539,3 +539,24 @@ html.telephone .avert .btn[data-voir] { display: inline-flex; align-items: cente
 /* Petits messages du bas (1.12.2026) : fond légèrement transparent et flouté, bouton « Annuler » discret. */
 html.telephone #message { background: color-mix(in srgb, var(--texte) 82%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 16px; padding: 10px 16px; font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
 html.telephone #message .lien-message { min-height: 0; height: 26px; padding: 0 10px; margin-left: 10px; font-size: 13px; font-weight: 600; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); vertical-align: middle; width: auto; display: inline-flex; align-items: center; }
+
+/* Chargements comme l'écran de départ (1.12.2026) : formes grises qui respirent. */
+@keyframes tel-sq { from { opacity: 1; } to { opacity: .45; } }
+html.telephone .tel-sq { display: block; margin: 0; padding: 6px 14px; font-size: 0; }
+html.telephone .tel-sq .tel-sq-mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.telephone .tel-sq i, html.telephone .tel-sq b { display: block; background: color-mix(in srgb, var(--texte, #202124) 9%, transparent); border-radius: 8px; animation: tel-sq 1.2s ease-in-out infinite alternate; }
+html.telephone .tel-sq .tel-sq-ligne { display: flex; gap: 14px; align-items: center; padding: 11px 2px; }
+html.telephone .tel-sq .tel-sq-ligne b { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+html.telephone .tel-sq .tel-sq-ligne span { flex: 1; display: grid; gap: 7px; }
+html.telephone .tel-sq .tel-sq-ligne span i { height: 10px; }
+html.telephone .tel-sq .tel-sq-ligne span i:nth-child(1) { width: 46%; }
+html.telephone .tel-sq .tel-sq-ligne span i:nth-child(2) { width: 72%; }
+html.telephone .tel-sq .tel-sq-ligne span i:nth-child(3) { width: 90%; }
+html.telephone .tel-sq .tel-sq-ligne:nth-child(odd) span i:nth-child(1) { width: 34%; }
+html.telephone .tel-sq .tel-sq-titre { padding: 64px 4px 14px; }
+html.telephone .tel-sq .tel-sq-titre i { width: 62%; height: 18px; }
+html.telephone .tel-sq .tel-sq-carte { background: var(--carte, #fff); border-radius: 18px; padding: 8px 14px 18px; }
+html.telephone .tel-sq p { display: grid; gap: 10px; margin: 10px 0 0; }
+html.telephone .tel-sq p i { height: 10px; }
+html.telephone .tel-sq p i:nth-child(2) { width: 92%; } html.telephone .tel-sq p i:nth-child(3) { width: 78%; } html.telephone .tel-sq p i:nth-child(4) { width: 88%; } html.telephone .tel-sq p i:nth-child(5) { width: 40%; }
+@media (prefers-reduced-motion: reduce) { html.telephone .tel-sq i, html.telephone .tel-sq b { animation: none; } }

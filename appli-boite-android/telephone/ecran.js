@@ -1389,3 +1389,27 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();
+
+/* Chargements dans l'habit de l'écran de départ (Sévane, 1.12.2026) : à la place des mots « Lecture de Gmail… », « Ouverture… »,
+   « Lecture… », les mêmes formes grises qui respirent : des lignes de mails pour une liste, une carte pour un mail qui s'ouvre.
+   Le mot reste pour les lecteurs d'écran. Rien d'autre ne change : dès que le contenu arrive, l'écran le pose comme avant. */
+(function () {
+  if (window.__telSquelettes) return; window.__telSquelettes = true;
+  var LIGNE = '<div class="tel-sq-ligne"><b></b><span><i></i><i></i><i></i></span></div>';
+  var FORMES = {
+    'Lecture de Gmail…': function () { return new Array(8).join(LIGNE); },
+    'Ouverture…': function () { return '<div class="tel-sq-titre"><i></i></div><div class="tel-sq-carte">' + LIGNE + '<p><i></i><i></i><i></i><i></i><i></i></p></div>'; },
+    'Lecture…': function () { return '<p><i></i><i></i><i></i></p>'; }
+  };
+  function habiller(p) {
+    var mot = (p.textContent || '').trim(), f = FORMES[mot]; if (!f || p.classList.contains('tel-sq')) return;
+    p.classList.add('tel-sq'); p.setAttribute('aria-label', mot); p.setAttribute('role', 'status'); p.removeAttribute('style');
+    p.innerHTML = '<span class="tel-sq-mot">' + mot + '</span>' + f();
+  }
+  function passer(racine) { if (racine && racine.querySelectorAll) Array.prototype.forEach.call(racine.querySelectorAll('p.doux'), function (p) { if (!p.firstElementChild) habiller(p); }); }
+  function demarrer() {
+    passer(document.body);
+    new MutationObserver(function (l) { l.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('p.doux') && !n.firstElementChild) habiller(n); else passer(n); }); }); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
