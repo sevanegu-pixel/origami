@@ -1481,3 +1481,38 @@
     document.documentElement.classList.toggle('tel-edition', oui);
   }, 300);
 })();
+
+/* Visionneuse de pièce jointe (Sévane, 1.12.2026) : pincer à deux doigts agrandit le document (PDF ou image), plus toute la page.
+   Le PDF garde son propre zoom (celui des boutons − / +) : le pincement lui est transmis comme le « Ctrl + molette » qu'il connaît. */
+(function () {
+  if (window.__telVisionneuse) return; window.__telVisionneuse = true;
+  var g = null;
+  var ecart = function (t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy) || 1; };
+  var milieu = function (t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; };
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 2) { g = null; return; }
+    var boite = e.target.closest && e.target.closest('#apercu-fichier'); if (!boite) return;
+    var pages = boite.querySelector('.pdf-pages'), img = boite.querySelector('.apercu-media img');
+    if (!pages && !img) return;
+    g = { pages: pages, img: img, d: ecart(e.touches) };
+    if (img && !pages) { var m = img.parentNode; g.base = img.getBoundingClientRect().width; g.depart = g.base; if (!img.dataset.telLarge) img.dataset.telLarge = String(g.base); g.m = m; }
+    e.preventDefault();
+  }, { capture: true, passive: false });
+  document.addEventListener('touchmove', function (e) {
+    if (!g || e.touches.length !== 2) return;
+    e.preventDefault();
+    var d = ecart(e.touches), c = milieu(e.touches);
+    if (g.pages) {
+      var k = d / g.d; if (Math.abs(k - 1) < 0.015) return; g.d = d;
+      g.pages.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -Math.log(k) / 0.01, clientX: c.x, clientY: c.y, bubbles: false, cancelable: true }));
+    } else if (g.img) {
+      var ajuste = +g.img.dataset.telLarge || g.base, l = Math.max(ajuste, Math.min(ajuste * 6, g.depart * d / g.d)), m = g.m;
+      var r = m.getBoundingClientRect(), avant = g.img.getBoundingClientRect().width || 1, x = m.scrollLeft + c.x - r.left, y = m.scrollTop + c.y - r.top;
+      if (l <= ajuste * 1.02) { m.classList.remove('tel-zoome'); g.img.style.width = ''; return; }
+      m.classList.add('tel-zoome'); g.img.style.width = Math.round(l) + 'px';
+      m.scrollLeft = x * l / avant - (c.x - r.left); m.scrollTop = y * l / avant - (c.y - r.top);
+    }
+  }, { capture: true, passive: false });
+  var fin = function (e) { if (g && e.touches.length < 2) g = null; };
+  document.addEventListener('touchend', fin, true); document.addEventListener('touchcancel', fin, true);
+})();
