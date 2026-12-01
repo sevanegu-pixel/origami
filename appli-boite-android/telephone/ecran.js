@@ -1331,6 +1331,25 @@
   }
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#dialogue-ok')) minuscules(); }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'dialogue-champ') minuscules(); }, true);
+  // « Tester anti-spam » : dire clairement que c'est le mail en cours qui est noté, et à quoi sert l'adresse demandée.
+  function antiSpam() {
+    Array.prototype.forEach.call(document.querySelectorAll('.volet-antispam:not(.cache)'), function (z) {
+      var t = z.querySelector('.as-tete + .as-texte'); if (!t || t.getAttribute('data-tel')) return;
+      t.setAttribute('data-tel', '1');
+      var lien = t.querySelector('a'); t.textContent = '';
+      var p = document.createElement('span'); p.textContent = 'Ce test donne une note sur 10 au mail que vous êtes en train d\'écrire : il dit s\'il risque d\'arriver dans les spams. Le site mail-tester.com vous prête une adresse ; un exemplaire de ce mail part vers elle, et seulement vers elle.';
+      t.appendChild(p);
+      var o = document.createElement('ol'); o.className = 'tel-as-etapes';
+      ['', 'Copiez l\'adresse affichée par le site et collez-la ci-dessous.', 'Touchez « Envoyer le test », puis « Voir la note ».'].forEach(function (x, i) {
+        var li = document.createElement('li'); if (i === 0 && lien) { lien.textContent = 'Ouvrez mail-tester.com ↗'; li.appendChild(lien); } else li.textContent = x || 'Ouvrez mail-tester.com.'; o.appendChild(li);
+      });
+      t.appendChild(o);
+      var s2 = document.createElement('small'); s2.textContent = '3 essais gratuits par 24 heures.'; t.appendChild(s2);
+      var c = z.querySelector('.as-champ'); if (c && c.firstChild && c.firstChild.nodeType === 3) c.firstChild.nodeValue = 'Adresse prêtée par mail-tester';
+      var tete = z.querySelector('.as-tete b'); if (tete) tete.textContent = 'Tester ce mail contre les spams';
+    });
+  }
+  setInterval(antiSpam, 400);
   function tiroir() { var p = document.getElementById('ti-plein'); if (p && !p.getAttribute('data-tel')) { p.setAttribute('data-tel', '1'); p.textContent = 'Éditer dans Modèles →'; } }
   function demarrer() {
     var d = document.getElementById('dialogue'); if (!d) return setTimeout(demarrer, 300);

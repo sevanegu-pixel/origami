@@ -525,3 +525,10 @@ html.telephone #mc-tiroir .ti-tete .fermer { width: 32px; height: 32px; min-heig
 html.telephone #mc-tiroir #ti-plein { display: block; width: 100%; margin-top: 16px; padding: 11px 14px; border-radius: 999px; white-space: nowrap; font-size: 14px; text-align: center; }
 html.telephone .champ-image > span.doux.petit { font-size: 0; }
 html.telephone .champ-image > span.doux.petit::before { content: "Pas encore d'image"; font-size: 13px; }
+
+/* « Tester anti-spam » (1.12.2026) : boutons de la même taille que les autres, étapes numérotées. */
+html.telephone .volet-antispam .as-tete .btn { min-height: 0; height: 30px; padding: 0 12px; font-size: 13px; border-radius: 999px; width: auto; flex: none; }
+html.telephone .volet-antispam .as-boutons .btn, html.telephone .volet-antispam .as-resultat a.btn { min-height: 0; height: 32px; padding: 0 14px; font-size: 14px; width: auto; flex: none; display: inline-flex; align-items: center; }
+html.telephone .volet-antispam .tel-as-etapes { margin: 8px 0 6px; padding-left: 20px; }
+html.telephone .volet-antispam .tel-as-etapes li { margin: 3px 0; }
+html.telephone .volet-antispam .as-texte small { color: var(--doux); }
