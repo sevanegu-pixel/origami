@@ -1413,3 +1413,17 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();
+
+/* Rien ne se coupe « dans du blanc » (Sévane, 1.12.2026) : dans un volet ou une fenêtre, dès que le contenu a défilé sous une zone
+   fixe (poignée, titre), un trait fin marque la limite et le contenu s'estompe juste dessous, au lieu d'être tranché net. */
+(function () {
+  if (window.__telCoupe) return; window.__telCoupe = true;
+  var VOLETS = '.feuille-bas, .modale-boite, #mc-tiroir, .tel-comptes-boite, .menu-roue, .menu-actions, #tel-liste';
+  document.addEventListener('scroll', function (e) {
+    var z = e.target; if (!z || z.nodeType !== 1 || !z.closest) return;
+    var volet = z.closest(VOLETS); if (!volet || volet === z) return;   // le volet lui-même qui défile est coupé par son propre bord
+    var coupe = z.scrollTop > 3, p = z.parentNode;
+    z.classList.toggle('tel-coupe', coupe);
+    if (p && p.nodeType === 1 && z.offsetTop > 4 && getComputedStyle(p).position !== 'static') { p.style.setProperty('--tel-coupe-y', z.offsetTop + 'px'); p.classList.toggle('tel-coupe-trait', coupe); }
+  }, true);
+})();

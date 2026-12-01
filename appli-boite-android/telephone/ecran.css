@@ -560,3 +560,7 @@ html.telephone .tel-sq p { display: grid; gap: 10px; margin: 10px 0 0; }
 html.telephone .tel-sq p i { height: 10px; }
 html.telephone .tel-sq p i:nth-child(2) { width: 92%; } html.telephone .tel-sq p i:nth-child(3) { width: 78%; } html.telephone .tel-sq p i:nth-child(4) { width: 88%; } html.telephone .tel-sq p i:nth-child(5) { width: 40%; }
 @media (prefers-reduced-motion: reduce) { html.telephone .tel-sq i, html.telephone .tel-sq b { animation: none; } }
+
+/* Contenu qui a défilé dans un volet (1.12.2026) : un trait fin et un fondu, jamais une coupe nette dans du blanc. */
+html.telephone .tel-coupe { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
+html.telephone .tel-coupe-trait::after { content: ""; position: absolute; left: 0; right: 0; top: var(--tel-coupe-y, 0); height: 1px; background: color-mix(in srgb, var(--texte, #202124) 14%, transparent); pointer-events: none; z-index: 9; }

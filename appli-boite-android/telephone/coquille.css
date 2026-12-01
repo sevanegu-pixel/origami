@@ -101,3 +101,5 @@ html.telephone #page-toutes.avec-lecteur .dans { padding: env(safe-area-inset-to
 html.telephone #page-toutes .barre-lecteur { height: 46px; }
 html.telephone #page-toutes .barre-lecteur button { border: 0; background: transparent; padding: 8px 10px; font-size: 15px; }
 html.telephone .cadre.lecteur { top: calc(46px + env(safe-area-inset-top, 0px)) !important; height: calc(100% - 46px - env(safe-area-inset-top, 0px)) !important; }
+html.telephone .tel-coupe { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
+html.telephone .tel-coupe-trait::after { content: ""; position: absolute; left: 0; right: 0; top: var(--tel-coupe-y, 0); height: 1px; background: color-mix(in srgb, var(--texte, #202124) 14%, transparent); pointer-events: none; z-index: 9; }
