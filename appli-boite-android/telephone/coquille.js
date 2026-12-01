@@ -196,7 +196,9 @@
         '<button type="button" data-tel-telechargements>Voir</button></div></div>';
       // Le premier bloc « tele » est celui des téléchargements du Mac : il est remplacé tel quel.
       var i = h.indexOf('<div class="tele">'), j = h.indexOf('</label></div>', i);
-      return i >= 0 && j > i ? h.slice(0, i) + bloc + h.slice(j + '</label></div>'.length) : h;
+      h = i >= 0 && j > i ? h.slice(0, i) + bloc + h.slice(j + '</label></div>'.length) : h;
+      try { if (typeof telHabitHtml === 'function') h = telHabitHtml() + h; } catch (x) { /* sans apparence */ }
+      return h;
     };
     $('menu-roue').addEventListener('click', function (e) {
       if (!e.target.closest('[data-tel-telechargements]')) return;
@@ -228,9 +230,33 @@
       }
       return (p && p.photo) || '';
     };
+    /* Apparence au choix (Sévane, 1.12.2026, « comme dans la Compta ») : Classique, Papier d'Origami, Verre dépoli, Encre et jaune.
+       Le choix est gardé dans l'appareil, posé sur la coquille et envoyé à chaque boîte avec les infos du compte. */
+    var TEL_HABITS = [['', 'Classique', '#1a73e8', '#ffffff'], ['papier', 'Papier d\'Origami', '#1f5cff', '#f3f1ed'], ['verre', 'Verre dépoli', '#3557f0', '#dfe5ef'], ['encre', 'Encre et jaune', '#f2c200', '#17161a']];
+    var telHabit = function () { var v = ''; try { v = localStorage.getItem('boite-mail-habit') || ''; } catch (e) { v = ''; } return TEL_HABITS.some(function (x) { return x[0] === v; }) ? v : ''; };
+    var telHabitPoser = function () {
+      var v = telHabit(), r = document.documentElement;
+      if (v) r.setAttribute('data-tel-habit', v); else r.removeAttribute('data-tel-habit');
+      r.classList.toggle('tel-sombre', !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
+    };
+    telHabitPoser();
+    if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', telHabitPoser); } catch (e) { /* ancien */ } }
+    var telHabitHtml = function () {
+      var v = telHabit();
+      return '<div class="tele"><span class="nom">Apparence</span><div class="tel-habits">' + TEL_HABITS.map(function (x) {
+        return '<button type="button" data-tel-habit-choix="' + x[0] + '"' + (x[0] === v ? ' class="actif"' : '') + '><i style="background:linear-gradient(135deg, ' + x[3] + ' 50%, ' + x[2] + ' 50%)"></i>' + esc(x[1]) + '</button>';
+      }).join('') + '</div></div>';
+    };
+    $('menu-roue').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tel-habit-choix]'); if (!b) return;
+      try { localStorage.setItem('boite-mail-habit', b.getAttribute('data-tel-habit-choix')); } catch (x) { /* plein */ }
+      telHabitPoser();
+      Array.prototype.forEach.call($('menu-roue').querySelectorAll('[data-tel-habit-choix]'), function (y) { y.classList.toggle('actif', y === b); });
+      comptes.forEach(function (c) { if (cadres[c.id]) telCompteDire(c); });
+    });
     var telCompteDire = function (c, fenetre) {
       var w = fenetre || (cadres[c.id] && cadres[c.id].contentWindow); if (!w) return;
-      try { w.postMessage({ boiteMail: 'compte', nom: nomCourt(c), email: c.email || '', couleur: c.couleur || '', photo: telPhotoDe(c) }, '*'); } catch (x) { /* fermé */ }
+      try { w.postMessage({ boiteMail: 'compte', nom: nomCourt(c), email: c.email || '', couleur: c.couleur || '', photo: telPhotoDe(c), habit: telHabit() }, '*'); } catch (x) { /* fermé */ }
     };
     window.addEventListener('message', function (ev) {
       var d = ev.data || {};

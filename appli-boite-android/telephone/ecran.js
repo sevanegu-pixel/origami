@@ -5,6 +5,8 @@
 (function () {
   if (window.__telephone) return; window.__telephone = true;
   document.documentElement.classList.add('telephone');
+  // Apparence choisie dans les Réglages de l'appli : reposée tout de suite depuis la mémoire de la case, pour éviter un éclair.
+  try { var hb0 = localStorage.getItem('tel-habit') || ''; if (/^(papier|verre|encre)$/.test(hb0)) document.documentElement.setAttribute('data-tel-habit', hb0); } catch (x) { /* sans mémoire */ }
   var COULEURS = ['#e8710a', '#1a73e8', '#188038', '#d93025', '#9334e6', '#e37400', '#12a4af', '#c5221f', '#5f6368', '#b06000', '#3367d6', '#0b8043'];
   function initiale(nom) {
     var n = String(nom || '').replace(/^\s*moi\s*→\s*/i, '').replace(/^["'\s<(]+/, '');
@@ -1133,6 +1135,7 @@
     var d = ev.data || {};
     if (ev.source !== window.parent || d.boiteMail !== 'compte') return;
     compte = { nom: String(d.nom || ''), email: String(d.email || ''), couleur: String(d.couleur || ''), photo: String(d.photo || '') };
+    if (d.habit !== undefined) { try { var hb = /^(papier|verre|encre)$/.test(String(d.habit)) ? String(d.habit) : ''; if (hb) document.documentElement.setAttribute('data-tel-habit', hb); else document.documentElement.removeAttribute('data-tel-habit'); localStorage.setItem('tel-habit', hb); } catch (x) { /* sans mémoire */ } }
     window.__telCompte = compte; try { if (window.__telPhotosFil) window.__telPhotosFil(); } catch (e) { /* rien */ }
     dessiner();
   });
