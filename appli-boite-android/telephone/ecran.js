@@ -1128,6 +1128,8 @@
     try { if (typeof etat === 'object' && etat && etat.vue !== 'messages') return false; } catch (e) { /* écran sans vues */ }
     if ((bx.pile || []).length) { if ((window.scrollY || 0) > 400 && !fort) return false; bx.pile = []; bx.debut = 0; bx.jeton = ''; window.scrollTo(0, 0); }
     dernier = Date.now();
+    // Demandée à la main : la liste est vraiment relue dans Gmail, même si elle vient d'être préchargée.
+    if (fort) { try { var cl = cleListe(); if (bx.cache && bx.cache[cl] && !bx.cache[cl].attente) bx.cache[cl].__le = 0; } catch (e) { /* comme avant */ } }
     try { chargerFils(); } catch (e) { return false; }
     try { chargerDossiers(); } catch (e) { /* compteurs plus tard */ }
     return true;
@@ -1368,6 +1370,22 @@
     var d = document.getElementById('dialogue'); if (!d) return setTimeout(demarrer, 300);
     new MutationObserver(champLien).observe(d, { attributes: true, subtree: true, attributeFilter: ['class', 'placeholder'] });
     new MutationObserver(tiroir).observe(document.body, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
+
+/* Après « Mail envoyé » : Gmail met une ou deux secondes à ranger le mail dans Envoyés. La liste à l'écran est relue une
+   seconde fois un peu plus tard, pour que le mail qui vient de partir y apparaisse sans rien toucher (Sévane, 1.12.2026). */
+(function () {
+  if (window.__telApresEnvoi) return; window.__telApresEnvoi = true;
+  function demarrer() {
+    var m = document.getElementById('message'); if (!m) return setTimeout(demarrer, 300);
+    var vu = '';
+    new MutationObserver(function () {
+      var t = m.textContent || ''; if (t === vu) return; vu = t;
+      if (!/^Mail envoyé/.test(t)) return;
+      [3500, 9000].forEach(function (d) { setTimeout(function () { try { if (window.__telActualiserListe) window.__telActualiserListe(true); } catch (e) { /* plus tard */ } }, d); });
+    }).observe(m, { childList: true, characterData: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();
