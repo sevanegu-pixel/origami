@@ -564,3 +564,16 @@ html.telephone .tel-sq p i:nth-child(2) { width: 92%; } html.telephone .tel-sq p
 /* Contenu qui a défilé dans un volet (1.12.2026) : un trait fin et un fondu, jamais une coupe nette dans du blanc. */
 html.telephone .tel-coupe { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
 html.telephone .tel-coupe-trait::after { content: ""; position: absolute; left: 0; right: 0; top: var(--tel-coupe-y, 0); height: 1px; background: color-mix(in srgb, var(--texte, #202124) 14%, transparent); pointer-events: none; z-index: 9; }
+
+/* Éditeur de modèle (1.12.2026) : ni barre du bas ni bouton flottant pendant qu'on édite. */
+html.telephone.tel-edition #barre-mobile, html.telephone.tel-edition .tel-nouveau, html.telephone.tel-edition .ecrire-central { display: none !important; }
+/* Éditeur de modèle, demandes du 30.11 : toute la largeur (plus de bandes blanches sur les côtés), la barre crayon / œil reste
+   en haut pendant qu'on défile, la rangée des rubriques s'efface, les deux boutons du bas ont la même taille. */
+html.telephone.tel-edition #sous-onglets { display: none !important; }
+html.telephone.tel-edition #vue-modeles { margin-left: -28px !important; margin-right: -28px !important; }
+html.telephone.tel-edition #atelier { display: block; margin: 0; padding: 54px 0 0; }
+html.telephone.tel-edition #atelier > .carte:not(#ed-volet) { margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 12px 14px 28px !important; max-width: none !important; width: auto !important; }
+html.telephone.tel-edition #onglets-atelier { position: fixed !important; top: 0 !important; left: 0; right: 0; z-index: 6; display: flex !important; box-shadow: none !important; width: auto !important; max-width: none !important; margin: 0 !important; padding: 8px 14px; border: 0 !important; border-bottom: 1px solid var(--ligne) !important; border-radius: 0 !important; }
+html.telephone.tel-edition #onglets-atelier > button { flex: 1 1 0 !important; width: auto !important; height: 36px !important; border-radius: 999px !important; }
+html.telephone.tel-edition #atelier .barre .btn, html.telephone.tel-edition #atelier .barre select { min-height: 40px; }
+html.telephone.tel-edition #ed-enregistrer, html.telephone.tel-edition #ed-annuler { flex: 1 1 0; min-height: 44px; border-radius: 999px; white-space: normal; }

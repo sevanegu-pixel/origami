@@ -1427,3 +1427,14 @@
     if (p && p.nodeType === 1 && z.offsetTop > 4 && getComputedStyle(p).position !== 'static') { p.style.setProperty('--tel-coupe-y', z.offsetTop + 'px'); p.classList.toggle('tel-coupe-trait', coupe); }
   }, true);
 })();
+
+/* Éditeur d'un modèle (ou d'un pied de page) : la barre du bas et les boutons flottants s'effacent, on est en train d'écrire
+   (demande de Sévane du 30.11, rappelée le 1.12.2026). Ils reviennent dès qu'on quitte l'éditeur. */
+(function () {
+  if (window.__telEdition) return; window.__telEdition = true;
+  setInterval(function () {
+    var a = document.getElementById('atelier'), v = document.getElementById('vue-modeles');
+    var oui = !!(a && v && !v.classList.contains('cache') && a.offsetParent !== null && a.offsetHeight > 0);
+    document.documentElement.classList.toggle('tel-edition', oui);
+  }, 300);
+})();
