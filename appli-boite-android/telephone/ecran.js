@@ -566,6 +566,7 @@
   }
   function poser(o, ouvert) {
     o.classList.toggle('tel-mf-ouvert', ouvert);
+    var an = document.querySelector('#mc-ecrire .tel-mf-ancre'); if (an) an.classList.toggle('tel-sous-barre', ouvert);
     var b = document.querySelector('#mc-ecrire .tel-mf-bouton'); if (b) { b.classList.toggle('actif', ouvert); b.setAttribute('aria-expanded', ouvert ? 'true' : 'false'); }
   }
   function ranger() {
@@ -574,11 +575,19 @@
     if (tete) o.style.setProperty('--tel-tete', (getComputedStyle(tete).position === 'sticky' ? tete.offsetHeight : 0) + 'px');
     if (o.getAttribute('data-tel-mf')) return;
     o.setAttribute('data-tel-mf', '1');
-    var objet = document.getElementById('mc-objet'), ligne = objet && objet.closest('label');
-    if (ligne) {
+    // Bouton rond « Aa » (Sévane, 1.12.2026) : juste sous la ligne Objet, à droite, posé par-dessus le texte du mail. Il suit la page,
+    // et quand il arrive sous la barre du haut (Écrire, œil, pièce jointe…) il y reste épinglé pendant qu'on continue à descendre.
+    var corps = document.getElementById('mc-corps'), zone = null;
+    if (corps && corps.parentNode) {
+      zone = document.createElement('div'); zone.className = 'tel-mf-ancre';
+      if (tete) zone.style.setProperty('--tel-tete', (getComputedStyle(tete).position === 'sticky' ? tete.offsetHeight : 0) + 'px');
+      corps.parentNode.insertBefore(zone, corps);
+    }
+    if (zone) {
       var b = bouton('tel-mf-bouton', 'Mise en forme du texte');
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); // le curseur et le clavier restent dans le texte
       b.addEventListener('click', function (e) { e.preventDefault(); var v = !o.classList.contains('tel-mf-ouvert'); noter(v); poser(o, v); });
-      ligne.appendChild(b);
+      zone.appendChild(b);
     }
     var cci = document.getElementById('mc-voir-cci'), cc = document.getElementById('mc-cc'), ligneCc = cc && cc.closest('label');
     if (cci && ligneCc) { cci.textContent = 'Cci'; cci.title = 'Ajouter une copie cachée'; ligneCc.appendChild(cci); }
@@ -750,12 +759,28 @@
   }
   var MOT = 'C\'est trop proche : choisissez une heure dans au moins 3 minutes, ou « Envoyer » tout de suite.';
   function dire() { var p = document.getElementById('prog-phrase'); if (p && trop()) { p.textContent = MOT; p.classList.add('avert'); } }
+  /* Une heure refusée ne ferme plus la fenêtre (avant : elle se fermait, et il fallait tout rechoisir) ; le jour et l'heure choisis
+     sont retenus dix minutes, pour les retrouver si on rouvre « Programmer l'envoi » après un échec. */
+  var dernier = null;
+  function retenir() { var d = document.getElementById('prog-date'), h = document.getElementById('prog-heure'); if (d && h && d.value && h.value) dernier = { d: d.value, h: h.value, le: Date.now() }; }
   document.addEventListener('click', function (e) {
-    var ok = e.target.closest && e.target.closest('#dialogue-ok'); if (!ok || !trop()) return;
+    var ok = e.target.closest && e.target.closest('#dialogue-ok'); if (!ok || !document.getElementById('prog-date')) return;
+    var p = document.getElementById('prog-phrase'), refuse = trop() || (p && p.classList.contains('avert'));
+    if (!refuse) { retenir(); return; }
     e.preventDefault(); e.stopImmediatePropagation(); dire();
-    try { if (typeof annoncer === 'function') annoncer(MOT); } catch (x) { /* la phrase est déjà dans la fenêtre */ }
+    try { if (typeof annoncer === 'function') annoncer(trop() ? MOT : p.textContent); } catch (x) { /* la phrase est déjà dans la fenêtre */ }
   }, true);
-  ['input', 'change', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.target.closest && e.target.closest('#dialogue')) setTimeout(dire, 0); }); });
+  ['input', 'change', 'click'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.target.closest && e.target.closest('#dialogue')) setTimeout(function () { dire(); if (n !== 'click' || e.target.closest('[data-prog-choix]')) retenir(); }, 0); }); });
+  function reprendre() {
+    var d = document.getElementById('prog-date'), h = document.getElementById('prog-heure'); if (!d || !h || d.dataset.telRepris) return;
+    d.dataset.telRepris = '1';
+    if (!dernier || Date.now() - dernier.le > 600000 || (d.value === dernier.d && h.value === dernier.h)) return;
+    var dv = dernier.d.split('-').map(Number), hv = dernier.h.split(':').map(Number);
+    if (typeof heureGeneve !== 'function' || heureGeneve(dv[0], dv[1], dv[2], hv[0], hv[1]) < Date.now()) return;
+    d.value = dernier.d; h.value = dernier.h; h.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function guetter() { var m = document.getElementById('dialogue-message'); if (!m) return setTimeout(guetter, 400); new MutationObserver(reprendre).observe(m, { childList: true, subtree: true }); }
+  guetter();
 })();
 
 /* Rien ne défile sur le côté : si la page ou une fenêtre a été poussée de côté (champ qui prend la main, contenu trop large),
@@ -1007,6 +1032,12 @@
   function demarrer() {
     var fil = document.getElementById('msg-fil');
     if (!fil) return setTimeout(demarrer, 300);
+    var yAvant = 0;
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY || 0, t = fil.querySelector('.fil-tete'); if (!t) { yAvant = y; return; }
+      if (y < 160 || y < yAvant - 6) t.classList.remove('tel-efface'); else if (y > yAvant + 6) t.classList.add('tel-efface');
+      yAvant = y;
+    }, { passive: true });
     new MutationObserver(arranger).observe(fil, { childList: true, subtree: true });
     arranger();
   }

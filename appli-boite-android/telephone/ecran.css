@@ -464,3 +464,39 @@ html.telephone body:has(#msg-grille.detail) .tel-nouveau { display: none !import
 html.telephone #msg-fil .fil-bas .btn { padding: 0 6px !important; font-size: 13px; gap: 5px; }
 html.telephone #msg-fil .fil-bas .btn[data-fm="repondreTous"] { flex: 1.45 1 0; }
 html.telephone #modale.en-feuille .modale-boite:focus, html.telephone #modale.en-feuille .modale-boite:focus-visible { outline: none !important; }
+
+/* ---------- Retours du 1er décembre 2026 ---------- */
+/* Mise en forme : un bouton rond « Aa » épinglé en bas à droite de l'écran d'écriture ; il déplie la barre (épinglée en haut). */
+html.telephone #mc-ecrire .tel-mf-bouton { position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 8; width: 52px; height: 52px; border-radius: 50%; font-size: 18px; font-weight: 700;
+  background: var(--carte, #fff); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--ligne)); box-shadow: 0 3px 10px color-mix(in srgb, var(--texte, #202124) 22%, transparent); }
+html.telephone #mc-ecrire .tel-mf-bouton.actif { background: var(--accent); color: var(--sur-accent, #fff); border-color: var(--accent); }
+/* Écrire : aucun cadre bleu autour d'un champ (l'Objet était le seul à en avoir un, texte collé au bord). */
+html.telephone #mc-ecrire input:focus, html.telephone #mc-ecrire input:focus-visible, html.telephone #mc-ecrire .puces-champ:focus-within { outline: none !important; box-shadow: none !important; }
+/* Écrire : la liste des documents, vide, ne laisse plus un trait collé sous « Documents d'un spectacle ». */
+html.telephone #mc-docs:empty { display: none !important; }
+html.telephone #mc-ecrire > .champs:last-of-type > .champ:last-child { border-bottom: 0 !important; }
+/* Programmer l'envoi : choix en pastilles, jour et heure côte à côte, champs plus fins. */
+html.telephone #dialogue .prog-choix { gap: 8px; margin: 2px 0 12px; }
+html.telephone #dialogue .prog-choix .btn { min-height: 36px !important; height: 36px; padding: 0 14px !important; border-radius: 18px !important; font-size: 13.5px !important; border: 0 !important; box-shadow: none !important; background: color-mix(in srgb, var(--accent) 10%, transparent) !important; color: var(--accent) !important; }
+html.telephone #dialogue .prog-choix .btn.actif { background: var(--accent) !important; color: var(--sur-accent, #fff) !important; }
+html.telephone #dialogue .champs:has(#prog-date) { display: grid !important; grid-template-columns: 1.25fr 1fr; gap: 10px; }
+html.telephone #dialogue .champs:has(#prog-date) .champ { display: grid; gap: 4px; margin: 0; font-size: 12px; color: var(--doux, #5f6368); border: 0 !important; padding: 0 !important; }
+html.telephone #prog-date, html.telephone #prog-heure { width: 100%; min-width: 0; min-height: 40px !important; height: 40px; padding: 0 10px !important; font-size: 15px !important; border: 1px solid var(--ligne) !important; border-radius: 12px !important; background: var(--carte, #fff); outline: none !important; box-shadow: none !important; }
+html.telephone #prog-date:focus, html.telephone #prog-heure:focus { border-color: var(--accent) !important; }
+html.telephone #prog-phrase { margin: 10px 0 0; font-size: 13px; }
+/* Mail ouvert : la barre du haut s'efface quand on descend et revient dès qu'on remonte. */
+html.telephone #msg-fil .fil-tete { transition: transform .22s ease, opacity .22s ease; }
+html.telephone #msg-fil .fil-tete.tel-efface { transform: translateY(-110%); opacity: 0; pointer-events: none; }
+/* Mail ouvert : plus de bande grise en bas qui coupe les cartes. Les trois boutons flottent, les cartes passent dessous et s'effacent en fondu. */
+html.telephone #msg-fil .fil-bas { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--tel-fond-fil) 92%, transparent) 55%) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding-top: 26px !important; pointer-events: none; }
+html.telephone #msg-fil .fil-bas .btn { pointer-events: auto; line-height: 1 !important; border: 0 !important; box-shadow: 0 2px 8px color-mix(in srgb, var(--texte, #202124) 18%, transparent) !important; flex: 1 1 0 !important; white-space: nowrap; text-align: center; }
+html.telephone #msg-fil .fil-bas .btn[data-fm="repondreTous"] { flex: 1.35 1 0 !important; }
+html.telephone #msg-fil .fil-bas .btn::before { margin-top: -1px; }
+@media (prefers-reduced-motion: reduce) { html.telephone #msg-fil .fil-tete { transition: none; } }
+/* La barre du haut d'un mail est vraiment épinglée (elle partait avec la page), puis s'efface en descendant. */
+html.telephone #msg-grille.detail #msg-fil .fil-tete { position: fixed !important; top: 0; left: 0; right: 0; z-index: 6; }
+html.telephone #msg-grille.detail #msg-fil { padding-top: 54px !important; }
+/* « Aa » : sous la ligne Objet, à droite, par-dessus le texte ; épinglé sous la barre du haut quand la page défile. */
+html.telephone #mc-ecrire .tel-mf-ancre { position: sticky; top: calc(var(--tel-tete, 0px) + 6px); z-index: 5; height: 0; display: flex; justify-content: flex-end; pointer-events: none; }
+html.telephone #mc-ecrire .tel-mf-ancre.tel-sous-barre { top: calc(var(--tel-tete, 0px) + 56px); }
+html.telephone #mc-ecrire .tel-mf-ancre .tel-mf-bouton { position: static; pointer-events: auto; flex: none; width: 42px; height: 42px; margin-top: 8px; font-size: 15px; }
