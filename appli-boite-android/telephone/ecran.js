@@ -86,11 +86,42 @@
       pages.length = k;
       return out;
     }
+    var retour = 0;
+    function depuisLeDebut() {
+      if (Date.now() - retour < 4000) return;          // jamais en boucle
+      retour = Date.now(); pages.length = 0; demande = 0;
+      bx.pile = []; bx.debut = 0; bx.jeton = '';
+      try { delete bx.cache[cleListe()]; } catch (x) { /* relue de toute façon */ }
+      setTimeout(function () { try { chargerFils(); } catch (x) { /* plus tard */ } }, 0);
+    }
+    window.__telDepuisLeDebut = depuisLeDebut;
+    // Première page servie par la copie de l'appareil : si cette copie n'est pas une première page, on ne la montre pas.
+    if (typeof chargerFils === 'function') {
+      var chargerAvantTel = chargerFils;
+      chargerFils = function () {
+        // Relecture demandée (après un envoi, un geste, chaque minute…) alors qu'on a déjà fait défiler des pages : sans ceci,
+        // seule la dernière page était relue et le haut de la liste gardait son ancien contenu (un mail tout juste arrivé ou
+        // envoyé n'y apparaissait pas). Près du haut, on repart de la première page ; plus bas, on ne dérange pas la lecture.
+        try {
+          var kk = (bx.pile || []).length;
+          if (kk && demande !== kk && (window.scrollY || 0) < 400) { pages.length = 0; bx.pile = []; bx.debut = 0; bx.jeton = ''; }
+        } catch (e) { /* comme avant */ }
+        var x = chargerAvantTel.apply(this, arguments);
+        try {
+          var c = bx.cache[cleListe()];
+          if (!(bx.pile || []).length && !bx.jeton && c && c.copie && Number(c.debut) > 0) { delete bx.cache[cleListe()]; bx.fils = []; document.getElementById('msg-liste').innerHTML = '<p class="doux" style="padding:14px">Lecture de Gmail…</p>'; }
+        } catch (e) { /* comme avant */ }
+        return x;
+      };
+    }
     var dessinerAvant = dessinerFils, sansDessin = false, l = document.getElementById('msg-liste');
     dessinerFils = function () {
       if (sansDessin) return;
       if (dedans) return dessinerAvant.apply(this, arguments);
       var vieux = anciens(), cur = bx.fils || [], vus = {}, tout = [];
+      // Une page du dessus manque (réserve vidée après un envoi, un geste…) : la liste commencerait au milieu, sans les mails
+      // les plus récents (vu par Sévane le 1.12.2026 : rien après le 25 novembre). On repart de la première page.
+      if ((bx.pile || []).length && vieux.length < bx.pile.length) return depuisLeDebut();
       vieux.forEach(function (p) { p.fils.forEach(function (f) { if (!vus[f.id]) { vus[f.id] = 1; tout.push(f); } }); });
       cur.forEach(function (f) { if (!vus[f.id]) { vus[f.id] = 1; tout.push(f); } });
       var k = (bx.pile || []).length;
@@ -1127,6 +1158,8 @@
     if (!pret() || bx.charge) return false;
     try { if (typeof etat === 'object' && etat && etat.vue !== 'messages') return false; } catch (e) { /* écran sans vues */ }
     if ((bx.pile || []).length) { if ((window.scrollY || 0) > 400 && !fort) return false; bx.pile = []; bx.debut = 0; bx.jeton = ''; window.scrollTo(0, 0); }
+    // Toujours la vraie première page : la réserve de cette liste est écartée quand on repart du début après avoir défilé.
+    try { if (fort && bx.cache) { var c0 = bx.cache[cleListe()]; if (c0 && !c0.attente) c0.__le = 0; } } catch (e) { /* comme avant */ }
     dernier = Date.now();
     // Demandée à la main : la liste est vraiment relue dans Gmail, même si elle vient d'être préchargée.
     if (fort) { try { var cl = cleListe(); if (bx.cache && bx.cache[cl] && !bx.cache[cl].attente) bx.cache[cl].__le = 0; } catch (e) { /* comme avant */ } }
@@ -1135,6 +1168,13 @@
     return true;
   }
   window.__telActualiserListe = actualiser;
+  // Revenu tout en haut d'une liste qu'on a fait défiler : les pages du dessus datent de leur première lecture, on les relit.
+  var hautVu = 0;
+  window.addEventListener('scroll', function () {
+    if ((window.scrollY || 0) > 30 || !(bx.pile || []).length || Date.now() - hautVu < 20000) return;
+    if (!listeVisible() || !libre()) return;
+    hautVu = Date.now(); actualiser(true);
+  }, { passive: true });
   // Toute seule : chaque minute, et au retour (minuteries arrêtées pendant le sommeil : grand écart entre deux tics).
   setInterval(function () {
     var t = Date.now(), reveil = t - tic > 30000; tic = t;
