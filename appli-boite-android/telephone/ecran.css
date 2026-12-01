@@ -577,3 +577,26 @@ html.telephone.tel-edition #onglets-atelier { position: fixed !important; top: 0
 html.telephone.tel-edition #onglets-atelier > button { flex: 1 1 0 !important; width: auto !important; height: 36px !important; border-radius: 999px !important; }
 html.telephone.tel-edition #atelier .barre .btn, html.telephone.tel-edition #atelier .barre select { min-height: 40px; }
 html.telephone.tel-edition #ed-enregistrer, html.telephone.tel-edition #ed-annuler { flex: 1 1 0; min-height: 44px; border-radius: 999px; white-space: normal; }
+
+/* Modèles sur téléphone (proposition du 1.12.2026) : la liste prend toute la largeur comme la liste des mails,
+   « + Nouveau » devient le bouton flottant, les lignes sont plus grandes et séparées par un trait fin. */
+html.telephone #vue-modeles:not(.cache) { margin-left: -28px; margin-right: -28px; }
+html.telephone #vue-modeles .sous-atelier { display: none !important; }
+html.telephone #galerie-modeles > .carte.panneau-listes { margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 10px 0 110px !important; background: transparent !important; }
+html.telephone #gm-onglets-mobile { display: flex !important; margin: 0 14px 6px !important; padding: 4px; border: 0 !important; border-radius: 999px !important; background: var(--carte2, #f1f3f4) !important; }
+html.telephone #gm-onglets-mobile > button { flex: 1 1 0; height: 36px; border: 0 !important; border-radius: 999px !important; background: transparent; font-size: 14px; font-weight: 600; color: var(--doux); }
+html.telephone #gm-onglets-mobile > button.actif { background: var(--carte, #fff) !important; color: var(--texte) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+html.telephone #galerie-modeles .tete-liste { margin: 0 !important; padding: 0 !important; }
+html.telephone #galerie-modeles .tete-liste h2 { display: none; }
+html.telephone #gm-nouveau, html.telephone #gm-nouveau-pied { position: fixed; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: auto !important; height: 56px; padding: 0 22px !important; border-radius: 18px !important; font-size: 15px; font-weight: 600; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); }
+html.telephone #galerie-modeles .liste-elements { margin: 0 !important; }
+html.telephone #galerie-modeles .liste-elements .element { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; margin: 0 !important; padding: 10px 16px !important; border: 0 !important; border-bottom: 1px solid var(--ligne) !important; border-radius: 0 !important; background: transparent !important; text-align: left; }
+html.telephone #galerie-modeles .liste-elements .element.actif { background: transparent !important; box-shadow: none !important; }
+html.telephone #galerie-modeles .liste-elements .element .mini-vig { flex: none; width: 40px; height: 48px; border-radius: 8px; }
+html.telephone #galerie-modeles .liste-elements .element .txt-el b { display: block; font-size: 16px; font-weight: 500; }
+html.telephone #galerie-modeles .liste-elements .element .txt-el small { display: block; margin-top: 2px; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.telephone #galerie-modeles .liste-elements .element .txt-el { min-width: 0; flex: 1; }
+html.telephone #galerie-modeles .panneau-listes > .aide { display: none; }
+html.telephone #galerie-modeles .panneau-listes h3, html.telephone #galerie-modeles .panneau-listes .titre-section { margin: 18px 16px 4px !important; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--doux); }
+html.telephone #gm-spectacles-bloc { padding: 14px 16px 0; }
+html.telephone #galerie-modeles .liste-elements > p, html.telephone #galerie-modeles .liste-elements > em { padding: 14px 16px; }
