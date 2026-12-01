@@ -1191,3 +1191,109 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();
+
+/* Taille et couleur du texte sur téléphone (Sévane, 1.12.2026).
+   Taille : sans texte sélectionné, l'écran répondait « Sélectionnez d'abord le texte ». Ici la taille choisie vaut pour ce qu'on va écrire :
+   un point d'écriture invisible est posé dans une partie à cette taille (le même procédé que pour le gras ; il est retiré dès qu'on le quitte).
+   Couleur : à la place de la grande fenêtre d'Android « Sélectionner une couleur », un volet compact de pastilles monte du bas.
+   « Autre couleur… » montre deux réglettes (teinte, du sombre au clair) avec un aperçu de la couleur en cours, réglé au départ sur une couleur vive. Avec du texte sélectionné, c'est toujours l'écran qui colore. */
+(function () {
+  if (window.__telTailleCouleur) return; window.__telTailleCouleur = true;
+  var VIDE = '​', plage = null;
+  function corps() { return document.getElementById('mc-corps'); }
+  function garder() { var s = window.getSelection(), c = corps(); if (s && s.rangeCount && c && c.contains(s.getRangeAt(0).commonAncestorContainer)) plage = s.getRangeAt(0).cloneRange(); }
+  document.addEventListener('selectionchange', garder);
+  function curseur() {   // remet le curseur dans le texte du mail (à la fin s'il n'y était pas) et rend la sélection
+    var c = corps(); if (!c) return null;
+    var s = window.getSelection();
+    if (!s.rangeCount || !c.contains(s.getRangeAt(0).commonAncestorContainer)) {
+      c.focus(); s.removeAllRanges();
+      if (plage && document.contains(plage.startContainer)) s.addRange(plage);
+      else { var r = document.createRange(); r.selectNodeContents(c); r.collapse(false); s.addRange(r); }
+    }
+    return s;
+  }
+  function pourLaSuite(style, valeur) {
+    var c = corps(), s = curseur(); if (!c || !s || !s.rangeCount || !s.isCollapsed) return false;
+    var el = document.createElement('span'), point = document.createTextNode(VIDE);
+    el.style[style] = valeur; el.appendChild(point); s.getRangeAt(0).insertNode(el);
+    var p = document.createRange(); p.setStart(point, 1); p.collapse(true); s.removeAllRanges(); s.addRange(p);
+    c.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  // Taille : l'écran appelle « annoncer » quand rien n'est sélectionné ; à ce moment la taille demandée est dans son champ.
+  function brancherTaille() {
+    if (typeof window.annoncer !== 'function' || window.annoncer.__tel) return;
+    var avant = window.annoncer;
+    var neuf = function (texte) {
+      if (/^Sélectionnez d.abord le texte à agrandir/.test(String(texte || ''))) {
+        var inp = document.querySelector('#modale .mc-px input'), px = inp ? Math.max(1, Math.min(100, Math.round(Number(inp.value) || 0))) : 0;
+        try { if (px && pourLaSuite('fontSize', px + 'px')) return; } catch (e) { /* on laisse le message */ }
+      }
+      return avant.apply(this, arguments);
+    };
+    neuf.__tel = true; window.annoncer = neuf;
+  }
+  brancherTaille(); document.addEventListener('DOMContentLoaded', brancherTaille);
+
+  var COULEURS = ['#000000', '#444444', '#777777', '#aaaaaa', '#d0d0d0', '#ffffff', '#7d3c5e', '#b0245a',
+    '#d93025', '#e8710a', '#f9ab00', '#f6d743', '#8a6d3b', '#5d4037', '#188038', '#34a853',
+    '#00897b', '#12b5cb', '#1a73e8', '#174ea6', '#3f51b5', '#7b1fa2', '#a142f4', '#e52592'];
+  var f = null;
+  function fermer() { if (f) f.classList.remove('ouverte'); }
+  function colorer(v) {
+    var c = corps(), champ = document.getElementById('mc-couleur'), s = curseur(); if (!c || !champ || !s) return;
+    if (s.isCollapsed) { try { pourLaSuite('color', v); } catch (e) { /* rien */ } champ.value = v; }
+    else { champ.value = v; champ.dispatchEvent(new Event('input', { bubbles: true })); }
+    var a = document.querySelector('#modale .mc-couleur'); if (a) a.style.color = v;
+  }
+  function hex(h, l) {   // teinte (0 à 360) et clarté (0 à 100), couleur toujours vive
+    var sa = 0.85, li = l / 100, k = sa * Math.min(li, 1 - li);
+    function c(n) { var x = (n + h / 30) % 12, v = li - k * Math.max(-1, Math.min(x - 3, 9 - x, 1)); return ('0' + Math.round(v * 255).toString(16)).slice(-2); }
+    return '#' + c(0) + c(8) + c(4);
+  }
+  function perso() {
+    var t = f.querySelector('.tel-fc-teinte'), cl = f.querySelector('.tel-fc-clair'), v = hex(Number(t.value), Number(cl.value));
+    f.querySelector('.tel-fc-pastille').style.background = v; f.querySelector('.tel-fc-exemple').style.color = v;
+    cl.style.background = 'linear-gradient(90deg, ' + hex(Number(t.value), 8) + ', ' + hex(Number(t.value), 48) + ', ' + hex(Number(t.value), 88) + ')';
+    return v;
+  }
+  function ouvrir() {
+    if (!f) {
+      f = document.createElement('div'); f.className = 'feuille-fond'; f.id = 'tel-feuille-couleur'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
+      f.innerHTML = '<div class="feuille-bas"><span class="poignee"></span><p class="tel-fc-titre">Couleur du texte</p><div class="tel-fc-grille">' +
+        COULEURS.map(function (c) { return '<button type="button" data-tel-couleur="' + c + '" style="background:' + c + '" aria-label="Couleur ' + c + '"></button>'; }).join('') +
+        '</div><button type="button" class="tel-fc-autre">Autre couleur…</button>' +
+        '<div class="tel-fc-perso" hidden><div class="tel-fc-apercu"><span class="tel-fc-pastille"></span><span class="tel-fc-exemple">Texte dans cette couleur</span></div>' +
+        '<label>Teinte<input type="range" class="tel-fc-teinte" min="0" max="360" step="1" value="330" aria-label="Teinte"></label>' +
+        '<label>Du sombre au clair<input type="range" class="tel-fc-clair" min="8" max="88" step="1" value="45" aria-label="Du sombre au clair"></label>' +
+        '<button type="button" class="tel-fc-ok">Utiliser cette couleur</button></div></div>';
+      document.body.appendChild(f);
+      f.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      f.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+      f.addEventListener('click', function (e) {
+        if (e.target === f) return fermer();
+        var b = e.target.closest('[data-tel-couleur]');
+        if (b) { fermer(); return colorer(b.getAttribute('data-tel-couleur')); }
+        if (e.target.closest('.tel-fc-autre')) { f.querySelector('.tel-fc-perso').hidden = false; f.querySelector('.tel-fc-autre').hidden = true; return perso(); }
+        if (e.target.closest('.tel-fc-ok')) { fermer(); return colorer(perso()); }
+      });
+      // Les deux réglettes : on laisse le doigt les déplacer (le reste du volet garde le curseur dans le texte).
+      Array.prototype.forEach.call(f.querySelectorAll('input[type="range"]'), function (r) {
+        r.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); r.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        r.addEventListener('input', perso);
+      });
+      if (typeof glisserPourFermer === 'function') glisserPourFermer(f.querySelector('.feuille-bas'), fermer, function () { return f.classList.contains('ouverte'); });
+    }
+    var champ = document.getElementById('mc-couleur'), ici = champ ? String(champ.value).toLowerCase() : '';
+    Array.prototype.forEach.call(f.querySelectorAll('[data-tel-couleur]'), function (b) { b.classList.toggle('choisie', b.getAttribute('data-tel-couleur') === ici); });
+    f.querySelector('.tel-fc-perso').hidden = true; f.querySelector('.tel-fc-autre').hidden = false;
+    f.classList.add('ouverte');
+  }
+  document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#modale .mc-couleur')) { garder(); e.preventDefault(); } }, true);
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#modale .mc-couleur')) return;
+    if (!document.documentElement.classList.contains('telephone')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); ouvrir();
+  }, true);
+})();
