@@ -1297,3 +1297,45 @@
     e.preventDefault(); e.stopImmediatePropagation(); ouvrir();
   }, true);
 })();
+
+/* Retours de Sévane sur la mise en forme (1.12.2026).
+   « ⌫ Format » : un toucher par erreur ne fait plus tout perdre, le message propose « Annuler » pendant 12 secondes.
+   Lien : le clavier ne met plus de majuscule ni de correction dans l'adresse, et le nom du site est remis en minuscules.
+   Volet « Mise en forme » : le bouton du bas s'appelle « Éditer dans Modèles », sur une ligne. */
+(function () {
+  if (window.__telFormatRetours) return; window.__telFormatRetours = true;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#modale .mc-outils [data-cmd="removeFormat"]'); if (!b) return;
+    var c = document.getElementById('mc-corps'); if (!c) return;
+    var avant = c.innerHTML;
+    setTimeout(function () {
+      if (c.innerHTML === avant || typeof annoncerLien !== 'function') return;
+      annoncerLien('Mise en forme retirée. ', 'Annuler', function () {
+        if (!document.contains(c)) return;
+        c.innerHTML = avant; c.dispatchEvent(new Event('input', { bubbles: true }));
+        if (typeof annoncer === 'function') annoncer('Mise en forme remise.');
+      });
+    }, 60);
+  }, true);
+  function estLien(ch) { return ch && !ch.classList.contains('cache') && /^https:\/\//.test(ch.placeholder || ''); }
+  function champLien() {
+    var ch = document.getElementById('dialogue-champ'); if (!ch) return;
+    var lien = estLien(ch);
+    ch.setAttribute('autocapitalize', lien ? 'none' : 'sentences'); ch.setAttribute('autocorrect', lien ? 'off' : 'on');
+    ch.spellcheck = !lien; if (lien) ch.setAttribute('inputmode', 'url'); else ch.removeAttribute('inputmode');
+  }
+  function minuscules() {   // « Compagnie.exemple.com » devient « compagnie.exemple.com » ; ce qui suit le nom du site n'est pas touché
+    var ch = document.getElementById('dialogue-champ'); if (!estLien(ch)) return;
+    var v = String(ch.value || '').trim(), m = v.match(/^([a-z]+:\/\/)?([^\/?#\s]+)(.*)$/i);
+    if (m && !/^(mailto|tel):/i.test(v)) ch.value = (m[1] || '').toLowerCase() + m[2].toLowerCase() + m[3];
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#dialogue-ok')) minuscules(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'dialogue-champ') minuscules(); }, true);
+  function tiroir() { var p = document.getElementById('ti-plein'); if (p && !p.getAttribute('data-tel')) { p.setAttribute('data-tel', '1'); p.textContent = 'Éditer dans Modèles →'; } }
+  function demarrer() {
+    var d = document.getElementById('dialogue'); if (!d) return setTimeout(demarrer, 300);
+    new MutationObserver(champLien).observe(d, { attributes: true, subtree: true, attributeFilter: ['class', 'placeholder'] });
+    new MutationObserver(tiroir).observe(document.body, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
