@@ -600,28 +600,23 @@
   function poser(o, ouvert) {
     o.classList.toggle('tel-mf-ouvert', ouvert);
     var an = document.querySelector('#mc-ecrire .tel-mf-ancre'); if (an) an.classList.toggle('tel-sous-barre', ouvert);
-    var b = document.querySelector('#mc-ecrire .tel-mf-bouton'); if (b) { b.classList.toggle('actif', ouvert); b.setAttribute('aria-expanded', ouvert ? 'true' : 'false'); }
+    var b = document.querySelector('#modale .tel-tete-outils .tel-mf-bouton'); if (b) { b.classList.toggle('actif', ouvert); b.setAttribute('aria-expanded', ouvert ? 'true' : 'false'); }
   }
   function ranger() {
     var o = document.querySelector('#modale #mc-ecrire .mc-outils'); if (!o) return;
     var tete = document.querySelector('#modale .modale-boite > header');
     if (tete) o.style.setProperty('--tel-tete', (getComputedStyle(tete).position === 'sticky' ? tete.offsetHeight : 0) + 'px');
-    if (o.getAttribute('data-tel-mf')) return;
-    o.setAttribute('data-tel-mf', '1');
-    // Bouton rond « Aa » (Sévane, 1.12.2026) : juste sous la ligne Objet, à droite, posé par-dessus le texte du mail. Il suit la page,
-    // et quand il arrive sous la barre du haut (Écrire, œil, pièce jointe…) il y reste épinglé pendant qu'on continue à descendre.
-    var corps = document.getElementById('mc-corps'), zone = null;
-    if (corps && corps.parentNode) {
-      zone = document.createElement('div'); zone.className = 'tel-mf-ancre';
-      if (tete) zone.style.setProperty('--tel-tete', (getComputedStyle(tete).position === 'sticky' ? tete.offsetHeight : 0) + 'px');
-      corps.parentNode.insertBefore(zone, corps);
-    }
-    if (zone) {
+    // « Aa » dans la barre du titre, à côté du crayon et de l'œil (Sévane, 2.12.2026 : posé sur le texte, il passait devant ce qu'on écrit).
+    var to = tete && tete.querySelector('.tel-tete-outils');
+    if (to && !to.querySelector('.tel-mf-bouton')) {
       var b = bouton('tel-mf-bouton', 'Mise en forme du texte');
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); // le curseur et le clavier restent dans le texte
-      b.addEventListener('click', function (e) { e.preventDefault(); var v = !o.classList.contains('tel-mf-ouvert'); noter(v); poser(o, v); });
-      zone.appendChild(b);
+      b.addEventListener('click', function (e) { e.preventDefault(); var oo = document.querySelector('#modale #mc-ecrire .mc-outils'); if (!oo) return; var v = !oo.classList.contains('tel-mf-ouvert'); noter(v); poser(oo, v); });
+      to.insertBefore(b, to.children[1] || null);
+      poser(o, o.getAttribute('data-tel-mf') ? o.classList.contains('tel-mf-ouvert') : lire());
     }
+    if (o.getAttribute('data-tel-mf')) return;
+    o.setAttribute('data-tel-mf', '1');
     var cci = document.getElementById('mc-voir-cci'), cc = document.getElementById('mc-cc'), ligneCc = cc && cc.closest('label');
     if (cci && ligneCc) { cci.textContent = 'Cci'; cci.title = 'Ajouter une copie cachée'; ligneCc.appendChild(cci); }
     poser(o, lire());
