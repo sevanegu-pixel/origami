@@ -1422,7 +1422,8 @@
     new MutationObserver(function () {
       var t = m.textContent || ''; if (t === vu) return; vu = t;
       if (!/^Mail envoyé/.test(t)) return;
-      [3500, 9000].forEach(function (d) { setTimeout(function () { try { if (window.__telActualiserListe) window.__telActualiserListe(true); } catch (e) { /* plus tard */ } }, d); });
+      // Une seule relecture, discrète, quand Gmail a rangé le mail dans Envoyés ; rien si un mail est ouvert (Sévane, 2.12.2026 : « sensation directe »).
+      setTimeout(function () { try { var g = document.getElementById('msg-grille'); if (g && g.classList.contains('detail')) return; if (window.__telActualiserListe) window.__telActualiserListe(true); } catch (e) { /* plus tard */ } }, 8000);
     }).observe(m, { childList: true, characterData: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
@@ -1510,4 +1511,76 @@
   }, { capture: true, passive: false });
   var fin = function (e) { if (g && e.touches.length < 2) g = null; };
   document.addEventListener('touchend', fin, true); document.addEventListener('touchcancel', fin, true);
+})();
+
+/* Mails archivés ou mis à la corbeille qui réapparaissaient (Sévane, 2.12.2026). Gmail les avait bien rangés : c'est l'écran qui
+   remontrait une liste lue juste avant (réserve de la liste gardée telle quelle, ou lecture de Gmail partie avant le geste et
+   revenue après). Ici : les réserves sont nettoyées au moment du geste, et pendant trois minutes un mail qu'on vient de ranger
+   n'est plus remontré dans le dossier d'où il est parti, sauf s'il a reçu un nouveau message, si on l'a restauré, ou si Gmail a
+   répondu par une erreur. Le texte « Enregistrement du brouillon en cours… » à l'envoi devient « Préparation de l'envoi… ». */
+(function () {
+  if (window.__telPartis) return; window.__telPartis = true;
+  var partis = {}, DUREE = 180000;
+  function ou() { return String(bx.dossier || '') + '|' + String(bx.libelle || '') + '|' + String(bx.recherche || ''); }
+  function cache(f) { var p = partis[f.id]; if (!p) return false; if (Date.now() - p.t > DUREE) { delete partis[f.id]; return false; } return p.ou === ou() && (!p.date || p.date === f.date); }
+  function nettoyer(l) { return (l || []).filter(function (f) { return !cache(f); }); }
+  function poser() {
+    if (typeof actionBoite !== 'function' || typeof dessinerFils !== 'function' || typeof bx !== 'object' || !bx) return setTimeout(poser, 400);
+    var actionAvant = actionBoite, dessinerAvant = dessinerFils;
+    actionBoite = function (action, param, ids) {
+      var liste = (ids || (typeof idsCoches === 'function' ? idsCoches() : []) || []).slice();
+      var range = ['archiver', 'corbeille', 'deplacer'].indexOf(action) >= 0 && !(action === 'corbeille' && bx.dossier === 'brouillons' && !bx.libelle);
+      if (range) { var la = ou(), t = Date.now(); liste.forEach(function (id) { var f = (bx.fils || []).filter(function (x) { return x.id === id; })[0]; partis[id] = { t: t, ou: la, date: f ? f.date : '' }; }); }
+      else if (['restaurer', 'boiteReception', 'nonSpam'].indexOf(action) >= 0) liste.forEach(function (id) { delete partis[id]; });
+      try { return actionAvant.apply(this, arguments); }
+      finally {
+        if (range) try {
+          var c = bx.cache || {}, cle = typeof cleListe === 'function' ? cleListe() : '';
+          Object.keys(c).forEach(function (k) { var e = c[k]; if (e && Array.isArray(e.fils) && e.fils.some(function (f) { return liste.indexOf(f.id) >= 0; })) c[k] = Object.assign({}, e, { fils: e.fils.filter(function (f) { return liste.indexOf(f.id) < 0; }) }); });
+          if (cle && c[cle] && !c[cle].attente && typeof noterCopieMails === 'function') noterCopieMails(cle, c[cle]);
+        } catch (e) { /* la prochaine lecture de Gmail remettra tout d'aplomb */ }
+      }
+    };
+    dessinerFils = function () {
+      try { if (Object.keys(partis).length && Array.isArray(bx.fils)) { var n = nettoyer(bx.fils); if (n.length !== bx.fils.length) bx.fils = n; } } catch (e) { /* liste telle quelle */ }
+      return dessinerAvant.apply(this, arguments);
+    };
+    // Gmail a répondu par une erreur : les gestes des 30 dernières secondes ne sont plus tenus pour faits, la liste relue dit vrai.
+    if (typeof erreur === 'function') { var erreurAvant = erreur; erreur = function () { var t = Date.now(); Object.keys(partis).forEach(function (id) { if (t - partis[id].t < 30000) delete partis[id]; }); return erreurAvant.apply(this, arguments); }; }
+    if (typeof annoncer === 'function') { var annoncerAvant = annoncer; annoncer = function (texte) { if (texte === 'Enregistrement du brouillon en cours…') arguments[0] = 'Préparation de l\'envoi…'; return annoncerAvant.apply(this, arguments); }; annoncer.t = annoncerAvant.t; }
+  }
+  setTimeout(poser, 1200);
+})();
+
+/* Après « Envoyer », un seul écran stable (Sévane, 2.12.2026 : « les écrans changent beaucoup avant de se fixer »).
+   L'écran, une fois le mail parti, vidait sa réserve puis relisait tout : la liste devenait des formes grises, le mail ouvert aussi,
+   avant de revenir. Ici la liste et le mail restent à l'écran pendant la relecture, et ne changent qu'une fois, quand Gmail répond.
+   Le message du bas dit simplement « Envoi en cours… ». */
+(function () {
+  if (window.__telEnvoiDirect) return; window.__telEnvoiDirect = true;
+  var vue = null;
+  function poser() {
+    if (typeof chargerFils !== 'function' || typeof dessinerFils !== 'function' || typeof ouvrirConversation !== 'function' || typeof bx !== 'object' || !bx) return setTimeout(poser, 400);
+    var chargerAvant = chargerFils, dessinerAvant = dessinerFils, ouvrirAvant = ouvrirConversation;
+    dessinerFils = function () {
+      try { return dessinerAvant.apply(this, arguments); }
+      finally { try { if (!bx.charge && Array.isArray(bx.fils)) vue = { cle: cleListe(), fils: bx.fils, suite: bx.suite, jetonSuite: bx.jetonSuite }; } catch (e) { vue = null; } }
+    };
+    chargerFils = function () {
+      try {
+        var cle = cleListe(), l = document.getElementById('msg-liste');
+        if (vue && vue.cle === cle && vue.fils.length && !bx.cache[cle] && l && l.querySelector('.conv')) bx.cache[cle] = { fils: vue.fils, suite: vue.suite, jetonSuite: vue.jetonSuite };
+      } catch (e) { /* comme avant */ }
+      return chargerAvant.apply(this, arguments);
+    };
+    ouvrirConversation = function (id) {
+      try {
+        var g = document.getElementById('msg-grille'), z = document.getElementById('msg-fil');
+        if (msg.fil && msg.fil.id === id && !msg.cache[id] && g && g.classList.contains('detail') && z && z.querySelector('article') && typeof rafraichirFilOuvert === 'function') return rafraichirFilOuvert(true);
+      } catch (e) { /* comme avant */ }
+      return ouvrirAvant.apply(this, arguments);
+    };
+    if (typeof annoncer === 'function') { var annoncerAvant = annoncer; annoncer = function (texte) { if (/^(Envoi|Transfert) en cours \(voir « Tâches »\)/.test(String(texte))) arguments[0] = RegExp.$1 + ' en cours…'; return annoncerAvant.apply(this, arguments); }; }
+  }
+  setTimeout(poser, 1500);
 })();

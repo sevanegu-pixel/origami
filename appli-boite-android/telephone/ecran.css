@@ -654,3 +654,6 @@ html.telephone .tel-tete-outils .tel-mf-bouton { flex: none; box-sizing: border-
 html.telephone .tel-tete-outils .tel-mf-bouton.actif { background: var(--accent) !important; color: var(--sur-accent, #fff) !important; }
 html.telephone[data-tel-habit="encre"] .tel-tete-outils .tel-mf-bouton.actif { background: var(--tel-jaune) !important; color: #17161a !important; }
 html.telephone #modale .modale-boite > header:has(.tel-mf-bouton) { gap: 2px; padding-left: 14px; padding-right: 6px; }
+
+/* Relecture discrète de la liste : pas de trait bleu qui clignote en haut (Sévane, 2.12.2026). */
+html.telephone #msg-liste.rafraichit { box-shadow: none !important; }
