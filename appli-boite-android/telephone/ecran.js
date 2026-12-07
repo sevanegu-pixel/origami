@@ -1584,3 +1584,16 @@
   }
   setTimeout(poser, 1500);
 })();
+
+/* « Nouveau mail » demandé depuis « Toutes les boîtes » de l'appli : la boîte choisie ouvre sa fenêtre Écrire. */
+(function () {
+  if (window.__telNouveauDemande) return; window.__telNouveauDemande = true;
+  window.addEventListener('message', function (ev) {
+    if (ev.source !== window.parent || (ev.data || {}).boiteMail !== 'nouveau') return;
+    (function essayer(n) {
+      var b = document.getElementById('msg-nouveau'), m = document.getElementById('modale');
+      if (b && typeof etat === 'object' && etat && etat.donnees) { if (!m || m.classList.contains('cache')) b.click(); }
+      else if (n < 60) setTimeout(function () { essayer(n + 1); }, 250);
+    })(0);
+  });
+})();

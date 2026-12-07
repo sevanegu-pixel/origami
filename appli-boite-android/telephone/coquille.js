@@ -309,16 +309,57 @@
     (function () {
       var forme = $('cherche-toutes'), liste = $('liste-toutes'); if (!forme || !liste) return;
       $('mots-toutes').placeholder = 'Rechercher dans toutes les boîtes'; $('mots-toutes').setAttribute('enterkeyhint', 'search');
-      var rond = document.createElement('button'); rond.type = 'button'; rond.id = 'tel-toutes-rond'; rond.setAttribute('aria-label', 'Comptes'); rond.textContent = '≡';
+      var sel = $('dos-toutes'), page = $('page-toutes');
+      // ☰ à gauche de la recherche : le choix du dossier, en petit volet (comme « Dossiers » dans une boîte).
+      var menu = document.createElement('button'); menu.type = 'button'; menu.id = 'tel-toutes-menu'; menu.setAttribute('aria-label', 'Dossiers'); menu.textContent = '☰';
+      forme.insertBefore(menu, forme.firstChild);
+      menu.addEventListener('click', function () { if (sel && typeof telListeOuvrir === 'function') telListeOuvrir(sel); });
+      var rond = document.createElement('button'); rond.type = 'button'; rond.id = 'tel-toutes-rond'; rond.setAttribute('aria-label', 'Comptes');
       forme.appendChild(rond);
       rond.addEventListener('click', function () { telVoletComptes(true); });
-      var teintes = ['#b06000', '#3367d6', '#9334e6', '#d93025', '#188038', '#00838f', '#c2185b', '#5d4037'];
+      // Les dossiers en onglets sous la recherche, à la place de la liste déroulante.
+      var onglets = document.createElement('div'); onglets.id = 'tel-toutes-onglets';
+      forme.parentNode.insertBefore(onglets, forme.nextSibling);
+      var poserOnglets = function () {
+        if (!sel) return;
+        var cle = [].map.call(sel.options, function (o) { return o.value + (o.selected ? '*' : ''); }).join('|');
+        if (onglets.dataset.cle === cle) return; onglets.dataset.cle = cle;
+        onglets.innerHTML = [].map.call(sel.options, function (o, i) { return '<button type="button" data-tel-onglet="' + i + '"' + (o.selected ? ' class="actif"' : '') + '>' + esc(o.textContent) + '</button>'; }).join('');
+        var act = onglets.querySelector('.actif'); if (act && act.scrollIntoView) { try { onglets.scrollLeft = Math.max(0, act.offsetLeft - 40); } catch (x) { /* sans */ } }
+      };
+      onglets.addEventListener('click', function (e) {
+        var o = e.target.closest('[data-tel-onglet]'); if (!o || !sel) return;
+        var i = Number(o.getAttribute('data-tel-onglet')); if (sel.selectedIndex === i) return;
+        sel.selectedIndex = i; sel.dispatchEvent(new Event('change', { bubbles: true })); poserOnglets();
+      });
+      if (sel) { new MutationObserver(poserOnglets).observe(sel, { childList: true }); sel.addEventListener('change', function () { setTimeout(poserOnglets, 0); }); }
+      setInterval(poserOnglets, 800); poserOnglets();
+      // La phrase « … du plus récent au plus ancien » n'apprend rien sur un téléphone : seuls restent les états utiles (lecture, erreur).
+      var etatT = $('etat-toutes');
+      var poserEtat = function () { if (etatT) etatT.classList.toggle('tel-banal', !etatT.textContent.trim() || /du plus récent/.test(etatT.textContent)); };
+      if (etatT) { new MutationObserver(poserEtat).observe(etatT, { childList: true, characterData: true, subtree: true }); poserEtat(); }
+      // « Nouveau mail » : avec plusieurs comptes, on choisit d'abord de quelle boîte il part.
+      var nouveau = document.createElement('button'); nouveau.type = 'button'; nouveau.id = 'tel-toutes-nouveau'; nouveau.setAttribute('aria-label', 'Nouveau mail');
+      nouveau.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg><span>Nouveau mail</span>';
+      page.appendChild(nouveau);
+      var selDe = document.createElement('select'); selDe.hidden = true; page.appendChild(selDe);
+      var ecrireDepuis = function (c) { if (!c) return; montrer(c.id); direBientot(c.id, { boiteMail: 'nouveau' }); };
+      selDe.addEventListener('change', function () { var c = comptes[selDe.selectedIndex]; selDe.selectedIndex = -1; ecrireDepuis(c); });
+      nouveau.addEventListener('click', function () {
+        if (comptes.length === 1) return ecrireDepuis(comptes[0]);
+        selDe.innerHTML = comptes.map(function (c) { return '<option>' + esc(c.email || nomCourt(c)) + '</option>'; }).join(''); selDe.selectedIndex = -1;
+        if (typeof telListeOuvrir !== 'function') return;
+        telListeOuvrir(selDe);
+        var lz = document.querySelector('#tel-liste .tel-comptes-liste'); if (lz) lz.insertAdjacentHTML('afterbegin', '<p class="tel-liste-titre">Écrire depuis</p>');
+      });
+      // Mêmes ronds et mêmes couleurs que dans la liste d'une boîte.
+      var teintes = ['#e8710a', '#1a73e8', '#188038', '#d93025', '#9334e6', '#e37400', '#12a4af', '#c5221f', '#5f6368', '#b06000', '#3367d6', '#0b8043'];
       var habiller = function () {
         rond.style.background = comptes.length > 1 ? 'conic-gradient(' + comptes.map(function (c, i) { return (c.couleur || '#1a73e8') + ' ' + Math.round(i * 360 / comptes.length) + 'deg ' + Math.round((i + 1) * 360 / comptes.length) + 'deg'; }).join(', ') + ')' : '';
         Array.prototype.forEach.call(liste.querySelectorAll('.conv'), function (cv) {
           if (cv.querySelector('.tel-av')) return;
-          var qui = cv.querySelector('.qui'), nom = qui ? qui.textContent : '', m = nom.replace(/^Moi\s*→\s*/, '').match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]/), n = 0, i;
-          for (i = 0; i < nom.length; i++) n = (n * 31 + nom.charCodeAt(i)) % 9973;
+          var qui = cv.querySelector('.qui'), nom = qui ? qui.textContent : '', sansMoi = nom.replace(/^\s*moi\s*→\s*/i, ''), m = sansMoi.match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]/), n = 0, i;
+          for (i = 0; i < sansMoi.length; i++) n = (n * 31 + sansMoi.charCodeAt(i)) >>> 0;
           var av = document.createElement('span'); av.className = 'tel-av'; av.textContent = m ? m[0].toUpperCase() : '?'; av.style.background = teintes[n % teintes.length];
           av.setAttribute('role', 'checkbox'); av.setAttribute('aria-label', 'Cocher ce mail');
           cv.insertBefore(av, cv.firstChild);
