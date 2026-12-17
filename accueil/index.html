@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="origami-version" content="2026-12-07.111">
+<meta name="origami-version" content="2026-12-17.112">
 <title>Origami</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f3f1ed">
@@ -329,6 +329,62 @@ ol.pas .aide-fine { display: block; margin-top: 6px; }
 #tkOptionsMenu button.rouge, #tkOptionsMenu button.rouge svg { color: #b42318; }
 #tkOptionsMenu hr { border: 0; border-top: 1px solid var(--ligne); margin: 4px 2px; }
 a.lien { color: var(--accent); }
+
+/* Tickets et scanner (17.12) : vignette de la pièce, sélection de plusieurs tickets, barre de gestes, envoi à une adresse choisie */
+.rangee.avec-vig { flex-direction: row; align-items: center; gap: 12px; }
+.rangee.avec-vig > .tk-corps { flex: 1 1 0; min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 3px; }
+.tk-corps > div { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
+.rangee[data-tk-rangee] { -webkit-touch-callout: none; }
+@media (pointer: coarse) { .rangee[data-tk-rangee] { -webkit-user-select: none; user-select: none; } }
+.tk-vig { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 50px; padding: 0; border: 1px solid var(--ligne); border-radius: 8px; background: var(--fond); color: var(--doux); overflow: hidden; }
+button.tk-vig { cursor: pointer; }
+button.tk-vig:hover { border-color: var(--accent); color: var(--accent); }
+.tk-vig img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tk-vig svg { width: 20px; height: 20px; }
+.tk-vig.vide { border-style: dashed; opacity: 0.55; }
+.tk-vig.coche { width: 26px; height: 26px; margin: 0 7px; border: 2px solid #b9b3bf; border-radius: 50%; background: none; color: transparent; }
+.tk-vig.coche svg { width: 16px; height: 16px; stroke-width: 3; }
+.en-selection .rangee[data-tk-rangee] { cursor: pointer; -webkit-user-select: none; user-select: none; }
+.rangee.choisi { background: var(--accent-clair); box-shadow: 0 0 0 2px var(--accent) inset; }
+.rangee.choisi .tk-vig.coche { border-color: var(--accent); background: var(--accent); color: #ffffff; }
+.tk-barre { position: -webkit-sticky; position: sticky; bottom: 10px; z-index: 5; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--ligne); border-radius: 16px; background: var(--carte); box-shadow: 0 10px 30px rgba(17, 16, 20, 0.22); }
+.tk-barre[hidden] { display: none; }
+.tk-barre-tete { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.tk-barre-tete strong { flex: 1 1 0; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.tk-barre-tete .lien { flex: none; color: var(--accent); font-size: 13.5px; text-decoration: none; font-weight: 600; }
+.tk-barre-gestes { display: flex; gap: 4px; }
+.tk-geste { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0; border: 0; border-radius: 10px; background: none; color: var(--texte); font-size: 11px; line-height: 1.15; text-align: center; cursor: pointer; }
+.tk-geste svg { width: 22px; height: 22px; flex: none; }
+.tk-geste span { max-width: 100%; }
+.tk-geste:hover:not([disabled]) { background: var(--fond); }
+.tk-geste[disabled] { opacity: 0.35; cursor: default; }
+.tk-geste.fort { color: var(--accent); font-weight: 600; }
+.tk-geste.rouge { color: #b42318; }
+.tk-geste.rond { flex: none; width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
+.appli.avec-plus.en-selection { padding-bottom: 20px; }
+.en-selection .tk-fab, .en-selection .tk-menu { display: none; }
+.feuille p.tk-resume { margin: 0; color: var(--texte); font-size: 14px; font-weight: 600; }
+.tk-puces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.tk-puce { max-width: 100%; min-height: 28px; padding: 0 11px; border: 1px solid var(--ligne); border-radius: 999px; background: var(--carte); color: var(--texte); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tk-puce[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-clair); color: #173ea8; font-weight: 600; }
+.tk-suite { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tk-suite .bouton { justify-content: center; min-height: 44px; }
+.tk-suite .bouton svg { flex: none; width: 18px; height: 18px; }
+.tk-appareil { display: flex; flex-direction: column; gap: 10px; }
+.tk-reglage { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.tk-reglage strong { display: block; margin-bottom: 2px; font-size: 14px; }
+.feuille p.tk-place { margin: 0; color: var(--texte); }
+.feuille .actions.gauche { justify-content: flex-start; margin-top: 0; }
+.tk-menu-tete { max-width: 280px; padding: 6px 10px 8px; color: var(--doux); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-menu button .ic svg { width: 22px; height: 22px; }
+@media (max-width: 760px) { .entete .actions .tk-ordi { display: none; } }
+@media (max-width: 600px) {
+  #tkOptionsMenu { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: calc(100% - 70px); overflow-y: auto; padding: 8px; border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(21, 19, 26, 0.38); }
+  #tkOptionsMenu button { flex: none; min-height: 46px; gap: 14px; font-size: 16px; }
+  #tkOptionsMenu button svg { width: 21px; height: 21px; }
+  .tk-menu-tete { max-width: none; font-size: 13.5px; }
+  .tk-puce { min-height: 34px; font-size: 14px; }
+}
 #tkDest { margin-bottom: 14px; }
 .appli.large { max-width: 900px; }
 .appli .choix { margin: 0 0 10px; }
@@ -667,7 +723,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     // L'agenda d'origine de Diffusion reste ouvrable depuis l'Agenda (ajouter une date de spectacle, export).
     agendaDiff: { nom: "Agenda de Diffusion", genre: "module", cadre: "diffusion", rubrique: "agenda" },
     // Tickets « à zéro » : installé dans le compte par son moteur, affiché par cette page (pas de cadre).
-    tickets0: { nom: "Tickets", texte: "Justificatifs envoyés par mail, rangés dans le Drive de ce compte.", genre: "moteur" },
+    tickets0: { nom: "Tickets", texte: "Scanner, justificatifs envoyés par mail, rangés dans le Drive de ce compte.", genre: "moteur" },
     // Diffusion « à zéro » : son propre moteur dans le compte, affichée par cette page (lecture seule pour commencer).
     diffusion0: { nom: "Diffusion", texte: "Spectacles, suivi des lieux, prospection et agenda, lus dans ce compte.", genre: "moteur" }
   };
@@ -1778,7 +1834,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
 
   // ---- Tickets « à zéro » : l'appli Tickets rangée dans le compte par son moteur ----
   // L'écran travaille sur la mémoire de l'appareil ; chaque geste part au moteur, qui rend les corrections avec sa réponse.
-  var tk = { onglet: "tickets", fichier: null, fichierNom: "", boutons: null, occupe: "", cherche: "", filtre: "tous", plus: 50, ouverts: {}, modif: "", sansFichier: false };
+  var tk = { onglet: "tickets", fichier: null, fichierNom: "", boutons: null, occupe: "", cherche: "", filtre: "tous", plus: 50, ouverts: {}, modif: "", sansFichier: false, selection: null, source: null, modifDoc: false, accord: "" };
   var file = [], enVol = 0, masquees = {}, retouches = {};   // tickets en cours d'enregistrement ; lignes cachées ou retouchées en attendant le moteur
   var voile = document.getElementById("voile"), zoneAvis = document.getElementById("avis");
   function etatMoteur(id) { var m = memoires[id]; return (moteurs[id] && m && m.etat) || null; }
@@ -1864,7 +1920,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
 
   function avis(t, souci) { var d = document.createElement("div"); if (souci) d.className = "souci"; d.textContent = t; zoneAvis.appendChild(d); setTimeout(function () { d.remove(); }, souci ? 5000 : 2800); }
   function ouvrirVoile(h) { voile.innerHTML = '<div class="feuille" role="dialog" aria-modal="true">' + h + "</div>"; voile.hidden = false; var p = voile.querySelector("input, button"); if (p) { try { p.focus(); } catch (e) {} } }
-  function fermerVoile() { voile.hidden = true; voile.innerHTML = ""; tk.boutons = null; tk.fichier = null; tk.fichierNom = ""; tk.modif = ""; tk.sansFichier = false; }
+  function fermerVoile() { voile.hidden = true; voile.innerHTML = ""; tk.boutons = null; tk.fichier = null; tk.fichierNom = ""; tk.modif = ""; tk.sansFichier = false; tk.source = null; tk.modifDoc = false; }
   function demander(titre, message, boutons, plus) {
     var h = "<h2>" + texte(titre) + "</h2><p>" + texte(message) + "</p>" + (plus || "") + '<div class="actions">';
     boutons.forEach(function (b, i) { h += '<button class="bouton' + (b.fort ? " fort" : "") + '" data-reponse="' + i + '">' + texte(b.nom) + "</button>"; });
@@ -1877,7 +1933,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     var h = '<article class="carte"><div class="titre">' + icone("tickets0") + "<h2>" + nomAppli(c, "tickets0") + "</h2></div>";
     if (!etatMoteur(c.id)) return h + "<p>" + APPLIS.tickets0.texte + ' Cet appareil n\'est pas encore relié au moteur du compte.</p><div class="actions"><button class="bouton" data-vue="tickets0" data-de="' + c.id + '">Voir comment</button></div></article>';
     if (!installee(c.id, "tickets")) return h + "<p>" + APPLIS.tickets0.texte + ' Pas encore installé.</p><div class="actions"><button class="bouton" data-vue="tickets0" data-de="' + c.id + '">Installer</button></div></article>';
-    var tous = ticketsDe(c.id), attente = tous.filter(function (t) { return t.statut !== "envoye"; }).concat(fileDe(c.id).map(function (x) { return x.t; })), confirmes = {};
+    var tous = ticketsDe(c.id), attente = tous.filter(function (t) { return t.statut !== "envoye" && !estDoc(t); }).concat(fileTickets(c.id).map(function (x) { return x.t; })), confirmes = {};
     envoisDe(c.id).forEach(function (e) { if (e.confirmation) confirmes[e.id] = 1; });
     var aPayer = tous.filter(function (t) { return t.statut === "envoye" && !t.datePaiement && confirmes[t.envoi]; }).length;
     h += '<div class="chiffres"><div><strong>' + attente.length + "</strong><span>en attente d'envoi</span></div><div><strong>" + texte(somme(attente)) + "</strong><span>à envoyer</span></div>";
@@ -1887,12 +1943,13 @@ p.aide-fine.lu { margin: 6px 0 0; }
 
   // Le cadre de l'écran n'est refait que si le compte, l'installation ou l'onglet changent : une saisie en cours reste en place.
   function dessinerTickets() {
-    var c = compte(etat.compte), inst = installee(c.id, "tickets"), cadre = c.id + "|" + (inst ? tk.onglet : "installer"), racine = page.firstElementChild;
-    var seul = FENETRE === "tickets0", em = etatMoteur(c.id), titreTk = seul ? "Tickets" : nomAppli(c, "tickets0");
+    var c = compte(etat.compte), inst = installee(c.id, "tickets"), neuf = tkNeuf(c.id), cadre = c.id + "|" + (inst ? tk.onglet + (neuf ? "|22" : "") : "installer"), racine = page.firstElementChild;
+    var seul = FENETRE === "tickets0", em = etatMoteur(c.id), titreTk = "Tickets et scanner";
+    pieces.charger();
     var nomCompteTk = texte(seul ? ((em && em.compte && em.compte.nom) || (moteurs[c.id] ? "" : "Pas encore relié à un compte")) : c.nom);
     if (seul && !moteurs[c.id]) {   // Tickets seul, premier lancement : relier à un compte (lien ou code), ou guide d'installation
-      if (!racine || racine.getAttribute("data-cadre") !== "seul|relier") page.innerHTML = '<div class="appli" data-cadre="seul|relier"><div class="entete"><div><h1>Tickets</h1><p>Bienvenue</p></div></div><div class="carte">' +
-        "<p>Tickets garde tes justificatifs (photos de reçus, factures), les scanne, et les envoie groupés par mail, avec le suivi des paiements. Tout est rangé dans le dossier « Origami » de ton Drive Google.</p>" +
+      if (!racine || racine.getAttribute("data-cadre") !== "seul|relier") page.innerHTML = '<div class="appli" data-cadre="seul|relier"><div class="entete"><div><h1>Tickets et scanner</h1><p>Bienvenue</p></div></div><div class="carte">' +
+        "<p>Tickets scanne tes papiers (reçus, factures, contrats, n'importe quel document), les garde sur cet appareil et les envoie par mail à qui tu veux, avec le suivi des paiements pour les tickets. Tout est aussi rangé dans le dossier « Origami » de ton Drive Google.</p>" +
         "<p>Si Origami ou Tickets est déjà relié à ton compte sur un autre appareil : là-bas, « Relier un autre appareil », puis ouvre ici le lien obtenu (ou colle-le).</p>" +
         '<div class="actions"><button class="bouton fort" data-vue="relier" data-de="' + c.id + '">Relier à mon compte</button></div>' + guideInstallation("Relier", c.id) + "</div></div>";
       return;
@@ -1917,12 +1974,12 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (!racine || racine.getAttribute("data-cadre") !== cadre) {
       var h = '<div class="appli" data-cadre="' + cadre + '"><div class="entete"><div><h1>' + titreTk + "</h1><p>" + nomCompteTk + "</p></div>";
       if (!inst) {
-        h += '</div><div class="carte"><p>Tickets garde tes justificatifs (photos de reçus, factures) et les envoie groupés par mail aux adresses que tu choisis, avec une confirmation de paiement si tu veux.</p>';
+        h += '</div><div class="carte"><p>Tickets scanne tes papiers (reçus, factures, n\'importe quel document), les garde et les envoie par mail aux adresses que tu choisis, avec une confirmation de paiement si tu veux.</p>';
         h += "<p>L'installation crée, dans le dossier « Origami » du Drive de ce compte, un classeur « Tickets » et un dossier « Tickets - justificatifs ».</p>";
         if (c.applis.indexOf("tickets") >= 0 && !seul) h += "<p>Les tickets de ton ancienne appli Tickets pourront ensuite être repris ici, en un geste.</p>";
         h += '<p id="tkSouci" class="souci" role="status"></p><div class="actions"><button class="bouton fort" data-tk="installer">Installer Tickets dans ce compte</button></div></div>';
       } else {
-        h += '<div class="actions"><button class="bouton fort" data-tk="scan-direct">Scanner un ticket</button><button class="bouton" data-tk="nouveau">Nouveau ticket</button><button class="bouton" data-relever="' + c.id + '">Actualiser</button>' + (seul ? '<button class="bouton" data-autre="' + c.id + '">Relier un autre appareil</button>' : "") + '</div></div><div class="onglets" role="tablist">';
+        h += '<div class="actions">' + (neuf ? '<button class="bouton fort" data-tk="scan-doc">Scanner</button><button class="bouton tk-ordi" data-tk="scan-direct">Scanner un ticket</button><button class="bouton tk-ordi" data-tk="nouveau">Nouveau ticket</button>' : '<button class="bouton fort" data-tk="scan-direct">Scanner un ticket</button><button class="bouton" data-tk="nouveau">Nouveau ticket</button>') + '<button class="bouton" data-relever="' + c.id + '">Actualiser</button>' + (seul ? '<button class="bouton" data-autre="' + c.id + '">Relier un autre appareil</button>' : "") + '</div></div><div class="onglets" role="tablist">';
         [["tickets", "Tickets"], ["paiements", "Paiements"], ["destinataires", "Destinataires"], ["historique", "Historique"]].forEach(function (o) { h += '<button role="tab" data-onglet="' + o[0] + '" aria-selected="' + (tk.onglet === o[0] ? "true" : "false") + '">' + o[1] + "</button>"; });
         h += "</div>";
         if (tk.onglet === "destinataires") {
@@ -1933,13 +1990,21 @@ p.aide-fine.lu { margin: 6px 0 0; }
         else if (tk.onglet === "paiements") h += '<div id="tkPaie"></div>';
         else {
           h += '<div id="tkReprise"></div><div id="tkBandeau"></div><div class="filtres"><input id="tkCherche" type="search" autocomplete="off" placeholder="Chercher un nom, un motif, un montant…" aria-label="Chercher dans les tickets" value="' + texte(tk.cherche) + '">';
-          h += '<select id="tkFiltre" aria-label="Quels tickets">' + [["tous", "Tous les tickets"], ["attente", "En attente d'envoi"], ["envoye", "Envoyés"], ["impaye", "Pas encore payés"], ["paye", "Payés"]].map(function (o) { return '<option value="' + o[0] + '"' + (tk.filtre === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
+          h += '<select id="tkFiltre" aria-label="Quels tickets">' + [["tous", neuf ? "Tout" : "Tous les tickets"], ["attente", "En attente d'envoi"], ["envoye", "Envoyés"], ["impaye", "Pas encore payés"], ["paye", "Payés"]].concat(neuf ? [["doc", "Documents"]] : []).map(function (o) { return '<option value="' + o[0] + '"' + (tk.filtre === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select><button class="bouton" data-tk="selection" title="Choisir plusieurs tickets pour les envoyer, les télécharger…">Sélectionner</button></div>';
           h += '<div id="tkAttente"></div><div id="tkEnvoyes"></div>';
         }
         h += '<p class="note" id="tkPied"></p>';
-        h += '<div class="tk-menu" id="tkMenuPlus" hidden><button class="fort" data-tk="scan-direct"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg></span><span>Scanner un ticket<small>Photo du reçu, recadrée et lisible</small></span></button>' +
-          '<button data-tk="nouveau"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 13h6M10 17h4"/></svg></span><span>Nouveau ticket<small>Photo, fichier, ou sans justificatif</small></span></button></div>' +
-          '<button class="tk-fab" data-tk="menu-plus" aria-label="Ajouter un ticket" aria-expanded="false" aria-controls="tkMenuPlus">+</button>';
+        var icM = function (d) { return '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg></span>"; };
+        var icScan = icM('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/>'), icTicket = icM('<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h4"/>'), icNouveau = icM('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 13h6M10 17h4"/>'), icImport = icM('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>');
+        h += '<div class="tk-menu" id="tkMenuPlus" hidden>' + (neuf ?
+          '<button class="fort" data-tk="scan-doc">' + icScan + "<span>Scanner<small>N'importe quel papier, prêt à envoyer</small></span></button>" +
+          '<button data-tk="scan-direct">' + icTicket + "<span>Scanner un ticket<small>Avec le montant et qui a payé</small></span></button>" +
+          '<button data-tk="importer">' + icImport + "<span>Importer des fichiers<small>Images ou PDF déjà sur cet appareil</small></span></button>" +
+          '<button data-tk="nouveau">' + icNouveau + "<span>Nouveau ticket<small>Photo, fichier, ou sans justificatif</small></span></button>" :
+          '<button class="fort" data-tk="scan-direct">' + icScan + "<span>Scanner un ticket<small>Photo du reçu, recadrée et lisible</small></span></button>" +
+          '<button data-tk="nouveau">' + icNouveau + "<span>Nouveau ticket<small>Photo, fichier, ou sans justificatif</small></span></button>") + "</div>" +
+          '<input type="file" id="tkImport" accept="image/*,application/pdf" multiple hidden>' +
+          '<button class="tk-fab" data-tk="menu-plus" aria-label="Scanner ou ajouter" aria-expanded="false" aria-controls="tkMenuPlus">+</button><div id="tkBarre" class="tk-barre" role="toolbar" aria-label="Gestes sur les tickets choisis" hidden></div>';
         h = h.replace('<div class="appli" data-cadre="', '<div class="appli avec-plus" data-cadre="');
       }
       page.innerHTML = h + "</div>";
@@ -1947,7 +2012,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     majTickets();
   }
   function teteRangee(t) {
-    return '<div><span class="quoi">' + texte(t.nom == null ? "" : t.nom) + (t.motif ? " · " + texte(t.motif) : "") + '</span><span class="combien">' + texte(Number(t.montant || 0).toFixed(2) + " " + (t.devise || "CHF")) + "</span></div>";
+    return '<div><span class="quoi">' + texte(titreTicket(t)) + '</span><span class="combien">' + texte(montantTicket(t)) + "</span></div>";
   }
   // Gestes d'un ticket : un bouton « ⋯ » qui ouvre un petit menu (pictogramme + libellé), pour une liste plus légère.
   function picto(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
@@ -1959,7 +2024,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     modif: picto('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
     suppr: picto('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')
   };
-  var menuOptions = null;
+  var menuOptions = null, menuOuvertA = 0;
   function fermerOptions(rendreFocus) {
     var m = document.getElementById("tkOptionsMenu"); if (!m || m.hidden) return;
     m.hidden = true;
@@ -1973,12 +2038,21 @@ p.aide-fine.lu { margin: 6px 0 0; }
     var t = ticketsDe(etat.compte).filter(function (x) { return x.id === idT; })[0]; if (!t) return;
     var i = texte(t.id), m = document.getElementById("tkOptionsMenu");
     if (!m) { m = document.createElement("div"); m.id = "tkOptionsMenu"; m.setAttribute("role", "menu"); m.hidden = true; document.body.appendChild(m); }
-    var h = "";
-    if (lienDrive(t.fichierUrl)) h += '<button role="menuitem" data-tk-voir="' + i + '">' + PICTOS_TK.voir + "Justificatif</button>";
-    if (t.datePaiement) h += '<button role="menuitem" data-tk-impaye="' + i + '">' + PICTOS_TK.impaye + "Marquer pas payé</button>";
-    else if (t.statut === "envoye") h += '<button role="menuitem" data-tk-payer="' + i + '">' + PICTOS_TK.payer + "Marquer comme payé</button>";
-    h += '<button role="menuitem" data-tk-modif="' + i + '">' + PICTOS_TK.modif + 'Modifier</button><hr><button role="menuitem" class="rouge" data-tk-suppr="' + i + '">' + PICTOS_TK.suppr + "Supprimer</button>";
-    m.innerHTML = h; m.hidden = false; menuOptions = idT; b.setAttribute("aria-expanded", "true");
+    var id = etat.compte, doc = estDoc(t), piece = aPiece(id, t), u = lienDrive(t.fichierUrl), parti = t.statut === "envoye";
+    function ligne(attr, ic, nom, classe) { return '<button role="menuitem"' + (classe ? ' class="' + classe + '"' : "") + " data-tk-" + attr + '="' + i + '">' + ic + nom + "</button>"; }
+    var h = '<div class="tk-menu-tete" role="presentation">' + texte(titreTicket(t)) + (montantTicket(t) ? " · " + texte(montantTicket(t)) : "") + "</div>";
+    if (piece) {
+      h += ligne("voir", PICTOS_TK.voir, "Ouvrir");
+      h += peutPartagerIci() ? ligne("partager", PICTOS_BARRE.partager, "Ouvrir avec…") : (MAC ? "" : ligne("ouvrir-piece", PICTOS_BARRE.ouvrir, "Ouvrir dans un onglet"));
+      h += ligne("telecharger", PICTOS_BARRE.telecharger, "Télécharger");
+    }
+    h += parti ? ligne("renvoyer", PICTOS_BARRE.renvoyer, "Renvoyer par mail…") : ligne("mail", PICTOS_BARRE.mail, "Envoyer par mail…");
+    if (u) h += ligne("drive", PICTOS_BARRE.drive, "Ouvrir dans Drive");
+    h += "<hr>";
+    if (!doc && t.datePaiement) h += ligne("impaye", PICTOS_TK.impaye, "Marquer pas payé");
+    else if (!doc && parti) h += ligne("payer", PICTOS_TK.payer, "Marquer comme payé");
+    h += ligne("modif", PICTOS_TK.modif, "Modifier") + (doc ? "" : ligne("dupliquer", PICTOS_BARRE.dupliquer, "Dupliquer")) + ligne("choisir", PICTOS_BARRE.choisir, "Sélectionner") + "<hr>" + ligne("suppr", PICTOS_TK.suppr, "Supprimer", "rouge");
+    m.innerHTML = h; m.hidden = false; menuOptions = idT; menuOuvertA = Date.now(); b.setAttribute("aria-expanded", "true");
     var r = b.getBoundingClientRect(), l = m.offsetWidth, ht = m.offsetHeight;
     var gauche = Math.max(8, Math.min(r.right - l, innerWidth - l - 8)), haut = r.bottom + 4;
     if (haut + ht > innerHeight - 8) haut = Math.max(8, r.top - ht - 4);
@@ -2001,12 +2075,14 @@ p.aide-fine.lu { margin: 6px 0 0; }
     else if (ev.key === "Tab") fermerOptions(false);
   }, true);
   window.addEventListener("resize", function () { fermerOptions(false); });
-  document.addEventListener("scroll", function () { fermerOptions(false); }, true);
+  // Sur téléphone le menu est une feuille en bas de l'écran : il ne dépend pas de la place du bouton, un reste de défilement ne le ferme pas.
+  document.addEventListener("scroll", function (ev) { if ((ev.target && ev.target.id === "tkOptionsMenu") || (innerWidth <= 600 && Date.now() - menuOuvertA < 500)) return; fermerOptions(false); }, true);
   function rangeeTicket(t) {
-    var e = t.statut !== "envoye" ? '<span class="etiquette">En attente</span>' : t.datePaiement ? '<span class="etiquette paye" title="' + (t.payeIci === true || t.payeIci === "true" ? "Indiqué payé dans l'appli" : "Confirmé par le destinataire") + '">Payé le ' + jour(t.datePaiement) + "</span>" : '<span class="etiquette parti">Envoyé le ' + jour(t.dateEnvoi) + "</span>";
-    var u = lienDrive(t.fichierUrl), i = texte(t.id);
-    return '<div class="rangee">' + teteRangee(t) + '<div><span class="detail">' + jour(t.dateTicket) + (t.commentaire ? " · " + texte(t.commentaire) : "") + '</span><span class="gestes">' + e +
-      '<button class="tk-options" data-tk-options="' + i + '" aria-haspopup="menu" aria-expanded="false" aria-label="Options du ticket" title="Options">' + PICTOS_TK.options + "</button></span></div></div>";
+    var doc = estDoc(t), choisi = !!(tk.selection && tk.selection[t.id]), i = texte(t.id);
+    var e = t.statut !== "envoye" ? '<span class="etiquette">' + (doc ? "Document" : "En attente") + "</span>" : t.datePaiement ? '<span class="etiquette paye" title="' + (t.payeIci === true || t.payeIci === "true" ? "Indiqué payé dans l'appli" : "Confirmé par le destinataire") + '">Payé le ' + jour(t.datePaiement) + "</span>" : '<span class="etiquette parti"' + (t.dateRenvoi ? ' title="Renvoyé le ' + jour(t.dateRenvoi) + '"' : "") + ">Envoyé le " + jour(t.dateEnvoi) + "</span>";
+    return '<div class="rangee avec-vig' + (choisi ? " choisi" : "") + '" data-tk-rangee="' + i + '"' + (tk.selection ? ' role="option" aria-selected="' + choisi + '"' : "") + ">" + vignetteDe(etat.compte, t) + '<div class="tk-corps">' + teteRangee(t) +
+      '<div><span class="detail">' + jour(t.dateTicket) + (t.commentaire ? " · " + texte(t.commentaire) : "") + '</span><span class="gestes">' + e +
+      (tk.selection ? "" : '<button class="tk-options" data-tk-options="' + i + '" aria-haspopup="menu" aria-expanded="false" aria-label="Options" title="Options">' + PICTOS_TK.options + "</button>") + "</span></div></div></div>";
   }
   // Recherche : chaque mot doit se trouver dans le ticket (nom, motif, commentaire, montant, date, fichier), sans tenir compte des accents.
   function plat(v) { return String(v == null ? "" : v).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
@@ -2017,6 +2093,8 @@ p.aide-fine.lu { margin: 6px 0 0; }
   function filtrer(l) {
     var mots = plat(tk.cherche).split(/\s+/).filter(String), f = tk.filtre;
     return l.filter(function (t) {
+      if (f === "doc" && !estDoc(t)) return false;
+      if ((f === "attente" || f === "impaye" || f === "paye") && estDoc(t)) return false;
       if (f === "attente" && t.statut === "envoye") return false;
       if (f === "envoye" && t.statut !== "envoye") return false;
       if (f === "paye" && !t.datePaiement) return false;
@@ -2049,17 +2127,19 @@ p.aide-fine.lu { margin: 6px 0 0; }
   function majTickets() {
     majReprise();
     var id = etat.compte, z = document.getElementById("tkBandeau");
-    var tous = ticketsDe(id), enFile = fileDe(id), attente = tous.filter(function (t) { return t.statut !== "envoye"; }), partis = tous.filter(function (t) { return t.statut === "envoye"; });
+    var tous = ticketsDe(id), enFile = fileDe(id), docs = tous.filter(estDoc), attente = tous.filter(function (t) { return t.statut !== "envoye" && !estDoc(t); }), partis = tous.filter(function (t) { return t.statut === "envoye" && !estDoc(t); }), neuf = tkNeuf(id);
     if (z) {
-      var n = attente.length + enFile.length, envoi = tk.occupe === id;
-      z.innerHTML = '<div class="bandeau"><div><strong>' + texte(somme(attente.concat(enFile.map(function (x) { return x.t; })))) + "</strong><span>" + nombre(n, "ticket") + " en attente d'envoi</span></div>" +
-        '<button class="bouton fort" data-tk="envoyer"' + (n && !envoi ? "" : " disabled") + ">" + (envoi ? "Envoi du mail…" : "Envoyer par mail") + "</button></div>";
+      var enFileT = enFile.filter(function (x) { return !estDoc(x.t); }), n = attente.length + enFileT.length, envoi = tk.occupe === id;
+      // Le bandeau « à envoyer » ne concerne que les tickets (l'envoi groupé aux adresses réglées) ; sans ticket en attente, il s'efface.
+      z.innerHTML = n || !neuf ? '<div class="bandeau"><div><strong>' + texte(somme(attente.concat(enFileT.map(function (x) { return x.t; })))) + "</strong><span>" + nombre(n, "ticket") + " en attente d'envoi</span></div>" +
+        '<button class="bouton fort" data-tk="envoyer"' + (n && !envoi ? "" : " disabled") + ">" + (envoi ? "Envoi du mail…" : "Envoyer par mail") + "</button></div>" : "";
       if (tk.cherche.trim() || tk.filtre !== "tous") {
-        var choisis = filtrer(tous);
-        document.getElementById("tkAttente").innerHTML = '<p class="resume">' + (choisis.length ? nombre(choisis.length, "ticket") + " · " + texte(somme(choisis)) : "Aucun ticket ne correspond.") + "</p>" + choisis.slice(0, tk.plus).map(rangeeTicket).join("") + plusBouton(choisis.length - tk.plus);
+        var choisis = filtrer(tous), payants = choisis.filter(function (t) { return Number(t.montant) > 0; });
+        document.getElementById("tkAttente").innerHTML = '<p class="resume">' + (choisis.length ? nombre(choisis.length, choisis.every(estDoc) ? "document" : docs.length ? "pièce" : "ticket") + (payants.length ? " · " + texte(somme(payants)) : "") : "Rien ne correspond.") + "</p>" + choisis.slice(0, tk.plus).map(rangeeTicket).join("") + plusBouton(choisis.length - tk.plus);
         document.getElementById("tkEnvoyes").innerHTML = "";
       } else {
-        document.getElementById("tkAttente").innerHTML = n ? enFile.map(rangeeFile).join("") + attente.map(rangeeTicket).join("") : '<p class="vide">Aucun ticket en attente. « Nouveau ticket » pour en ajouter un.</p>';
+        document.getElementById("tkAttente").innerHTML = (enFile.length || attente.length ? enFile.map(rangeeFile).join("") + attente.map(rangeeTicket).join("") : docs.length ? "" : '<p class="vide">' + (neuf ? "Rien pour l'instant. « Scanner » pour photographier un papier, « + » pour un ticket ou un fichier." : "Aucun ticket en attente. « Nouveau ticket » pour en ajouter un.") + "</p>") +
+          (docs.length ? '<h2 class="sous-titre">Documents</h2>' + docs.slice(0, tk.plus).map(rangeeTicket).join("") + plusBouton(docs.length - tk.plus) : "");
         document.getElementById("tkEnvoyes").innerHTML = partis.length ? '<h2 class="sous-titre">Déjà envoyés</h2>' + partis.slice(0, tk.plus).map(rangeeTicket).join("") + plusBouton(partis.length - tk.plus) : "";
       }
     }
@@ -2092,22 +2172,28 @@ p.aide-fine.lu { margin: 6px 0 0; }
       var envois = envoisDe(id);
       z.innerHTML = (envois.length || partis.length ? '<div class="releve"><span>' + nombre(envois.length, "envoi") + ", " + nombre(partis.length, "ticket") + " déjà envoyé" + (partis.length > 1 ? "s" : "") + '.</span><button class="bouton" data-tk="vider">Vider l\'historique</button></div>' : "") +
         (envois.length ? envois.map(function (e) {
-          var du = partis.filter(function (t) { return t.envoi === e.id; }), p = du.filter(function (t) { return t.datePaiement; }).length;
-          var et = e.confirmation && du.length ? '<span class="etiquette' + (p === du.length ? " paye" : "") + '">' + (p === du.length ? "Tout payé" : p + " sur " + du.length + " payé" + (p > 1 ? "s" : "")) + "</span>" : "";
-          var ouvert = !!tk.ouverts[e.id], dusE = du.filter(function (t) { return !t.datePaiement; });
-          return '<div class="rangee"><div><span class="quoi">' + nombre(Number(e.nbTickets) || 0, "ticket") + " · " + texte(e.total || "") + '</span><span class="gestes">' + vuEnvoi(e) + et + "</span></div>" +
+          var idsE = e.tickets ? String(e.tickets).split(",") : null, lot = tous.filter(function (t) { return idsE ? idsE.indexOf(t.id) >= 0 : (t.statut === "envoye" && t.envoi === e.id); });
+          var renvoi = e.renvoi === "oui", nd = lot.filter(estDoc).length, quDocs = lot.length > 0 && nd === lot.length, du = renvoi ? [] : lot.filter(function (t) { return !estDoc(t) && t.envoi === e.id; }), p = du.filter(function (t) { return t.datePaiement; }).length;
+          var et = (renvoi ? '<span class="etiquette">Renvoi</span>' : "") + (e.confirmation && du.length ? '<span class="etiquette' + (p === du.length ? " paye" : "") + '">' + (p === du.length ? "Tout payé" : p + " sur " + du.length + " payé" + (p > 1 ? "s" : "")) + "</span>" : "");
+          var ouvert = !!tk.ouverts[e.id], dusE = du.filter(function (t) { return !t.datePaiement; }), mot = quDocs ? "document" : nd ? "pièce" : "ticket";
+          return '<div class="rangee"><div><span class="quoi">' + nombre(Number(e.nbTickets) || 0, mot) + (quDocs ? "" : " · " + texte(e.total || "")) + '</span><span class="gestes">' + vuEnvoi(e) + et + "</span></div>" +
             '<div><span class="detail">' + jour(e.dateEnvoi) + " · envoyé à " + texte(e.destinataires || "") + (e.dateRelance ? " · relancé le " + jour(e.dateRelance) : "") + '</span><span class="gestes">' +
-            '<button class="lien" data-tk-ouvrir="' + texte(e.id) + '" aria-expanded="' + ouvert + '">' + (ouvert ? "Masquer les tickets" : "Voir les tickets") + "</button>" + gestesEnvoi(e, dusE) +
+            '<button class="lien" data-tk-ouvrir="' + texte(e.id) + '" aria-expanded="' + ouvert + '">' + (ouvert ? "Masquer" : mot === "ticket" ? "Voir les tickets" : "Voir les pièces") + "</button>" + (renvoi || quDocs ? "" : gestesEnvoi(e, dusE)) +
             '<button class="lien rouge" data-tk-suppr-envoi="' + texte(e.id) + '">Supprimer</button></span></div></div>' +
-            (ouvert ? '<div class="dedans">' + (du.length ? du.map(rangeeTicket).join("") : '<p class="vide">Les tickets de cet envoi ont été supprimés.</p>') + "</div>" : "");
+            (ouvert ? '<div class="dedans">' + (lot.length ? lot.map(rangeeTicket).join("") : '<p class="vide">Les tickets de cet envoi ont été supprimés.</p>') + "</div>" : "");
         }).join("") : '<p class="vide">Aucun envoi pour l\'instant.</p>');
     }
     if ((z = document.getElementById("tkPied"))) {
       var inst = installee(id, "tickets") || {}, m = memoires[id] || {}, liens = [];
       if (lienDrive(inst.classeur)) liens.push('<a class="lien" href="' + texte(inst.classeur) + '" target="_blank" rel="noopener">classeur « Tickets »</a>');
       if (lienDrive(inst.dossier)) liens.push('<a class="lien" href="' + texte(inst.dossier) + '" target="_blank" rel="noopener">photos des tickets</a>');
-      z.innerHTML = (releves[id] ? "Relevé en cours… " : m.panne ? '<span class="souci">' + texte(m.panne) + "</span> " : m.releve ? "Relevé à " + heure(m.releve) + ". " : "") + (liens.length ? "Dans le Drive de ce compte : " + liens.join(", ") + "." : "");
+      z.innerHTML = (releves[id] ? "Relevé en cours… " : m.panne ? '<span class="souci">' + texte(m.panne) + "</span> " : m.releve ? "Relevé à " + heure(m.releve) + ". " : "") + (liens.length ? "Dans le Drive de ce compte : " + liens.join(", ") + "." : "") + ' <span id="tkPiedAppareil"></span>';
+      majPiedAppareil();
     }
+    majBarre();
+    // Les pièces de l'appareil suivent le Drive (une fois par relevé) : adresse du fichier rangé, pièces à faire venir, pièces périmées.
+    var mm = memoires[id], cleAccord = id + "|" + ((mm && mm.releve) || "") + "|" + file.length + "|" + (pieces.actif() ? 1 : 0);
+    if (tk.accord !== cleAccord && installee(id, "tickets")) { tk.accord = cleAccord; pieces.charger().then(function () { if (etat.compte === id && etat.vue === "tickets0") accorderPieces(id); }); }
   }
 
   // 28.11.2026 : une seule appli Tickets. Les tickets de l'ancienne appli de la compagnie (Apps Script, code d'accès) sont repris
@@ -2296,37 +2382,53 @@ p.aide-fine.lu { margin: 6px 0 0; }
     return '<div class="depots"><button class="depot" id="tkDepot" data-tk="fichier">' + texte(t) + '</button><button class="depot scan" data-tk="scanner" title="Photographier le reçu, le recadrer et le rendre lisible">Scanner</button></div><input type="file" id="tkFichier" accept="image/*,application/pdf" hidden>';
   }
   // Modifier un ticket déjà enregistré : même fenêtre, remplie. Le justificatif peut être remplacé (fichier ou scanner) ou retiré.
-  function ouvrirModification(idT) {
+  function ouvrirModification(idT, enTicket) {
     var t = ticketsDe(etat.compte).filter(function (x) { return x.id === idT; })[0];
     if (!t) return;
-    var dev = t.devise || "CHF", u = lienDrive(t.fichierUrl);
-    ouvrirVoile('<h2>Modifier le ticket</h2>' + (t.statut === "envoye" ? '<p>Ce ticket a déjà été envoyé le ' + jour(t.dateEnvoi) + " : la correction se voit dans l'appli et sur la page de paiement, pas dans le mail déjà parti.</p>" : "") +
-      '<label class="champ">Nom<input id="tkNom" maxlength="120" autocomplete="off" value="' + texte(t.nom || "") + '"></label>' +
-      '<div class="deux"><label class="champ">Date<input id="tkDate" type="date" value="' + texte(String(t.dateTicket || "").slice(0, 10)) + '"></label><label class="champ">Montant<input id="tkMontant" type="number" step="0.05" min="0" inputmode="decimal" value="' + texte(Number(t.montant || 0).toFixed(2)) + '"></label>' +
+    var dev = t.devise || "CHF", u = lienDrive(t.fichierUrl), doc = estDoc(t);
+    if (doc && !enTicket) {
+      ouvrirVoile('<h2>Modifier le document</h2><label class="champ">Titre<input id="tkMotif" maxlength="200" autocomplete="off" value="' + texte(t.motif || "") + '"></label>' +
+        '<label class="champ">Date<input id="tkDate" type="date" value="' + texte(String(t.dateTicket || "").slice(0, 10)) + '"></label>' +
+        '<label class="champ">Commentaire (facultatif)<textarea id="tkCommentaire" class="simple" maxlength="500">' + texte(t.commentaire || "") + "</textarea></label>" +
+        (aPiece(etat.compte, t) ? '<p>Fichier : <button class="lien" data-tk-voir="' + texte(t.id) + '">' + texte(t.fichierNom || "ouvrir") + "</button></p>" : "") +
+        depots("Remplacer par une photo ou un fichier") +
+        '<p class="aide-fine">C\'est une dépense à faire rembourser ? <button class="lien" data-tk-en-ticket="' + texte(t.id) + '">En faire un ticket</button> (montant, qui a payé, suivi du paiement).</p>' +
+        '<p id="tkSouci" class="souci" role="status"></p><div class="actions"><button class="bouton" data-tk="fermer">Annuler</button><button class="bouton fort" data-tk="enregistrer-modif">Enregistrer</button></div>');
+      tk.modif = idT; tk.sansFichier = false; tk.modifDoc = true;
+      return;
+    }
+    ouvrirVoile("<h2>" + (doc ? "En faire un ticket" : "Modifier le ticket") + "</h2>" + (t.statut === "envoye" ? '<p>' + (doc ? "Ce document" : "Ce ticket") + ' a déjà été envoyé le ' + jour(t.dateEnvoi) + " : la correction se voit dans l'appli et sur la page de paiement, pas dans le mail déjà parti.</p>" : "") +
+      '<label class="champ">Nom<input id="tkNom" maxlength="120" autocomplete="off" value="' + texte(doc ? "" : t.nom || "") + '"' + (doc ? ' placeholder="Qui a payé ?"' : "") + '></label>' +
+      '<div class="deux"><label class="champ">Date<input id="tkDate" type="date" value="' + texte(String(t.dateTicket || "").slice(0, 10)) + '"></label><label class="champ">Montant<input id="tkMontant" type="number" step="0.05" min="0" inputmode="decimal" ' + (doc && !(Number(t.montant) > 0) ? 'placeholder="0.00"' : 'value="' + texte(Number(t.montant || 0).toFixed(2)) + '"') + '></label>' +
       champDevise(dev) +
       '<label class="champ">Motif ou commerce<input id="tkMotif" maxlength="200" autocomplete="off" value="' + texte(t.motif || "") + '"></label>' +
       '<label class="champ">Commentaire (facultatif)<textarea id="tkCommentaire" class="simple" maxlength="500">' + texte(t.commentaire || "") + "</textarea></label>" +
       (u ? '<p>Justificatif : <button class="lien" data-tk-voir="' + texte(t.id) + '">' + texte(t.fichierNom || "voir") + '</button> · <button class="lien rouge" data-tk="sans-fichier">Retirer</button></p>' : "") +
       depots(u ? "Remplacer par une photo ou un fichier" : "Ajouter une photo ou un fichier du reçu") +
       '<p id="tkSouci" class="souci" role="status"></p><div class="actions"><button class="bouton" data-tk="fermer">Annuler</button><button class="bouton fort" data-tk="enregistrer-modif">Enregistrer</button></div>');
-    tk.modif = idT; tk.sansFichier = false;
+    tk.modif = idT; tk.sansFichier = false; tk.modifDoc = false;
   }
   function enregistrerModification() {
-    var id = etat.compte, idT = tk.modif, nom = valeur("tkNom"), montant = Number(valeur("tkMontant").replace(",", ".")), z = document.getElementById("tkSouci");
+    var id = etat.compte, idT = tk.modif, enDoc = tk.modifDoc, nom = enDoc ? "Document" : valeur("tkNom"), montant = enDoc ? 0 : Number(valeur("tkMontant").replace(",", ".")), z = document.getElementById("tkSouci");
+    var avant = ticketsDe(id).filter(function (x) { return x.id === idT; })[0];
     if (!nom) { z.textContent = "Indique un nom."; document.getElementById("tkNom").focus(); return; }
-    if (!(montant > 0)) { z.textContent = "Indique un montant."; document.getElementById("tkMontant").focus(); return; }
-    var t = { id: idT, nom: nom, dateTicket: valeur("tkDate"), montant: montant, devise: valeur("tkDevise") || "CHF", motif: valeur("tkMotif"), commentaire: valeur("tkCommentaire") };
-    var fichier = tk.fichier, nomFichier = tk.fichierNom, sans = tk.sansFichier && !fichier, cle = id + "/tickets/" + idT;
+    if (!enDoc && !(montant > 0)) { z.textContent = "Indique un montant."; document.getElementById("tkMontant").focus(); return; }
+    var t = { id: idT, nom: nom, dateTicket: valeur("tkDate"), montant: montant, devise: enDoc ? ((avant && avant.devise) || "CHF") : valeur("tkDevise") || "CHF", motif: valeur("tkMotif"), commentaire: valeur("tkCommentaire") };
+    if (enDoc) { t.genre = "document"; if (!t.motif) t.motif = (avant && avant.fichierNom) || "Document"; }
+    else if (avant && estDoc(avant)) t.genre = "";   // le document devient un ticket (moteur v22)
+    var fichier = tk.fichier, nomFichier = tk.fichierNom, sans = tk.sansFichier && !fichier, cle = id + "/tickets/" + idT, source = tk.source;
     fermerVoile();
     retouches[cle] = Object.assign({}, t, nomFichier ? { fichierNom: nomFichier } : {}, sans ? { fichierUrl: "", fichierNom: "" } : {});
+    // Sur l'appareil d'abord : la nouvelle pièce remplace l'ancienne tout de suite ; retirée, elle part d'ici aussi.
+    if (fichier) garderIci(id, idT, fichier, (avant && avant.fichierUrl) || "", source); else if (sans) pieces.retirer(id, idT);
     rafraichir(id);
     (fichier || Promise.resolve(null)).then(function (f) { return moteurAppel(id, "tickets.modifier", { ticket: t, fichier: f, sansFichier: sans }, { lent: true }); })
-      .then(function () { avis("Ticket modifié."); }, function (e) { avis("Le ticket n'a pas été modifié : " + e.message, true); })
+      .then(function () { avis(enDoc ? "Document modifié." : "Ticket modifié."); }, function (e) { if (fichier) pieces.retirer(id, idT); avis((enDoc ? "Le document" : "Le ticket") + " n'a pas été modifié : " + e.message, true); })
       .then(function () { delete retouches[cle]; rafraichir(id); });
   }
   // Le scanner (scanner.js) n'est chargé qu'au premier usage.
   // Justificatif : aperçu dans l'appli (module repris de la Boîte mail), le moteur du compte relit le fichier dans son Drive.
-  var apercuCharge = null, justificatifsLus = {};
+  var apercuCharge = null;
   function chargerApercu() {
     if (window.OrigamiApercu) return Promise.resolve(window.OrigamiApercu);
     if (!apercuCharge) apercuCharge = new Promise(function (ok, ko) {
@@ -2339,24 +2441,23 @@ p.aide-fine.lu { margin: 6px 0 0; }
     return apercuCharge;
   }
   function voirJustificatif(idT) {
-    var id = etat.compte, t = ticketsDe(id).filter(function (x) { return x.id === idT; })[0], u = t && lienDrive(t.fichierUrl);
-    if (!t || !u) return;
-    var cle = id + "/" + t.id + "/" + (t.fichierUrl || "");
+    var id = etat.compte, t = ticketOuFile(id, idT);
+    if (!t || !aPiece(id, t)) return;
+    // Les pièces de l'écran, dans l'ordre où elles sont affichées : les flèches de l'aperçu passent de l'une à l'autre.
+    var l = visiblesIci().map(function (i) { return ticketDe(id, i); }).filter(function (x) { return aPiece(id, x); }), k = l.map(function (x) { return x.id; }).indexOf(t.id);
+    if (k < 0 || !voile.hidden) { l = [t]; k = 0; }
+    var seule = !voile.hidden;
     chargerApercu().then(function (A) {
-      A.ouvrir({ nom: t.fichierNom || "Justificatif", lien: u, lire: function () {
-        if (justificatifsLus[cle]) return Promise.resolve(justificatifsLus[cle]);
-        return moteurAppel(id, "tickets.fichier", { id: t.id }, { lent: true }).then(function (r) {
-          if (!r || r.tropLourd || !r.base64) return { tropLourd: true };
-          var bin = atob(r.base64), a = new Uint8Array(bin.length);
-          for (var k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
-          var f = { blob: new Blob([a], { type: r.type || "" }), type: r.type || "", nom: r.nom || t.fichierNom || "justificatif" };
-          justificatifsLus[cle] = f;
-          return f;
-        }, function (e) {
-          throw new Error(/Demande inconnue/.test(e.message) ? "L'aperçu arrive avec la prochaine mise à jour du moteur de ce compte. En attendant, ouvre le fichier dans le navigateur." : e.message);
-        });
-      } });
-    }, function (e) { avis(e.message, true); window.open(u, "_blank", "noopener"); });
+      A.ouvrir({ index: k, liste: l.map(function (x) {
+        return { cle: x.id, nom: x.fichierNom || titreTicket(x) || "Justificatif", sousTitre: sousTitreTicket(x), lien: lienDrive(x.fichierUrl) || "", lire: function () {
+          return fichierDe(id, x).then(function (f) { if (f && f.blob) setTimeout(function () { faireVignette(id, x.id, f); }, 1500); return f; });
+        } };
+      }), actions: seule ? [] : [{ id: "mail", nom: "Envoyer par mail", picto: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>', faire: function (el) {
+        A.fermer();
+        var x = ticketDe(id, el.cle);
+        if (x && x.statut === "envoye") renvoyer(el.cle); else ouvrirEnvoi([el.cle]);
+      } }] });
+    }, function (e) { avis(e.message, true); var u = lienDrive(t.fichierUrl); if (u) window.open(u, "_blank", "noopener"); });
   }
   var scannerCharge = null;
   function chargerScanner() {
@@ -2391,6 +2492,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
         return f.base64().then(function (b) { return { base64: b, nom: f.nom, type: f.type || "application/pdf" }; });
       });
       tk.fichier.catch(function () {});
+      tk.source = pret.then(function (f) { return (f.images && f.images[0]) || null; }, function () { return null; });
       z.innerHTML = '<span class="roulette" aria-hidden="true"></span>' + texte(libelle) + ' <small>(préparation…)</small>'; z.classList.add("ok"); z.classList.add("prepare"); z.setAttribute("aria-busy", "true");
       var dl = document.getElementById("tkLu"); if (dl) dl.remove();
       if (direct) { var n = document.getElementById("tkNom"); if (n) try { n.focus(); } catch (e) {} }
@@ -2404,7 +2506,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
         }).then(function (f) { if (scanEnCours === lot && tk.fichier === fichierDuLot) remplirLu(f); });
       }, function (e) {
         if (scanEnCours !== lot || tk.fichier !== fichierDuLot) return;
-        tk.fichier = null; tk.fichierNom = "";
+        tk.fichier = null; tk.fichierNom = ""; tk.source = null;
         var z2 = document.getElementById("tkDepot"); if (z2) { z2.textContent = "Ajouter une photo ou un fichier du reçu"; z2.classList.remove("ok"); z2.classList.remove("prepare"); z2.removeAttribute("aria-busy"); }
         avis((e && e.message) || "Le scan n'a pas pu être préparé.", true);
       });
@@ -2494,7 +2596,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   document.addEventListener("change", function (ev) {
     var f = ev.target && ev.target.id === "tkFichier" ? ev.target.files[0] : null, z = document.getElementById("tkDepot");
     if (!f || !z) return;
-    tk.fichierNom = f.name; tk.sansFichier = false; tk.fichier = lireFichier(f); tk.fichier.catch(function () {});   // une erreur de lecture est dite au moment de l'enregistrement
+    tk.fichierNom = f.name; tk.sansFichier = false; tk.source = /^image\//.test(f.type || "") ? f : null; tk.fichier = lireFichier(f); tk.fichier.catch(function () {});   // une erreur de lecture est dite au moment de l'enregistrement
     z.textContent = f.name; z.classList.add("ok");
   });
   document.addEventListener("input", function (ev) {
@@ -2516,12 +2618,14 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (!nom) { z.textContent = "Indique un nom."; document.getElementById("tkNom").focus(); return; }
     if (!(montant > 0)) { z.textContent = "Indique un montant."; document.getElementById("tkMontant").focus(); return; }
     retenirDevise(valeur("tkDevise"));
-    file.unshift({ compte: id, t: { id: nouvelId(), nom: nom, dateTicket: valeur("tkDate"), montant: montant, devise: valeur("tkDevise") || "CHF", motif: valeur("tkMotif"), commentaire: valeur("tkCommentaire"), fichierNom: tk.fichierNom }, fichier: tk.fichier, etat: "attente", msg: "", essais: 0 });
+    var neufT = { id: nouvelId(), nom: nom, dateTicket: valeur("tkDate"), montant: montant, devise: valeur("tkDevise") || "CHF", motif: valeur("tkMotif"), commentaire: valeur("tkCommentaire"), fichierNom: tk.fichierNom };
+    file.unshift({ compte: id, t: neufT, fichier: tk.fichier, etat: "attente", msg: "", essais: 0 });
+    if (tk.fichier) garderIci(id, neufT.id, tk.fichier, "", tk.source);   // sur l'appareil d'abord, avant même l'envoi au moteur
     if (suite) {
       // Le nom, la date et la devise restent : pratique pour une série de tickets de la même personne.
       ["tkMontant", "tkMotif", "tkCommentaire", "tkFichier"].forEach(function (i) { document.getElementById(i).value = ""; });
       var d = document.getElementById("tkDepot"); d.textContent = "Ajouter une photo ou un fichier du reçu"; d.classList.remove("ok");
-      tk.fichier = null; tk.fichierNom = ""; z.textContent = "";
+      tk.fichier = null; tk.fichierNom = ""; tk.source = null; z.textContent = "";
       document.getElementById("tkMontant").focus(); avis("Ticket ajouté. Saisis le suivant.");
     } else { fermerVoile(); avis("Ticket ajouté."); }
     tk.onglet = "tickets"; rafraichir(id); pomper();
@@ -2567,16 +2671,16 @@ p.aide-fine.lu { margin: 6px 0 0; }
   function supprimerTicket(idT) {
     var id = etat.compte, t = ticketsDe(id).filter(function (x) { return x.id === idT; })[0];
     if (!t) return;
-    demander("Supprimer ce ticket ?", t.statut === "envoye" ? "Il a déjà été envoyé : il disparaît de l'appli, mais sa photo reste dans le Drive (le lien du mail déjà parti continue de marcher)." : t.fichierUrl ? "Sa photo sera mise à la corbeille du Drive." : "Il sera retiré de la liste.",
-      [{ nom: "Annuler" }, { nom: "Supprimer", fort: true, action: function () { cacher(id, ["tickets/" + idT], "tickets.supprimer", { id: idT }, "Ticket supprimé."); } }]);
+    demander(estDoc(t) ? "Supprimer ce document ?" : "Supprimer ce ticket ?", t.statut === "envoye" ? "Il a déjà été envoyé : il disparaît de l'appli, mais sa photo reste dans le Drive (le lien du mail déjà parti continue de marcher)." : t.fichierUrl ? "Sa photo sera mise à la corbeille du Drive." : "Il sera retiré de la liste.",
+      [{ nom: "Annuler" }, { nom: "Supprimer", fort: true, action: function () { pieces.retirer(id, idT); cacher(id, ["tickets/" + idT], "tickets.supprimer", { id: idT }, estDoc(t) ? "Document supprimé." : "Ticket supprimé."); } }]);
   }
   function envoyerTickets() {
     var id = etat.compte;
-    if (file.some(function (x) { return x.compte === id; })) {
-      avis(file.some(function (x) { return x.compte === id && x.etat === "erreur"; }) ? "Un ticket n'a pas pu être enregistré : réessaie-le ou retire-le avant d'envoyer." : "Un instant : des tickets sont encore en cours d'enregistrement.", true);
+    if (file.some(function (x) { return x.compte === id && !estDoc(x.t); })) {
+      avis(file.some(function (x) { return x.compte === id && x.etat === "erreur" && !estDoc(x.t); }) ? "Un ticket n'a pas pu être enregistré : réessaie-le ou retire-le avant d'envoyer." : "Un instant : des tickets sont encore en cours d'enregistrement.", true);
       return;
     }
-    var attente = ticketsDe(id).filter(function (t) { return t.statut !== "envoye"; }), dest = destinatairesDe(id).filter(function (d) { return d.actif !== false; });
+    var attente = ticketsDe(id).filter(function (t) { return t.statut !== "envoye" && !estDoc(t); }), dest = destinatairesDe(id).filter(function (d) { return d.actif !== false; });
     if (!attente.length) return;
     if (!dest.length) { demanderDestinataire(); return; }
     demander("Envoyer " + nombre(attente.length, "ticket") + " ?", "Un mail récapitulatif partira de ce compte Google à : " + dest.map(function (d) { return d.email; }).join(", "),
@@ -2642,6 +2746,571 @@ p.aide-fine.lu { margin: 6px 0 0; }
     demander("Vider l'historique ?", nombre(envois.length, "envoi") + " et " + nombre(partis.length, "ticket") + " déjà envoyé" + (partis.length > 1 ? "s" : "") + " seront effacés de l'appli. Les tickets en attente ne sont pas touchés, et les photos restent dans le Drive.",
       [{ nom: "Annuler" }, { nom: "Vider", fort: true, action: function () { cacher(id, envois.map(function (e) { return "ticketsEnvois/" + e.id; }).concat(partis.map(function (t) { return "tickets/" + t.id; })), "tickets.historique.vider", {}, "Historique vidé."); } }]);
   }
+  // ================================================================================================================
+  // 17.12.2026 : Tickets devient aussi un scanner (demande de Sévane, après son essai sur téléphone).
+  //  - chaque pièce est d'abord gardée SUR L'APPAREIL (mémoire de la page, base « origami-tickets-pieces »), puis rangée dans le
+  //    Drive par le moteur ; les pièces venues d'un autre appareil sont rapatriées en arrière-plan. Réglage par appareil
+  //    (« origami_tk_pieces » = « non » pour ne rien garder), place prise, « Vider ». Rien n'est jamais effacé dans le Drive ;
+  //  - menu « ⋯ » d'un ticket : Aperçu, Ouvrir, Ouvrir avec…, Télécharger, Envoyer par mail…, Renvoyer, Dupliquer… ;
+  //  - sélection de plusieurs tickets (bouton « Sélectionner » ou appui long) avec une barre de gestes ;
+  //  - « document » : une pièce scannée sans montant ni payeur (moteur v22), à envoyer à qui l'on veut ;
+  //  - envoi à des adresses choisies pour CET envoi, renvoi d'un ticket déjà parti, mot d'accompagnement (moteur v22).
+  // Avec un moteur plus ancien, ces deux derniers points ne sont pas proposés ; tout le reste marche.
+  function tkV(id) { var e = etatMoteur(id); return e && e.moteur ? Number(e.moteur.version) || 0 : 0; }
+  function tkNeuf(id) { return tkV(id) >= 22; }
+  function estDoc(t) { return !!t && t.genre === "document"; }
+  function ticketDe(id, idT) { return ticketsDe(id).filter(function (x) { return x.id === idT; })[0] || null; }
+  // Un ticket tout juste fait ici, encore en route vers le moteur, compte déjà : on peut l'ouvrir, l'envoyer, le partager.
+  function ticketOuFile(id, idT) { var t = ticketDe(id, idT); if (t) return t; var x = file.filter(function (y) { return y.compte === id && y.t.id === idT; })[0]; return x ? x.t : null; }
+  function enRoute(id, idT) { return file.filter(function (y) { return y.compte === id && y.t.id === idT && y.fichier; })[0] || null; }
+  function aPiece(id, t) { return !!(t && (lienDrive(t.fichierUrl) || pieces.a(id, t.id) || enRoute(id, t.id))); }
+  function fileTickets(id) { return fileDe(id).filter(function (x) { return !estDoc(x.t); }); }
+  var partageIci = null;
+  function peutPartagerIci() { if (partageIci === null) { try { partageIci = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(["a"], "a.pdf", { type: "application/pdf" })] })); } catch (e) { partageIci = false; } } return partageIci; }
+  function titreTicket(t) { return estDoc(t) ? (t.motif || t.fichierNom || t.nom || "Document") : (t.nom == null ? "" : String(t.nom)) + (t.motif ? " · " + t.motif : ""); }
+  function montantTicket(t) { return estDoc(t) && !(Number(t.montant) > 0) ? "" : Number(t.montant || 0).toFixed(2) + " " + (t.devise || "CHF"); }
+  function poids(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko"; }
+  function blobDeBase64(b64, type) { var bin = atob(b64), a = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k); return new Blob([a], { type: type || "" }); }
+
+  // ---- Pièces gardées sur l'appareil ----
+  var pieces = (function () {
+    var index = {}, charge = null, ecoutes = [];   // index[compte/ticket] = { taille, url, avant, attend, vignette, nom, type }
+    function base() {
+      return new Promise(function (ok) {
+        try {
+          var q = indexedDB.open("origami-tickets-pieces", 1);
+          q.onupgradeneeded = function () { q.result.createObjectStore("f"); };
+          q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; q.onblocked = function () { ok(null); };
+        } catch (e) { ok(null); }
+      });
+    }
+    function tx(mode, faire) {
+      return base().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (ok) {
+          try { var t = db.transaction("f", mode), r = faire(t.objectStore("f")); t.oncomplete = function () { ok(r && r.result !== undefined ? r.result : null); }; t.onerror = t.onabort = function () { ok(null); }; } catch (e) { ok(null); }
+        });
+      });
+    }
+    function resume(r) { return { taille: r.taille || 0, url: r.url || "", avant: r.avant || "", attend: !!r.attend, vignette: r.vignette || "", nom: r.nom || "", type: r.type || "" }; }
+    function dire() { ecoutes.forEach(function (f) { try { f(); } catch (e) {} }); }
+    function charger() {
+      if (!charge) charge = base().then(function (db) {
+        if (!db) return;
+        return new Promise(function (ok) {
+          try {
+            var c = db.transaction("f").objectStore("f").openCursor();
+            c.onsuccess = function () { var x = c.result; if (!x) return ok(); index[x.key] = resume(x.value); x.continue(); };
+            c.onerror = function () { ok(); };
+          } catch (e) { ok(); }
+        });
+      }).then(dire);
+      return charge;
+    }
+    return {
+      actif: function () { return lire("origami_tk_pieces") !== "non"; },
+      charger: charger,
+      ecouter: function (f) { ecoutes.push(f); },
+      a: function (compte, idT) { return index[compte + "/" + idT] || null; },
+      // La pièce gardée vaut pour ce ticket si elle vient d'être faite ici (attend) ou si elle correspond au fichier actuel du Drive.
+      bonne: function (compte, t) { var e = index[compte + "/" + t.id]; return e && (e.attend || !t.fichierUrl || e.url === t.fichierUrl) ? e : null; },
+      mettre: function (compte, idT, f, plus) {
+        var cle = compte + "/" + idT, r = Object.assign({ blob: f.blob, nom: f.nom || "", type: f.type || f.blob.type || "", taille: f.blob.size, date: Date.now(), url: "", avant: "", attend: false, vignette: (index[cle] && plus && plus.garderVignette && index[cle].vignette) || "" }, plus || {});
+        delete r.garderVignette;
+        index[cle] = resume(r);
+        try { if (navigator.storage && navigator.storage.persist && !pieces.demande) { pieces.demande = true; navigator.storage.persist().catch(function () {}); } } catch (e) {}
+        return tx("readwrite", function (s) { return s.put(r, cle); }).then(dire);
+      },
+      lire: function (compte, idT) { return tx("readonly", function (s) { return s.get(compte + "/" + idT); }); },
+      corriger: function (compte, idT, champs) {
+        var cle = compte + "/" + idT;
+        if (!index[cle]) return Promise.resolve();
+        Object.assign(index[cle], champs);
+        return base().then(function (db) {
+          if (!db) return;
+          return new Promise(function (ok) {
+            try { var t = db.transaction("f", "readwrite"), s = t.objectStore("f"), q = s.get(cle); q.onsuccess = function () { if (q.result) s.put(Object.assign(q.result, champs), cle); }; t.oncomplete = t.onerror = t.onabort = function () { ok(); }; } catch (e) { ok(); }
+          });
+        }).then(dire);
+      },
+      retirer: function (compte, idT) { var cle = compte + "/" + idT; if (!index[cle]) return Promise.resolve(); delete index[cle]; return tx("readwrite", function (s) { return s.delete(cle); }).then(dire); },
+      vider: function (compte, tout) {
+        var cles = Object.keys(index).filter(function (k) { return k.indexOf(compte + "/") === 0 && (tout || !index[k].attend); });
+        cles.forEach(function (k) { delete index[k]; });
+        return tx("readwrite", function (s) { cles.forEach(function (k) { s.delete(k); }); }).then(dire);
+      },
+      cles: function (compte) { return Object.keys(index).filter(function (k) { return k.indexOf(compte + "/") === 0; }).map(function (k) { return k.slice(compte.length + 1); }); },
+      usage: function (compte) { var n = 0, t = 0; Object.keys(index).forEach(function (k) { if (k.indexOf(compte + "/") === 0) { n++; t += index[k].taille; } }); return { nb: n, taille: t }; }
+    };
+  })();
+  pieces.ecouter(function () { if (etat.vue !== "tickets0" || !compte(etat.compte)) return; majVignettes(); majAppareil(); majPiedAppareil(); });
+  // Vignette d'une image (96 px de haut au plus), en JPEG léger ; un PDF reçoit la sienne à son premier aperçu (lecteur PDF déjà chargé).
+  function vignetteImage(blob) {
+    return new Promise(function (ok) {
+      try {
+        var u = URL.createObjectURL(blob), img = new Image();
+        img.onload = function () {
+          try {
+            var k = Math.min(1, 132 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+            var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+            ok(c.toDataURL("image/jpeg", 0.7));
+          } catch (e) { ok(""); }
+          URL.revokeObjectURL(u);
+        };
+        img.onerror = function () { URL.revokeObjectURL(u); ok(""); };
+        img.src = u;
+      } catch (e) { ok(""); }
+    });
+  }
+  function vignettePdf(blob) {
+    var lib = window.pdfjsLib;
+    if (!lib || !lib.GlobalWorkerOptions || !lib.GlobalWorkerOptions.workerSrc) return Promise.resolve("");
+    return blob.arrayBuffer().then(function (b) { return lib.getDocument({ data: b }).promise; }).then(function (doc) {
+      return doc.getPage(1).then(function (p) {
+        var v1 = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(1, 132 / Math.max(v1.width, v1.height)) }), c = document.createElement("canvas");
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        return p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise.then(function () { var u = c.toDataURL("image/jpeg", 0.7); try { doc.destroy(); } catch (e) {} return u; });
+      });
+    }).catch(function () { return ""; });
+  }
+  function faireVignette(compteId, idT, f) {
+    var e = pieces.a(compteId, idT);
+    if (!e || e.vignette || !f || !f.blob) return;
+    (/^image\//i.test(f.type || f.blob.type || "") ? vignetteImage(f.blob) : /pdf/i.test(f.type || f.blob.type || "") ? vignettePdf(f.blob) : Promise.resolve("")).then(function (u) { if (u && u.length < 60000) pieces.corriger(compteId, idT, { vignette: u }); });
+  }
+  // Le fichier d'un ticket : l'appareil d'abord, sinon le moteur le relit dans le Drive (et l'appareil le garde).
+  var lectures = {};
+  function fichierDe(id, t) {
+    var bonne = pieces.bonne(id, t);
+    if (bonne) return pieces.lire(id, t.id).then(function (r) { if (r && r.blob) { var f = { blob: r.blob, type: r.type || r.blob.type || "", nom: r.nom || t.fichierNom || "justificatif", ici: true }; faireVignette(id, t.id, f); return f; } return pieces.retirer(id, t.id).then(function () { return fichierDe(id, t); }); });
+    var x = enRoute(id, t.id);
+    if (x) return x.fichier.then(function (f) { if (!f || !f.base64) throw new Error("Cette pièce n'a pas pu être préparée."); return { blob: blobDeBase64(f.base64, f.type), type: f.type || "", nom: f.nom || t.fichierNom || "piece", ici: true }; });
+    if (!lienDrive(t.fichierUrl)) return Promise.reject(new Error("Ce ticket n'a pas de justificatif."));
+    var cle = id + "/" + t.id + "/" + t.fichierUrl;
+    if (!lectures[cle]) lectures[cle] = moteurAppel(id, "tickets.fichier", { id: t.id }, { lent: true }).then(function (r) {
+      delete lectures[cle];
+      if (!r || r.tropLourd || !r.base64) return { tropLourd: true };
+      var f = { blob: blobDeBase64(r.base64, r.type), type: r.type || "", nom: r.nom || t.fichierNom || "justificatif" };
+      if (pieces.actif()) pieces.mettre(id, t.id, f, { url: t.fichierUrl }).then(function () { faireVignette(id, t.id, f); });
+      return f;
+    }, function (e) {
+      delete lectures[cle];
+      throw new Error(/Demande inconnue/.test(e.message) ? "L'aperçu arrive avec la prochaine mise à jour du moteur de ce compte. En attendant, ouvre le fichier dans Drive." : e.message);
+    });
+    return lectures[cle];
+  }
+  // Mise en accord avec le Drive : une pièce faite ici prend l'adresse de son fichier une fois rangé ; une pièce dont le fichier a
+  // changé ailleurs, ou dont le ticket n'existe plus, est retirée de l'appareil. Puis rapatriement en arrière-plan, une à la fois.
+  var rapat = { file: [], enVol: false, rates: 0, lourds: {}, total: 0, faits: 0 };
+  function accorderPieces(id) {
+    var m = memoires[id];
+    if (!m || !m.listes || !m.listes.tickets || !m.releve || m.panne) return;
+    var tous = {}, enFile = {};
+    ticketsDe(id).forEach(function (t) { tous[t.id] = t; });
+    file.forEach(function (x) { if (x.compte === id) enFile[x.t.id] = 1; });
+    pieces.cles(id).forEach(function (idT) {
+      var e = pieces.a(id, idT), t = tous[idT];
+      if (!t) { if (!enFile[idT] && !retouches[id + "/tickets/" + idT] && !masquees[id + "/tickets/" + idT] && !(m.listes.tickets[idT])) pieces.retirer(id, idT); return; }
+      if (e.attend) { if (t.fichierUrl && t.fichierUrl !== e.avant && !retouches[id + "/tickets/" + idT]) pieces.corriger(id, idT, { attend: false, url: t.fichierUrl, avant: "" }); }
+      else if (!t.fichierUrl || e.url !== t.fichierUrl) pieces.retirer(id, idT);
+    });
+    if (!pieces.actif()) { rapat.file = []; return; }
+    rapat.file = aRapatrier(id).map(function (t) { return { compte: id, id: t.id }; });
+    if (!rapat.enVol) { rapat.total = rapat.file.length; rapat.faits = 0; }
+    rapatrier();
+  }
+  // Ce qui reste à faire venir du Drive : les 60 pièces les plus récentes (toutes, si « Tout garder ici » a été demandé sur cet
+  // appareil), et rien d'antérieur à un « Vider cet appareil » (sinon tout reviendrait aussitôt).
+  var RAPAT_MAX = 60;
+  function aRapatrier(id, sansLimite) {
+    if (!pieces.actif()) return [];
+    var depuis = lire("origami_tk_pieces_depuis"), tout = !!lire("origami_tk_pieces_tout");
+    var l = ticketsDe(id).filter(function (t) { return lienDrive(t.fichierUrl); });
+    if (!tout && !sansLimite) l = l.slice(0, RAPAT_MAX);
+    return l.filter(function (t) { return !pieces.bonne(id, t) && !rapat.lourds[id + "/" + t.id + "/" + t.fichierUrl] && (tout || !depuis || String(t.dateAjout || "") > depuis); });
+  }
+  function rapatrier() {
+    if (rapat.enVol || !rapat.file.length || rapat.rates >= 3 || document.hidden || etat.vue !== "tickets0") return;
+    var x = rapat.file.shift(), t = compte(x.compte) && ticketDe(x.compte, x.id);
+    if (!t || x.compte !== etat.compte || pieces.bonne(x.compte, t)) { setTimeout(rapatrier, 0); return; }
+    rapat.enVol = true;
+    fichierDe(x.compte, t).then(function (f) { if (f && f.tropLourd) rapat.lourds[x.compte + "/" + t.id + "/" + t.fichierUrl] = 1; rapat.rates = 0; rapat.faits++; }, function () { rapat.rates++; rapat.lourds[x.compte + "/" + t.id + "/" + t.fichierUrl] = 1; })
+      .then(function () { rapat.enVol = false; majAppareil(); majPiedAppareil(); setTimeout(rapatrier, 900); });
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) rapatrier(); });
+  // La pièce d'un ticket tout juste fait ici (scan, photo, fichier) : sur l'appareil tout de suite, avant même l'envoi au moteur.
+  function garderIci(id, idT, promesseFichier, avant, source) {
+    if (!pieces.actif() || !promesseFichier) return;
+    promesseFichier.then(function (f) {
+      if (!f || !f.base64) return;
+      var blob = blobDeBase64(f.base64, f.type), piece = { blob: blob, nom: f.nom, type: f.type };
+      return pieces.mettre(id, idT, piece, { attend: true, avant: avant || "" }).then(function () {
+        return Promise.resolve(source).then(function (src) { return src ? vignetteImage(src) : ""; }, function () { return ""; })
+          .then(function (u) { if (u && u.length < 60000) pieces.corriger(id, idT, { vignette: u }); else faireVignette(id, idT, piece); });
+      });
+    }).catch(function () {});
+  }
+
+  // ---- Vignettes dans la liste ----
+  var PICTO_PIECE = picto('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'), PICTO_RIEN = picto('<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h4"/>'), PICTO_COCHE = picto('<path d="m5 12 5 5 9-10"/>');
+  function vignetteDe(id, t) {
+    var a = aPiece(id, t), e = a && pieces.bonne(id, t), i = texte(t.id);
+    if (tk.selection) return '<span class="tk-vig coche" aria-hidden="true">' + PICTO_COCHE + "</span>";
+    if (!a) return '<span class="tk-vig vide" title="Sans justificatif" aria-hidden="true">' + PICTO_RIEN + "</span>";
+    return '<button class="tk-vig' + (e ? " ici" : "") + '" data-tk-voir="' + i + '" data-vig="' + i + '" aria-label="Ouvrir la pièce" title="' + (e ? "Ouvrir (sur cet appareil)" : "Ouvrir") + '">' +
+      (e && e.vignette ? '<img alt="" src="' + texte(e.vignette) + '">' : PICTO_PIECE) + "</button>";
+  }
+  function majVignettes() {
+    var id = etat.compte;
+    Array.prototype.forEach.call(document.querySelectorAll(".rangee [data-vig]"), function (b) {
+      var t = ticketDe(id, b.getAttribute("data-vig")); if (!t) return;
+      var e = pieces.bonne(id, t); b.classList.toggle("ici", !!e);
+      if (e && e.vignette && !b.querySelector("img")) b.innerHTML = '<img alt="" src="' + texte(e.vignette) + '">';
+    });
+  }
+
+  // ---- « Sur cet appareil » : ce que cet appareil garde (feuille ouverte depuis le pied de la liste) ----
+  function ouvrirAppareil() {
+    ouvrirVoile('<h2>Sur cet appareil</h2><div id="tkAppareil" class="tk-appareil"></div><div class="actions"><button class="bouton fort" data-tk="fermer">Fermer</button></div>');
+    majAppareil();
+  }
+  function majAppareil() {
+    var z = document.getElementById("tkAppareil"); if (!z) return;
+    var id = etat.compte, u = pieces.usage(id), actif = pieces.actif(), avec = ticketsDe(id).filter(function (t) { return lienDrive(t.fichierUrl); }).length;
+    var reste = aRapatrier(id).length, anciennes = actif && !lire("origami_tk_pieces_tout") ? aRapatrier(id, true).length - reste : 0, panne = rapat.rates >= 3;
+    z.innerHTML = '<div class="tk-reglage"><div><strong>Garder les pièces sur cet appareil</strong><p class="aide-fine">Chaque scan est d\'abord enregistré ici, puis rangé dans le Drive de ce compte. Une pièce gardée s\'ouvre tout de suite, sans attendre Google.</p></div>' +
+      '<button class="inter" role="switch" aria-checked="' + (actif ? "true" : "false") + '" aria-label="Garder les pièces sur cet appareil" data-tk="pieces-actif"></button></div>' +
+      '<p class="tk-place"><strong>' + nombre(u.nb, "pièce") + (u.nb ? " · " + poids(u.taille) : "") + "</strong> sur cet appareil" + (avec ? ", pour " + nombre(avec, "pièce") + " dans le Drive" : "") + "." +
+      (reste && !panne ? ' <span class="attend">' + roue() + "Encore " + nombre(reste, "pièce") + " à faire venir…</span>" : reste ? " " + nombre(reste, "pièce") + " n'ont pas pu venir (réseau coupé ?)." : "") + "</p>" +
+      (anciennes > 0 ? '<p class="aide-fine">' + nombre(anciennes, "pièce") + " plus ancienne" + (anciennes > 1 ? "s restent" : " reste") + " dans le Drive et " + (anciennes > 1 ? "viennent" : "vient") + " ici quand tu " + (anciennes > 1 ? "les" : "l'") + " ouvres.</p>" : "") +
+      '<div class="actions gauche">' + (reste && panne ? '<button class="bouton" data-tk="pieces-reprendre">Réessayer</button>' : "") + (anciennes > 0 ? '<button class="bouton" data-tk="pieces-tout">Tout garder ici</button>' : "") + '<button class="bouton" data-tk="pieces-vider"' + (u.nb ? "" : " disabled") + ">Vider cet appareil</button></div>" +
+      '<p class="aide-fine">Vider ne supprime rien dans le Drive. Ce réglage ne vaut que pour cet appareil.</p>';
+  }
+  function majPiedAppareil() {
+    var z = document.getElementById("tkPiedAppareil"); if (!z) return;
+    var u = pieces.usage(etat.compte);
+    z.innerHTML = (pieces.actif() ? (u.nb ? nombre(u.nb, "pièce") + " gardée" + (u.nb > 1 ? "s" : "") + " sur cet appareil (" + poids(u.taille) + ")." : "Les pièces sont gardées sur cet appareil.") : "Cet appareil ne garde pas les pièces.") + ' <button class="lien" data-tk="appareil">Régler</button>';
+  }
+
+  // ---- Gestes sur le fichier d'un ticket ----
+  function chargerApercuOuRien() { return chargerApercu().catch(function () { return null; }); }
+  function sousTitreTicket(t) { return [jour(t.dateTicket), estDoc(t) ? "" : (t.nom || ""), montantTicket(t)].filter(String).join(" · "); }
+  function telechargerBlob(blob, nom) {
+    var u = URL.createObjectURL(blob), l = document.createElement("a");
+    l.href = u; l.download = nom || "fichier"; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 60000);
+  }
+  function telechargerTickets(ids) {
+    var id = etat.compte, l = ids.map(function (i) { return ticketOuFile(id, i); }).filter(function (t) { return aPiece(id, t); });
+    if (!l.length) { avis("Aucune pièce à télécharger dans ce choix.", true); return; }
+    avis(l.length > 1 ? "Préparation de " + nombre(l.length, "pièce") + "…" : "Téléchargement…");
+    Promise.all(l.map(function (t) { return fichierDe(id, t).then(function (f) { return f && f.blob ? f : null; }, function () { return null; }); })).then(function (fs) {
+      var bons = fs.filter(Boolean);
+      if (!bons.length) { avis("Les pièces n'ont pas pu être lues.", true); return; }
+      if (bons.length === 1) { telechargerBlob(bons[0].blob, bons[0].nom); return; }
+      return archive(bons).then(function (z) { telechargerBlob(z, "tickets-" + new Date().toISOString().slice(0, 10) + ".zip"); avis(nombre(bons.length, "pièce") + " dans un seul fichier .zip" + (bons.length < l.length ? " (" + (l.length - bons.length) + " illisible" + (l.length - bons.length > 1 ? "s" : "") + ")" : "") + "."); });
+    });
+  }
+  // Archive .zip sans compression (les scans sont déjà compressés) : plusieurs pièces en un seul téléchargement.
+  var tableCrc = null;
+  function crc32(o) {
+    if (!tableCrc) { tableCrc = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; tableCrc[n] = c >>> 0; } }
+    var crc = 0xffffffff; for (var i = 0; i < o.length; i++) crc = tableCrc[(crc ^ o[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+  function archive(fichiers) {
+    return Promise.all(fichiers.map(function (f) { return f.blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }); })).then(function (donnees) {
+      var enc = new TextEncoder(), morceaux = [], centrale = [], pos = 0, pris = {};
+      function entete(taille, nb) { var a = new Uint8Array(taille), v = new DataView(a.buffer); nb(v, a); return a; }
+      donnees.forEach(function (o, i) {
+        var nom = String(fichiers[i].nom || "piece").replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, " ").trim() || "piece", n0 = nom, k = 2;
+        while (pris[nom.toLowerCase()]) { var m = /^(.*?)(\.[^.]{1,6})?$/.exec(n0); nom = m[1] + " (" + (k++) + ")" + (m[2] || ""); }
+        pris[nom.toLowerCase()] = 1;
+        var nb = enc.encode(nom), crc = crc32(o);
+        var loc = entete(30, function (v) { v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true); v.setUint16(10, 0, true); v.setUint16(12, 0x21, true); v.setUint32(14, crc, true); v.setUint32(18, o.length, true); v.setUint32(22, o.length, true); v.setUint16(26, nb.length, true); v.setUint16(28, 0, true); });
+        centrale.push({ nb: nb, crc: crc, taille: o.length, pos: pos });
+        morceaux.push(loc, nb, o); pos += 30 + nb.length + o.length;
+      });
+      var debut = pos;
+      centrale.forEach(function (c) {
+        var e = entete(46, function (v) { v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); v.setUint16(6, 20, true); v.setUint16(8, 0x0800, true); v.setUint16(10, 0, true); v.setUint16(12, 0, true); v.setUint16(14, 0x21, true); v.setUint32(16, c.crc, true); v.setUint32(20, c.taille, true); v.setUint32(24, c.taille, true); v.setUint16(28, c.nb.length, true); v.setUint32(42, c.pos, true); });
+        morceaux.push(e, c.nb); pos += 46 + c.nb.length;
+      });
+      morceaux.push(entete(22, function (v) { v.setUint32(0, 0x06054b50, true); v.setUint16(8, centrale.length, true); v.setUint16(10, centrale.length, true); v.setUint32(12, pos - debut, true); v.setUint32(16, debut, true); }));
+      return new Blob(morceaux, { type: "application/zip" });
+    });
+  }
+  // « Ouvrir avec… » : la feuille de partage de l'appareil (autre appli, mail, AirDrop…). Sans elle (ordinateur) : téléchargement.
+  function partagerTickets(ids) {
+    var id = etat.compte, l = ids.map(function (i) { return ticketOuFile(id, i); }).filter(function (t) { return aPiece(id, t); });
+    if (!l.length) { avis("Aucune pièce à ouvrir dans ce choix.", true); return; }
+    Promise.all([chargerApercuOuRien()].concat(l.map(function (t) { return fichierDe(id, t).then(function (f) { return f && f.blob ? f : null; }, function () { return null; }); }))).then(function (r) {
+      var A = r[0], bons = r.slice(1).filter(Boolean);
+      if (!bons.length) { avis("Les pièces n'ont pas pu être lues.", true); return; }
+      if (!A) { telechargerTickets(ids); return; }
+      return A.partager(bons, bons.length > 1 ? nombre(bons.length, "pièce") : bons[0].nom).then(function (ok) { if (!ok && !peutPartagerIci()) { avis("Pas de « Ouvrir avec… » sur cet appareil : la pièce est téléchargée."); telechargerTickets(ids); } });
+    });
+  }
+  // « Ouvrir » : la pièce elle-même, dans un nouvel onglet (le lecteur de l'appareil). La fenêtre est ouverte tout de suite, sur
+  // le geste, puis reçoit le fichier ; dans l'appli du Mac (pas de nouvelle fenêtre) : l'aperçu.
+  function ouvrirPiece(idT) {
+    var id = etat.compte, t = ticketOuFile(id, idT);
+    if (!t) return;
+    if (MAC || window.navigator.standalone === true) { voirJustificatif(idT); return; }
+    var w = null; try { w = window.open("", "_blank"); } catch (e) { w = null; }
+    if (w) try { w.document.title = t.fichierNom || "Pièce"; w.document.body.innerHTML = '<p style="font:15px sans-serif;padding:24px;color:#555">Ouverture…</p>'; } catch (e) {}
+    fichierDe(id, t).then(function (f) {
+      if (!f || !f.blob) throw new Error("lourd");
+      var u = URL.createObjectURL(f.blob);
+      if (w && !w.closed) w.location.replace(u); else voirJustificatif(idT);
+      setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 10 * 60000);
+    }).catch(function (e) {
+      var l = lienDrive(t.fichierUrl);
+      if (w && !w.closed) { if (l) w.location.replace(l); else w.close(); }
+      if (!l || !w) avis(e && e.message !== "lourd" ? e.message : "Cette pièce s'ouvre dans Drive.", true);
+    });
+  }
+  function dupliquer(idT) {
+    var t = ticketDe(etat.compte, idT); if (!t) return;
+    ouvrirFormulaire();
+    var m = { tkNom: t.nom || "", tkMotif: t.motif || "", tkMontant: Number(t.montant) > 0 ? Number(t.montant).toFixed(2) : "" };
+    Object.keys(m).forEach(function (k) { var e = document.getElementById(k); if (e) e.value = m[k]; });
+    try { if (/^[A-Z]{3}$/.test(t.devise || "")) choisirDevise(t.devise); } catch (e) {}
+    var d = document.getElementById("tkMontant"); if (d) try { d.focus(); d.select(); } catch (e) {}
+  }
+
+  // ---- Envoyer par mail à qui l'on veut (moteur v22) ----
+  var envoi = null;   // { ids, adresses: [], renvoi }
+  function adressesRecentes(id) { var l = []; try { l = JSON.parse(lire("origami_tk_adresses@" + id) || "[]"); } catch (e) { l = []; } return (Array.isArray(l) ? l : []).filter(function (x) { return typeof x === "string" && /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/.test(x); }).slice(0, 12); }
+  function retenirAdresses(id, l) { var t = l.concat(adressesRecentes(id).filter(function (x) { return l.map(function (y) { return y.toLowerCase(); }).indexOf(x.toLowerCase()) < 0; })).slice(0, 12); garder("origami_tk_adresses@" + id, JSON.stringify(t)); }
+  function adressesDe(v) { var vues = {}; return String(v || "").split(/[\s,;]+/).filter(function (x) { var k = x.toLowerCase(); if (!x || vues[k]) return false; vues[k] = 1; return true; }); }
+  function attendreEnregistres(id, ids) {   // des pièces tout juste scannées sont peut-être encore en route vers le moteur
+    return new Promise(function (ok, ko) {
+      var debut = Date.now();
+      (function voir() {
+        var l = file.filter(function (x) { return x.compte === id && ids.indexOf(x.t.id) >= 0; });
+        if (l.some(function (x) { return x.etat === "erreur"; })) return ko(new Error("Une pièce n'a pas pu être enregistrée : réessaie-la avant de l'envoyer."));
+        if (!l.length && ids.every(function (i) { return ticketDe(id, i); })) return ok();
+        if (Date.now() - debut > 120000) return ko(new Error("L'enregistrement prend trop de temps : réessaie dans un instant."));
+        setTimeout(voir, 300);
+      })();
+    });
+  }
+  function ouvrirEnvoi(ids, o) {
+    o = o || {};
+    var id = etat.compte;
+    if (!tkNeuf(id)) { avis("Envoyer à une adresse choisie arrive avec la prochaine mise à jour du moteur de ce compte. En attendant : « Ouvrir avec… », « Télécharger », ou l'envoi groupé habituel.", true); return; }
+    var enCours = file.filter(function (x) { return x.compte === id && ids.indexOf(x.t.id) >= 0; }).map(function (x) { return x.t; });
+    var l = ids.map(function (i) { return ticketDe(id, i) || enCours.filter(function (t) { return t.id === i; })[0]; }).filter(Boolean);
+    if (!l.length) return;
+    var partis = l.filter(function (t) { return t.statut === "envoye"; }), payables = l.filter(function (t) { return t.statut !== "envoye" && !estDoc(t); });
+    var dest = destinatairesDe(id), connues = dest.map(function (d) { return d.email; }), rec = adressesRecentes(id).filter(function (x) { return connues.map(function (y) { return String(y).toLowerCase(); }).indexOf(x.toLowerCase()) < 0; });
+    var depart = o.adresses && o.adresses.length ? o.adresses : [];
+    envoi = { ids: l.map(function (t) { return t.id; }), renvoi: partis.length > 0 };
+    var s = somme(l.filter(function (t) { return Number(t.montant) > 0; })), tousDocs = l.every(estDoc);
+    var resume = l.length === 1 ? texte(titreTicket(l[0])) + (montantTicket(l[0]) ? " · " + texte(montantTicket(l[0])) : "") : nombre(l.length, tousDocs ? "document" : "pièce") + (l.some(function (t) { return Number(t.montant) > 0; }) ? " · " + texte(s) : "");
+    var sans = l.filter(function (t) { return !aPiece(id, t) && !t.fichierNom; }).length;
+    var puces = dest.map(function (d) { return [d.email, d.libelle || ""]; }).concat(rec.map(function (x) { return [x, ""]; }));
+    ouvrirVoile("<h2>" + (o.titre || "Envoyer par mail") + '</h2><p class="tk-resume">' + resume + "</p>" +
+      (partis.length ? '<p class="aide-fine">' + (partis.length === l.length ? (l.length > 1 ? "Ces tickets ont déjà été envoyés : ils repartent tels quels" : "Ce ticket a déjà été envoyé le " + jour(l[0].dateEnvoi) + " : il repart tel quel") : nombre(partis.length, "ticket") + " déjà envoyé" + (partis.length > 1 ? "s repartent" : " repart") + " aussi") + ", sans rien changer à son suivi de paiement.</p>" : "") +
+      (sans ? '<p class="aide-fine">' + (sans === l.length ? "Sans justificatif : le mail donnera seulement les informations." : nombre(sans, "ticket") + " sans justificatif : le mail donnera seulement ses informations.") + "</p>" : "") +
+      '<label class="champ">À<input id="tkA" type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="2000" placeholder="nom@exemple.com" value="' + texte(depart.join(", ")) + '"></label>' +
+      (puces.length ? '<div class="tk-puces" role="group" aria-label="Adresses connues">' + puces.map(function (p) { var on = depart.map(function (x) { return x.toLowerCase(); }).indexOf(String(p[0]).toLowerCase()) >= 0; return '<button class="tk-puce" data-tk-adresse="' + texte(p[0]) + '" aria-pressed="' + on + '" title="' + texte(p[0]) + '">' + texte(p[1] || p[0]) + "</button>"; }).join("") + "</div>" : "") +
+      '<label class="champ">Un mot (facultatif)<textarea id="tkMot" class="simple" maxlength="1000" placeholder="Bonjour, voici…"></textarea></label>' +
+      (payables.length ? '<label class="case"><input type="checkbox" id="tkConfirmation"' + (lire("origami_tickets_confirmation") ? " checked" : "") + "><span>Demander une confirmation de paiement<small>Le mail contiendra un lien pour cocher les tickets payés.</small></span></label>" : "") +
+      '<p class="aide-fine">Le mail part de ce compte Google, avec ' + (l.length > 1 ? "les pièces jointes" : "la pièce jointe") + "." + (l.some(function (t) { return t.statut !== "envoye"; }) ? " " + (l.length > 1 ? "Les tickets en attente passent" : "Le ticket passe") + " dans « Déjà envoyés »." : "") + "</p>" +
+      '<p id="tkSouci" class="souci" role="status"></p><div class="actions"><button class="bouton" data-tk="fermer">Annuler</button><button class="bouton fort" data-tk="envoi-partir">Envoyer</button></div>');
+    var a = document.getElementById("tkA");
+    if (a) { a.addEventListener("input", majPuces); a.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); var b = document.querySelector('[data-tk="envoi-partir"]'); if (b) b.click(); } }); if (!depart.length) try { a.focus(); } catch (e) {} }
+  }
+  function majPuces() {
+    var l = adressesDe(valeur("tkA")).map(function (x) { return x.toLowerCase(); });
+    Array.prototype.forEach.call(document.querySelectorAll(".tk-puce"), function (b) { b.setAttribute("aria-pressed", l.indexOf(String(b.getAttribute("data-tk-adresse")).toLowerCase()) >= 0 ? "true" : "false"); });
+  }
+  function basculerAdresse(adr) {
+    var a = document.getElementById("tkA"); if (!a) return;
+    var l = adressesDe(a.value), k = l.map(function (x) { return x.toLowerCase(); }).indexOf(adr.toLowerCase());
+    if (k >= 0) l.splice(k, 1); else l.push(adr);
+    a.value = l.join(", "); majPuces();
+    var z = document.getElementById("tkSouci"); if (z) z.textContent = "";
+  }
+  function partirEnvoi(b) {
+    var id = etat.compte, e = envoi, z = document.getElementById("tkSouci");
+    if (!e) return;
+    var adresses = adressesDe(valeur("tkA")), faux = adresses.filter(function (x) { return !/^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$/.test(x); });
+    if (!adresses.length) { z.textContent = "Indique au moins une adresse."; try { document.getElementById("tkA").focus(); } catch (x) {} return; }
+    if (faux.length) { z.textContent = "Cette adresse n'a pas l'air juste : " + faux[0]; try { document.getElementById("tkA").focus(); } catch (x) {} return; }
+    if (adresses.length > 20) { z.textContent = "20 adresses au plus pour un envoi."; return; }
+    var coche = document.getElementById("tkConfirmation"), confirmation = !!(coche && coche.checked), mot = valeur("tkMot");
+    if (coche) garder("origami_tickets_confirmation", confirmation ? "1" : "");
+    b.disabled = true; b.textContent = "Envoi du mail…";
+    attendreEnregistres(id, e.ids).then(function () {
+      return moteurAppel(id, "tickets.envoyer", { ids: e.ids, adresses: adresses, renvoi: e.renvoi, message: mot, confirmation: confirmation }, { lent: true });
+    }).then(function (r) {
+      retenirAdresses(id, adresses);
+      envoi = null; fermerVoile(); finSelection();
+      avis("Envoyé à " + adresses.join(", ") + " : " + nombre(Number(r && r.nb) || 0, "pièce") + ".");
+      rafraichir(id);
+    }, function (x) {
+      b.disabled = false; b.textContent = "Envoyer";
+      var z2 = document.getElementById("tkSouci");
+      var m = /Demande inconnue|Aucun ticket en attente/.test(x.message) && !tkNeuf(id) ? "Cette fonction arrive avec la prochaine mise à jour du moteur de ce compte." : x.message;
+      if (z2) z2.textContent = m; else avis(m, true);
+    });
+  }
+  function renvoyer(idT) {
+    var id = etat.compte, t = ticketDe(id, idT); if (!t) return;
+    var e = envoiDe(id, t.envoi), adr = e ? adressesDe(e.destinataires) : [];
+    ouvrirEnvoi([idT], { titre: "Renvoyer par mail", adresses: adr });
+  }
+
+  // ---- Sélection de plusieurs tickets ----
+  function debutSelection(idT) { tk.selection = {}; if (idT) tk.selection[idT] = 1; fermerOptions(false); fermerMenuPlus(); majTickets(); }
+  function finSelection() { if (!tk.selection) return; tk.selection = null; majTickets(); }
+  function choisis() { var id = etat.compte; return tk.selection ? Object.keys(tk.selection).filter(function (i) { return ticketDe(id, i); }) : []; }
+  function basculerChoix(idT) {
+    if (!tk.selection) return;
+    if (tk.selection[idT]) delete tk.selection[idT]; else tk.selection[idT] = 1;
+    Array.prototype.forEach.call(document.querySelectorAll(".rangee[data-tk-rangee]"), function (r) { if (r.getAttribute("data-tk-rangee") === idT) { r.classList.toggle("choisi", !!tk.selection[idT]); r.setAttribute("aria-selected", tk.selection[idT] ? "true" : "false"); } });
+    majBarre();
+  }
+  var PICTOS_BARRE = {
+    mail: picto('<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>'),
+    partager: picto('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 12H5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1"/>'),
+    telecharger: picto('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
+    ouvrir: picto('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+    renvoyer: picto('<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/><path d="M15 15h4M17 13l2 2-2 2"/>'),
+    dupliquer: picto('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    drive: picto('<path d="M9 4h6l6 10-3 5H6l-3-5z"/><path d="M9 4 3 14M15 4l6 10M6 19l3-5h12"/>'),
+    choisir: picto('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/>'),
+    fermer: picto('<path d="M6 6l12 12M18 6L6 18"/>')
+  };
+  function majBarre() {
+    var z = document.getElementById("tkBarre"), ap = document.querySelector(".appli.avec-plus");
+    if (ap) ap.classList.toggle("en-selection", !!tk.selection);
+    if (!z) return;
+    if (!tk.selection) { z.hidden = true; z.innerHTML = ""; return; }
+    var id = etat.compte, l = choisis().map(function (i) { return ticketDe(id, i); }), n = l.length;
+    var avecPiece = l.filter(function (t) { return aPiece(id, t); }).length, dus = l.filter(function (t) { return t.statut === "envoye" && !t.datePaiement && !estDoc(t); }).length;
+    var visibles = visiblesIci().length;
+    function b(geste, nom, ic, off, classe) { return '<button class="tk-geste ' + (classe || "") + '" data-tk-barre="' + geste + '"' + (off ? " disabled" : "") + ' title="' + nom + '">' + ic + "<span>" + nom + "</span></button>"; }
+    z.hidden = false;
+    z.innerHTML = '<div class="tk-barre-tete"><button class="tk-geste rond" data-tk-barre="fin" aria-label="Quitter la sélection" title="Quitter la sélection">' + PICTOS_BARRE.fermer + '</button><strong aria-live="polite">' + (n ? nombre(n, "sélectionné") + (l.some(function (t) { return Number(t.montant) > 0; }) ? " · " + texte(somme(l.filter(function (t) { return Number(t.montant) > 0; }))) : "") : "Touche les tickets à choisir") + "</strong>" +
+      '<button class="lien" data-tk-barre="tout">' + (n >= visibles && n ? "Aucun" : "Tout") + "</button></div>" +
+      '<div class="tk-barre-gestes">' + b("mail", "Envoyer", PICTOS_BARRE.mail, !n, "fort") + (peutPartagerIci() ? b("partager", "Ouvrir avec…", PICTOS_BARRE.partager, !avecPiece) : "") + b("telecharger", "Télécharger", PICTOS_BARRE.telecharger, !avecPiece) +
+      b("payer", "Payé", PICTOS_TK.payer, !dus) + b("suppr", "Supprimer", PICTOS_TK.suppr, !n, "rouge") + "</div>";
+  }
+  function visiblesIci() { var vus = {}, l = []; Array.prototype.forEach.call(document.querySelectorAll(".rangee[data-tk-rangee]"), function (r) { var i = r.getAttribute("data-tk-rangee"); if (!vus[i]) { vus[i] = 1; l.push(i); } }); return l; }
+  function gesteBarre(g) {
+    var id = etat.compte, ids = choisis();
+    if (g === "fin") { finSelection(); return; }
+    if (g === "tout") {
+      var vis = visiblesIci();
+      var tous = ids.length >= vis.length && ids.length > 0; tk.selection = {};
+      if (!tous) vis.forEach(function (i) { tk.selection[i] = 1; });
+      majTickets(); return;
+    }
+    if (!ids.length) return;
+    if (g === "mail") ouvrirEnvoi(ids);
+    else if (g === "partager") partagerTickets(ids);
+    else if (g === "telecharger") telechargerTickets(ids);
+    else if (g === "payer") { var dus = ids.filter(function (i) { var t = ticketDe(id, i); return t.statut === "envoye" && !t.datePaiement && !estDoc(t); }); if (dus.length) { marquerPaye(dus, true); finSelection(); } }
+    else if (g === "suppr") {
+      var l = ids.map(function (i) { return ticketDe(id, i); }), partis = l.filter(function (t) { return t.statut === "envoye"; }).length;
+      demander("Supprimer " + nombre(l.length, "ticket") + " ?", (partis ? (partis === l.length ? "Déjà envoyés : ils disparaissent de l'appli, leurs pièces restent dans le Drive (le mail parti garde ses liens). " : nombre(partis, "ticket") + " déjà envoyé" + (partis > 1 ? "s gardent leur" : " garde sa") + " pièce dans le Drive. ") : "") + (partis < l.length ? "Les pièces des tickets en attente vont à la corbeille du Drive (30 jours)." : ""),
+        [{ nom: "Annuler" }, { nom: "Supprimer", fort: true, action: function () {
+          ids.forEach(function (i) { masquees[id + "/tickets/" + i] = 1; pieces.retirer(id, i); });
+          tk.selection = null; rafraichir(id);
+          ids.reduce(function (p, i) { return p.then(function () { return moteurAppel(id, "tickets.supprimer", { id: i }).catch(function (e) { avis(e.message, true); }); }); }, Promise.resolve())
+            .then(function () { ids.forEach(function (i) { delete masquees[id + "/tickets/" + i]; }); avis(nombre(ids.length, "ticket") + " supprimé" + (ids.length > 1 ? "s." : ".")); rafraichir(id); });
+        } }]);
+    }
+  }
+  // Appui long sur un ticket : entre en sélection ; en sélection, toucher un ticket le coche ou le décoche.
+  var appui = null;
+  document.addEventListener("pointerdown", function (ev) {
+    var r = ev.target.closest ? ev.target.closest(".rangee[data-tk-rangee]") : null;
+    if (appui) { clearTimeout(appui.t); appui = null; }
+    tk.doigt = ev.pointerType === "touch" || ev.pointerType === "pen";
+    if (!r || tk.selection || etat.vue !== "tickets0" || (ev.pointerType === "mouse" && ev.button !== 0) || ev.target.closest("button, a, input")) return;
+    appui = { x: ev.clientX, y: ev.clientY, t: setTimeout(function () { appui = null; try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} debutSelection(r.getAttribute("data-tk-rangee")); tk.vientDeChoisir = Date.now(); }, 480) };
+  }, true);
+  ["pointerup", "pointercancel", "pointerleave", "scroll"].forEach(function (n) { document.addEventListener(n, function () { if (appui) { clearTimeout(appui.t); appui = null; } }, true); });
+  document.addEventListener("pointermove", function (ev) { if (appui && Math.hypot(ev.clientX - appui.x, ev.clientY - appui.y) > 10) { clearTimeout(appui.t); appui = null; } }, true);
+  // Au doigt, l'appui long du téléphone (menu du système) arrive parfois avant le nôtre : il vaut le même geste, sans son menu.
+  document.addEventListener("contextmenu", function (ev) {
+    var r = ev.target.closest ? ev.target.closest(".rangee[data-tk-rangee]") : null;
+    if (!r || etat.vue !== "tickets0" || !tk.doigt) return;
+    ev.preventDefault();
+    if (appui && !tk.selection) { clearTimeout(appui.t); appui = null; debutSelection(r.getAttribute("data-tk-rangee")); tk.vientDeChoisir = Date.now(); }
+  });
+  document.addEventListener("click", function (ev) {
+    if (!tk.selection || etat.vue !== "tickets0") return;
+    var r = ev.target.closest ? ev.target.closest(".rangee[data-tk-rangee]") : null;
+    if (!r) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (tk.vientDeChoisir && Date.now() - tk.vientDeChoisir < 500) return;   // le clic qui suit l'appui long
+    basculerChoix(r.getAttribute("data-tk-rangee"));
+  }, true);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && tk.selection && voile.hidden && !document.querySelector(".oap")) { ev.preventDefault(); finSelection(); } });
+
+  // ---- Scanner ou importer un document, sans rien remplir (moteur v22) ----
+  function nomSansExtension(n) { return String(n || "").replace(/\.(pdf|jpe?g|png|webp|heic|gif)$/i, "").replace(/_+/g, " ").trim(); }
+  function ajouterDocument(promesseFichier, nomFichier, source) {
+    var id = etat.compte, d = new Date(), auj = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    var t = { id: nouvelId(), genre: "document", nom: "Document", dateTicket: auj, montant: 0, devise: deviseHabituelle(), motif: nomSansExtension(nomFichier).slice(0, 200) || "Document", commentaire: "", fichierNom: nomFichier, statut: "attente" };
+    promesseFichier.catch(function () {});
+    file.unshift({ compte: id, t: t, fichier: promesseFichier, etat: "attente", msg: "", essais: 0 });
+    garderIci(id, t.id, promesseFichier, "", source);
+    tk.onglet = "tickets"; rafraichir(id); pomper();
+    return t;
+  }
+  function apresDocument(t) {
+    ouvrirVoile("<h2>Document prêt</h2>" + '<p class="tk-resume">' + texte(t.fichierNom || t.motif) + '</p><p class="aide-fine">' + (pieces.actif() ? "Il est gardé sur cet appareil et rangé dans le Drive de ce compte." : "Il est rangé dans le Drive de ce compte.") + ' Tu le retrouves dans la liste.</p>' +
+      '<div class="tk-suite"><button class="bouton fort" data-tk-suite="mail" data-de="' + texte(t.id) + '">' + PICTOS_BARRE.mail + 'Envoyer par mail</button><button class="bouton" data-tk-suite="partager" data-de="' + texte(t.id) + '">' + PICTOS_BARRE.partager + 'Ouvrir avec…</button>' +
+      '<button class="bouton" data-tk-suite="voir" data-de="' + texte(t.id) + '">' + PICTOS_TK.voir + 'Ouvrir</button><button class="bouton" data-tk-suite="autre">' + PICTO_PIECE + 'Scanner un autre</button></div>' +
+      '<p class="aide-fine">C\'est une dépense à faire rembourser ? <button class="lien" data-tk-suite="ticket" data-de="' + texte(t.id) + '">En faire un ticket</button></p>' +
+      '<div class="actions"><button class="bouton" data-tk="fermer">Terminé</button></div>');
+  }
+  function scannerDocument() {
+    var id = etat.compte, d = new Date(), deux = function (n) { return ("0" + n).slice(-2); };
+    var nomScan = "Scan " + d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()) + " " + deux(d.getHours()) + "h" + deux(d.getMinutes());
+    chargerScanner().then(function (S) { return S.ouvrir({ nom: nomScan, titre: "Scanner un document", couleur: "#1f5cff", arrierePlan: true, formats: true, camera: MAC ? CAMERA_MAC : undefined, sansCamera: MAC && !CAMERA_MAC ? "Pour photographier avec la caméra du Mac, il faut la nouvelle version de l'appli pour Mac. En attendant : « Choisir une image »." : "" }); }).then(function (r) {
+      if (!r || etat.compte !== id) return;
+      var pret = r.pret ? r.pret : Promise.resolve(r), source = pret.then(function (f) { return (f.images && f.images[0]) || null; }, function () { return null; });
+      var fichier = pret.then(function (f) {
+        var bl = f.fichier || f.pdf;
+        if (bl.size > 15 * 1024 * 1024) throw new Error("Ce scan est trop lourd (15 Mo au plus) : refais-le avec moins de pages.");
+        return f.base64().then(function (b) { return { base64: b, nom: f.nom, type: f.type || "application/pdf" }; });
+      });
+      var t = ajouterDocument(fichier, r.nom, source);
+      fichier.then(null, function (e) { avis((e && e.message) || "Le scan n'a pas pu être préparé.", true); });
+      apresDocument(t);
+    }, function (e) { avis(e.message, true); });
+  }
+  function importerDocuments(fichiers) {
+    var dernier = null, n = 0;
+    Array.prototype.slice.call(fichiers || [], 0, 20).forEach(function (f) {
+      if (!/^image\/|pdf$/i.test(f.type || "") && !/\.(pdf|jpe?g|png|webp|gif|heic)$/i.test(f.name || "")) return;
+      var p = lireFichier(f); dernier = ajouterDocument(p, f.name, /^image\//.test(f.type || "") ? f : null); n++;
+      p.then(null, function (e) { avis(f.name + " : " + e.message, true); });
+    });
+    if (!n) { avis("Choisis des images ou des PDF.", true); return; }
+    if (n === 1) apresDocument(dernier); else avis(nombre(n, "document") + " ajoutés.");
+  }
+  document.addEventListener("change", function (ev) {
+    if (!ev.target || ev.target.id !== "tkImport") return;
+    var l = Array.prototype.slice.call(ev.target.files || []); ev.target.value = "";
+    if (l.length && etat.vue === "tickets0" && compte(etat.compte)) importerDocuments(l);
+  });
+  // Glisser des fichiers sur la liste (ordinateur) : autant de documents.
+  document.addEventListener("dragover", function (ev) { if (etat.vue === "tickets0" && tkNeuf(etat.compte) && voile.hidden && ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], "Files") >= 0 && document.getElementById("tkAttente")) ev.preventDefault(); });
+  document.addEventListener("drop", function (ev) {
+    if (etat.vue !== "tickets0" || !tkNeuf(etat.compte) || !voile.hidden || !ev.dataTransfer || !ev.dataTransfer.files || !ev.dataTransfer.files.length || !document.getElementById("tkAttente")) return;
+    ev.preventDefault(); importerDocuments(ev.dataTransfer.files);
+  });
+
   // Les boutons de l'écran Tickets et de ses fenêtres. Rend vrai si le clic était pour lui.
   function clicTickets(b, d) {
     if (d.reponse && tk.boutons) { var rep = tk.boutons[Number(d.reponse)], coche = document.getElementById("tkConfirmation"), oui = !!(coche && coche.checked), mot = valeur("tkMessage"); fermerVoile(); if (rep && rep.action) rep.action(oui, mot); return true; }
@@ -2651,11 +3320,45 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (d.tk === "menu-plus") { var mp = document.getElementById("tkMenuPlus"); if (mp) { mp.hidden = !mp.hidden; b.setAttribute("aria-expanded", mp.hidden ? "false" : "true"); } return true; }
     if (d.tk === "scan-direct") { fermerMenuPlus(); ouvrirFormulaire(); scanner(true); return true; }
     if (d.tk === "enregistrer-modif") { enregistrerModification(); return true; }
-    if (d.tk === "sans-fichier") { tk.sansFichier = true; tk.fichier = null; tk.fichierNom = ""; var p0 = b.closest("p"); if (p0) p0.textContent = "Justificatif retiré (à l'enregistrement)."; var z0 = document.getElementById("tkDepot"); if (z0) { z0.textContent = "Ajouter une photo ou un fichier du reçu"; z0.classList.remove("ok"); } return true; }
+    if (d.tk === "sans-fichier") { tk.sansFichier = true; tk.fichier = null; tk.fichierNom = ""; tk.source = null; var p0 = b.closest("p"); if (p0) p0.textContent = "Justificatif retiré (à l'enregistrement)."; var z0 = document.getElementById("tkDepot"); if (z0) { z0.textContent = "Ajouter une photo ou un fichier du reçu"; z0.classList.remove("ok"); } return true; }
     if (d.tk === "copier-lien") { copierLien(); return true; }
     if (d.tk === "enregistrer" || d.tk === "suivant") { enregistrerTicket(d.tk === "suivant"); return true; }
     if (etat.vue !== "tickets0" || !compte(etat.compte)) return false;
-    if (d.onglet) { tk.onglet = d.onglet; tk.plus = 50; dessinerTickets(); return true; }
+    if (d.onglet) { tk.onglet = d.onglet; tk.plus = 50; tk.selection = null; dessinerTickets(); return true; }
+    // 17.12 : Tickets et scanner
+    if (d.tk === "scan-doc") { fermerMenuPlus(); scannerDocument(); return true; }
+    if (d.tk === "importer") { fermerMenuPlus(); var ti = document.getElementById("tkImport"); if (ti) ti.click(); return true; }
+    if (d.tk === "selection") { debutSelection(); return true; }
+    if (d.tkBarre) { gesteBarre(d.tkBarre); return true; }
+    if (d.tk === "envoi-partir") { partirEnvoi(b); return true; }
+    if (d.tkAdresse) { basculerAdresse(d.tkAdresse); return true; }
+    if (d.tkSuite) {
+      var deS = d.de || "";
+      if (d.tkSuite === "mail") { fermerVoile(); ouvrirEnvoi([deS]); }
+      else if (d.tkSuite === "partager") partagerTickets([deS]);
+      else if (d.tkSuite === "voir") voirJustificatif(deS);
+      else if (d.tkSuite === "autre") { fermerVoile(); scannerDocument(); }
+      else if (d.tkSuite === "ticket") { b.disabled = true; attendreEnregistres(etat.compte, [deS]).then(function () { ouvrirModification(deS, true); }, function (e) { b.disabled = false; avis(e.message, true); }); }
+      return true;
+    }
+    if (d.tkEnTicket) { ouvrirModification(d.tkEnTicket, true); return true; }
+    if (d.tkPartager) { partagerTickets([d.tkPartager]); return true; }
+    if (d.tkOuvrirPiece) { ouvrirPiece(d.tkOuvrirPiece); return true; }
+    if (d.tkTelecharger) { telechargerTickets([d.tkTelecharger]); return true; }
+    if (d.tkMail) { ouvrirEnvoi([d.tkMail]); return true; }
+    if (d.tkRenvoyer) { renvoyer(d.tkRenvoyer); return true; }
+    if (d.tkDrive) { var tD = ticketDe(etat.compte, d.tkDrive), uD = tD && lienDrive(tD.fichierUrl); if (uD) window.open(uD, "_blank", "noopener"); return true; }
+    if (d.tkDupliquer) { dupliquer(d.tkDupliquer); return true; }
+    if (d.tkChoisir) { debutSelection(d.tkChoisir); return true; }
+    if (d.tk === "appareil") { ouvrirAppareil(); return true; }
+    if (d.tk === "pieces-actif") { garder("origami_tk_pieces", pieces.actif() ? "non" : ""); if (!pieces.actif()) rapat.file = []; tk.accord = ""; majTickets(); majAppareil(); return true; }
+    if (d.tk === "pieces-reprendre" || d.tk === "pieces-tout") { if (d.tk === "pieces-tout") garder("origami_tk_pieces_tout", "1"); rapat.rates = 0; rapat.lourds = {}; tk.accord = ""; majTickets(); majAppareil(); return true; }
+    if (d.tk === "pieces-vider") {
+      var idV = etat.compte, uV = pieces.usage(idV);
+      demander("Vider cet appareil ?", nombre(uV.nb, "pièce") + " (" + poids(uV.taille) + ") " + (uV.nb > 1 ? "sont retirées" : "est retirée") + " de cet appareil. Rien n'est supprimé dans le Drive : chaque pièce revient ici quand tu l'ouvres.",
+        [{ nom: "Annuler" }, { nom: "Vider", fort: true, action: function () { garder("origami_tk_pieces_tout", ""); garder("origami_tk_pieces_depuis", new Date().toISOString()); rapat.file = []; pieces.vider(idV).then(function () { avis("Cet appareil est vidé. Les pièces restent dans le Drive."); majTickets(); }); } }]);
+      return true;
+    }
     if (d.tk === "plus") { tk.plus += 50; majTickets(); return true; }
     if (d.tkOptions) { ouvrirOptions(d.tkOptions, b); return true; }
     if (d.tkModif) { ouvrirModification(d.tkModif); return true; }
@@ -3110,7 +3813,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (installee(c.id, "tickets")) {
       var tous = ticketsDe(c.id), conf = {};
       envoisDe(c.id).forEach(function (e) { if (e.confirmation) conf[e.id] = 1; });
-      tk = { attente: tous.filter(function (t) { return t.statut !== "envoye"; }).length + fileDe(c.id).length, total: somme(tous.filter(function (t) { return t.statut !== "envoye"; }).concat(fileDe(c.id).map(function (x) { return x.t; }))), impayes: tous.filter(function (t) { return t.statut === "envoye" && !t.datePaiement && conf[t.envoi]; }).length };
+      tk = { attente: tous.filter(function (t) { return t.statut !== "envoye" && !estDoc(t); }).length + fileTickets(c.id).length, total: somme(tous.filter(function (t) { return t.statut !== "envoye" && !estDoc(t); }).concat(fileTickets(c.id).map(function (x) { return x.t; }))), impayes: tous.filter(function (t) { return t.statut === "envoye" && !t.datePaiement && conf[t.envoi]; }).length };
     }
     // Le point du jour : une phrase, une pastille, et les chiffres qui comptent.
     var ph = phraseDuJour(L, R, tk), tuiles = "";
@@ -4279,7 +4982,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   function bordAutre(c) {
     var h = {}, tk = installee(c.id, "tickets");
     if (tk) {
-      var tous = ticketsDe(c.id), att = tous.filter(function (t) { return t.statut !== "envoye"; }).concat(fileDe(c.id).map(function (x) { return x.t; }));
+      var tous = ticketsDe(c.id), att = tous.filter(function (t) { return t.statut !== "envoye" && !estDoc(t); }).concat(fileTickets(c.id).map(function (x) { return x.t; }));
       h.tickets = '<article class="bloc" data-bloc="tickets"><div class="tete">' + icone("tickets") + "<h2>Tickets</h2>" + '<button class="lien" data-vue="tickets0" data-de="' + c.id + '">Ouvrir</button></div><div class="sommes"><div><strong>' + att.length + "</strong><span>en attente d'envoi</span></div><div><strong>" + texte(somme(att)) + "</strong><span>à envoyer</span></div></div></article>";
     }
     var bm = blocsMoteur(c);
@@ -5837,7 +6540,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   function oublierCompte(id) {
     if (!FENETRE) retiresNoter(id);
     delete etat.noms[id]; delete fenComptes[id]; oublierCompta(id); oublierModules(id); garder("origami_boite@" + id, ""); etat.ajoutes = etat.ajoutes.filter(function (c) { return c.id !== id; }); delete etat.masques[id];
-    delete moteurs[id]; delete memoires[id]; oublierDiff(id); if (window.OrigamiRepertoire) window.OrigamiRepertoire.oublier(id); if (window.OrigamiPartage) window.OrigamiPartage.oublier(id); file = file.filter(function (x) { return x.compte !== id; }); retenirMoteurs(); garderMemoire(id);
+    delete moteurs[id]; delete memoires[id]; oublierDiff(id); if (window.OrigamiRepertoire) window.OrigamiRepertoire.oublier(id); if (window.OrigamiPartage) window.OrigamiPartage.oublier(id); file = file.filter(function (x) { return x.compte !== id; }); pieces.vider(id, true); retenirMoteurs(); garderMemoire(id);
   }
   // Retirer la compagnie : tout ce qui la relie à cet appareil est oublié, puis elle disparaît des comptes.
   function retirerCompagnie() {
