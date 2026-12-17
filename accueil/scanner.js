@@ -38,11 +38,15 @@
  * 30.11.2026 (version .2), retours de Sévane : bords mieux trouvés en pénombre et avec une ombre sur un coin (contraste étiré,
  *   trous bouchés, côtés prolongés) ; téléphone tourné : caméra sur toute la largeur, déclencheur à droite ; barre du haut fine
  *   posée sur l'image, Lampe et Autre caméra en pictogrammes ; recadrage affiché aussitôt la photo prise.
+ * 17.12.2026 (version 2026-12-17.1), demande de Sévane : repérage plus précis du ticket, en direct comme sur la photo. Les
+ *   candidats sont notés par la netteté de leurs bords (plus de faux cadre sur une table vide), les côtés sont recalés sur le
+ *   bord réel (au demi-pixel près), un doigt ou une ombre sur un bord ne font plus échouer, le papier clair sur fond clair est
+ *   mieux trouvé (« clair et peu coloré »), et le cadre est lissé d'une image à l'autre pendant qu'on vise. Voir « repérage précis ».
  */
 (function (global) {
   "use strict";
   if (global.OrigamiScanner) return;
-  var VERSION = "2026-11-30.2";
+  var VERSION = "2026-12-17.1";
   var ICI = (document.currentScript && document.currentScript.src) || "";   // lecture.js est à côté de ce fichier
   var MAX_SOURCE = 2600, MAX_SORTIE = 2000, MAX_APERCU = 1100, QUALITE = 0.86;
   var EFFETS = [
@@ -292,6 +296,262 @@
       if (!signe) signe = z > 0 ? 1 : -1; else if ((z > 0 ? 1 : -1) !== signe) return false;
     }
     return true;
+  }
+
+  // ---------------------------------------------------------------- repérage précis (17.12.2026, version 2026-12-17.1)
+  // Demande de Sévane : le ticket entouré pendant qu'on vise n'était pas assez précis. Trois changements :
+  //  1. plusieurs essais de masque (luminosité seule, et « clair ET peu coloré » : le papier est blanc, la peau, le bois, une table
+  //     colorée ne le sont pas), plusieurs seuils et les trois plus grandes taches ; chaque quadrilatère candidat est noté par ses
+  //     BORDS : un vrai bord a, sur presque toute sa longueur, un saut de clarté net entre dedans et dehors. Le meilleur l'emporte ;
+  //     sans bord net nulle part (table vide, carrelage), rien n'est entouré plutôt qu'un faux cadre ;
+  //  2. les côtés sont ensuite recalés sur le bord réel de l'image (droites ajustées sur les points de plus fort contraste, en
+  //     écartant ceux qui n'y sont pas : doigt, ombre, logo foncé au bord), au lieu du bord flou du masque ;
+  //  3. pendant qu'on vise, le cadre est lissé d'une image à l'autre et tenu un instant si une image est ratée (plus de sautillement).
+  function canauxRep(p) {
+    var w = p.width, h = p.height, n = w * h, d = ctx2d(p).getImageData(0, 0, w, h).data, L = new Uint8Array(n), V = new Uint8Array(n), i;
+    for (i = 0; i < n; i++) {
+      var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], l = (r * 77 + g * 150 + b * 29) >> 8, mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      L[i] = l; var v = l - (mx - mn) * 1.2; V[i] = v < 0 ? 0 : v;
+    }
+    return { w: w, h: h, L: etirer(L), V: etirer(V) };
+  }
+  function etirer(L) {   // contraste étiré entre les 2 % les plus sombres et les 2 % les plus clairs
+    var n = L.length, h0 = new Uint32Array(256), lo = 0, hi = 255, c = 0, i;
+    for (i = 0; i < n; i++) h0[L[i]]++;
+    for (i = 0; i < 256; i++) { c += h0[i]; if (c >= n * 0.02) { lo = i; break; } }
+    for (c = 0, i = 255; i >= 0; i--) { c += h0[i]; if (c >= n * 0.02) { hi = i; break; } }
+    var o = new Uint8Array(n); if (hi - lo < 12) { o.plat = true; return o; }
+    var e = 255 / (hi - lo); o.gain = e;
+    for (i = 0; i < n; i++) { var v = (L[i] - lo) * e; o[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+    return o;
+  }
+  function otsu(B) {
+    var n = B.length, hist = new Float64Array(256), i, somme = 0, sB = 0, wB = 0, best = 0, seuil = 128;
+    for (i = 0; i < n; i++) hist[B[i]]++;
+    for (i = 0; i < 256; i++) somme += i * hist[i];
+    for (i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue; var wF = n - wB; if (!wF) break;
+      sB += i * hist[i]; var mB = sB / wB, mF = (somme - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > best) { best = v; seuil = i; }
+    }
+    return seuil;
+  }
+  // Masque « plus clair que seuil », fermé, puis les plus grandes taches ; chacune donne au plus un quadrilatère (coordonnées de B).
+  function quadsDuMasque(B, w, h, seuil, combien) {
+    var n = w * h, M = new Uint8Array(n), i;
+    for (i = 0; i < n; i++) M[i] = B[i] > seuil ? 255 : 0;
+    var G = flou(M, w, h, 2);
+    for (i = 0; i < n; i++) G[i] = G[i] > 0 ? 255 : 0;
+    var F = flou(G, w, h, 2);
+    for (i = 0; i < n; i++) M[i] = F[i] >= 255 || (M[i] && G[i]) ? 1 : 0;
+    var etiq = new Int32Array(n), pile = new Int32Array(n), num = 0, tailles = [0];
+    for (i = 0; i < n; i++) {
+      if (etiq[i] || !M[i]) continue;
+      num++; var haut = 0, t = 0; pile[haut++] = i; etiq[i] = num;
+      while (haut) {
+        var q = pile[--haut], x = q % w; t++;
+        if (x > 0 && !etiq[q - 1] && M[q - 1]) { etiq[q - 1] = num; pile[haut++] = q - 1; }
+        if (x < w - 1 && !etiq[q + 1] && M[q + 1]) { etiq[q + 1] = num; pile[haut++] = q + 1; }
+        if (q >= w && !etiq[q - w] && M[q - w]) { etiq[q - w] = num; pile[haut++] = q - w; }
+        if (q < n - w && !etiq[q + w] && M[q + w]) { etiq[q + w] = num; pile[haut++] = q + w; }
+      }
+      tailles.push(t);
+    }
+    var ordre = []; for (i = 1; i <= num; i++) if (tailles[i] >= n * 0.06 && tailles[i] <= n * 0.97) ordre.push(i);
+    ordre.sort(function (a, b) { return tailles[b] - tailles[a]; }); ordre = ordre.slice(0, combien || 3);
+    var sortie = [];
+    ordre.forEach(function (num0) {
+      var bordure = 0, bord = [];
+      for (var j = 0; j < n; j++) {
+        if (etiq[j] !== num0) continue;
+        var xx = j % w, yy = (j - xx) / w, auBord = xx === 0 || yy === 0 || xx === w - 1 || yy === h - 1;
+        if (auBord) bordure++;
+        if (auBord || etiq[j - 1] !== num0 || etiq[j + 1] !== num0 || etiq[j - w] !== num0 || etiq[j + w] !== num0) bord.push({ x: xx + 0.5, y: yy + 0.5 });
+      }
+      if (bordure > (w + h) * 1.2) return;   // la tache est le fond, pas le ticket
+      var quad = quadrilatere(enveloppe(bord), w, h);
+      if (!quad) return;
+      var pts = ordonner(quad);
+      if (!pts || !convexe(pts) || aire(pts) < n * 0.06) return;
+      pts.remplissage = tailles[num0] / aire(pts);
+      sortie.push(pts);
+    });
+    return sortie;
+  }
+  function ordonner(quad) {   // haut-gauche, haut-droite, bas-droite, bas-gauche
+    var tl = quad[0], tr = quad[0], br = quad[0], bl = quad[0];
+    quad.forEach(function (q) { if (q.x + q.y < tl.x + tl.y) tl = q; if (q.x + q.y > br.x + br.y) br = q; if (q.x - q.y > tr.x - tr.y) tr = q; if (q.x - q.y < bl.x - bl.y) bl = q; });
+    if (tl === tr || tl === br || tl === bl || tr === br || tr === bl || br === bl) return null;
+    return [{ x: tl.x, y: tl.y }, { x: tr.x, y: tr.y }, { x: br.x, y: br.y }, { x: bl.x, y: bl.y }];
+  }
+  function lireB(B, w, h, x, y) {   // valeur bilinéaire, bords recopiés
+    if (x < 0) x = 0; else if (x > w - 1.001) x = w - 1.001;
+    if (y < 0) y = 0; else if (y > h - 1.001) y = h - 1.001;
+    var x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, k = y0 * w + x0;
+    return B[k] * (1 - fx) * (1 - fy) + B[k + 1] * fx * (1 - fy) + B[k + w] * (1 - fx) * fy + B[k + w + 1] * fx * fy;
+  }
+  // Pour chaque côté : des points le long du côté ; à chacun, le saut « dedans plus clair que dehors » le plus fort sur la normale.
+  function sondes(B, w, h, pts, portee, nb) {
+    var cx = 0, cy = 0, cotes = [];
+    pts.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });
+    for (var s = 0; s < 4; s++) {
+      var a = pts[s], b = pts[(s + 1) % 4], lx = b.x - a.x, ly = b.y - a.y, lg = Math.hypot(lx, ly) || 1, nx = ly / lg, ny = -lx / lg;
+      if ((a.x + b.x) / 2 * nx + (a.y + b.y) / 2 * ny < cx * nx + cy * ny) { nx = -nx; ny = -ny; }   // normale vers l'extérieur
+      var l = [], dem = 1.5;
+      for (var k = 0; k < nb; k++) {
+        var t = 0.06 + 0.88 * (k + 0.5) / nb, px = a.x + lx * t, py = a.y + ly * t, mieux = -1e9, ou = 0, vrai = 0;
+        for (var u = -portee; u <= portee; u += 0.5) {
+          var dedans = lireB(B, w, h, px + nx * (u - dem), py + ny * (u - dem)), dehors = lireB(B, w, h, px + nx * (u + dem), py + ny * (u + dem)), f = dedans - dehors;
+          var val = f * (1 - 0.45 * Math.abs(u) / portee);   // à saut égal, le bord le plus proche du cadre de départ
+          if (val > mieux) { mieux = val; ou = u; vrai = f; }
+        }
+        l.push({ x: px + nx * ou, y: py + ny * ou, f: vrai, u: ou });
+      }
+      cotes.push(l);
+    }
+    return cotes;
+  }
+  // Note d'un candidat : part des points de chaque côté où le saut est net, près du côté. Un côté caché (doigt) baisse la note sans l'annuler.
+  function noter(B, w, h, pts, gain) {
+    var seuil = Math.max(22, 9 * (gain || 1));   // un saut d'au moins 9 niveaux sur l'image d'origine : un dégradé étiré n'est pas un bord
+    var cotes = sondes(B, w, h, pts, 2.5, 24), parts = cotes.map(function (l) { return l.filter(function (q) { return q.f >= seuil; }).length / l.length; });
+    var tri = parts.slice().sort(function (a, b) { return a - b; });
+    var note = (tri[1] + tri[2] + tri[3]) / 3 * 0.75 + tri[0] * 0.25;
+    // Un carreau de carrelage, une latte : des traits nets autour, mais la même clarté de part et d'autre. Un papier posé sur un fond
+    // reste plus clair que lui un peu plus loin du bord, sur au moins deux côtés.
+    var cx = 0, cy = 0, loin = 0; pts.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });
+    for (var s = 0; s < 4; s++) {
+      var a = pts[s], b = pts[(s + 1) % 4], lx = b.x - a.x, ly = b.y - a.y, lg = Math.hypot(lx, ly) || 1, nx = ly / lg, ny = -lx / lg, oui = 0;
+      if ((a.x + b.x) / 2 * nx + (a.y + b.y) / 2 * ny < cx * nx + cy * ny) { nx = -nx; ny = -ny; }
+      for (var k = 0; k < 12; k++) { var t = 0.1 + 0.8 * (k + 0.5) / 12, px = a.x + lx * t, py = a.y + ly * t; if (lireB(B, w, h, px - nx * 4, py - ny * 4) - lireB(B, w, h, px + nx * 6, py + ny * 6) >= seuil * 0.8) oui++; }
+      if (oui >= 6) loin++;
+    }
+    if (loin < 2) note *= 0.5;
+    return { note: note, parts: parts };
+  }
+  // Recale chaque côté sur le bord réel : droite ajustée (moindres carrés orthogonaux) sur les points de fort saut, en écartant ceux
+  // qui s'en éloignent. Les coins sont les croisements des droites.
+  function droite(P) {
+    var n = P.length, mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0;
+    P.forEach(function (p) { mx += p.x / n; my += p.y / n; });
+    P.forEach(function (p) { var dx = p.x - mx, dy = p.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+    var ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    return { x: mx, y: my, dx: Math.cos(ang), dy: Math.sin(ang) };
+  }
+  function ecart(D, p) { return Math.abs((p.x - D.x) * D.dy - (p.y - D.y) * D.dx); }
+  function croiseD(A, C) {
+    var den = A.dx * C.dy - A.dy * C.dx; if (Math.abs(den) < 1e-6) return null;
+    var t = ((C.x - A.x) * C.dy - (C.y - A.y) * C.dx) / den;
+    return { x: A.x + t * A.dx, y: A.y + t * A.dy };
+  }
+  function recaler(B, w, h, pts, portee) {
+    var cotes = sondes(B, w, h, pts, portee, 40), D = [];
+    for (var s = 0; s < 4; s++) {
+      var l = cotes[s], fs = l.map(function (q) { return q.f; }).sort(function (a, b) { return a - b; }), med = fs[Math.floor(fs.length * 0.6)];
+      var P = l.filter(function (q) { return q.f >= Math.max(18, med * 0.5); });
+      if (P.length < 8) return null;
+      var d = droite(P);
+      for (var r = 0; r < 3; r++) {
+        var e = P.map(function (q) { return ecart(d, q); }).sort(function (a, b) { return a - b; }), lim = Math.max(0.8, e[Math.floor(e.length / 2)] * 2.5);
+        var P2 = P.filter(function (q) { return ecart(d, q) <= lim; });
+        if (P2.length < 6) break;
+        P = P2; d = droite(P);
+      }
+      D.push(d);
+    }
+    var nouv = [];
+    for (var c = 0; c < 4; c++) { var X = croiseD(D[(c + 3) % 4], D[c]); if (!X) return null; nouv.push(X); }
+    var diag = Math.hypot(w, h);
+    if (!convexe(nouv) || nouv.some(function (q, i) { return dist(q, pts[i]) > Math.max(portee * 2.5, diag * 0.03); })) return null;
+    return nouv;
+  }
+  // Recalages de plus en plus fins ; un recalage n'est gardé que si les bords du cadre obtenu sont au moins aussi nets qu'avant.
+  function recalerMieux(B, w, h, pts, portees, gain) {
+    var diag = Math.hypot(w, h), note = noter(B, w, h, pts, gain).note;
+    portees.forEach(function (f) {
+      var r = recaler(B, w, h, pts, Math.max(1.5, diag * f)); if (!r) return;
+      var nr = noter(B, w, h, r, gain).note;
+      if (nr >= note - 0.02) { pts = r; note = Math.max(note, nr); }
+    });
+    return pts;
+  }
+  /** Repère le ticket dans la toile c. Rend 4 points (coordonnées de c) ou null. options.taille : taille de travail (360 par défaut). */
+  function reperer(c, options) {
+    try {
+      var o = options || {}, T = o.taille || 360, p = reduire(c, T), K = canauxRep(p), w = K.w, h = K.h, n = w * h, cand = [];
+      [K.V, K.L].forEach(function (X, ci) {
+        if (X.plat) return;
+        var B = flou(X, w, h, 2), s = otsu(B);
+        [s, s + (255 - s) * 0.35].forEach(function (seuil) { quadsDuMasque(B, w, h, seuil, 3).forEach(function (q) { q.canal = ci; cand.push(q); }); });
+        // éclairage inégal (coin dans l'ombre, bords de l'image plus sombres) : clarté comparée à celle des alentours
+        var R = flou(B, w, h, Math.round(Math.max(w, h) / 5)), A = new Uint8Array(n), i;
+        for (i = 0; i < n; i++) { var v = (B[i] - R[i]) * 2 + 128; A[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+        quadsDuMasque(A, w, h, otsu(A), 3).forEach(function (q) { q.canal = ci; cand.push(q); });
+      });
+      if (!cand.length) return null;
+      var BV = K.V.plat ? null : flou(K.V, w, h, 1), BL = K.L.plat ? null : flou(K.L, w, h, 1), mieux = null;
+      cand.forEach(function (q) {
+        var nv = BV ? noter(BV, w, h, q, K.V.gain) : { note: 0 }, nl = BL ? noter(BL, w, h, q, K.L.gain) : { note: 0 };
+        var note = Math.max(nv.note, nl.note) * Math.min(1, 0.4 + q.remplissage * 0.6) + aire(q) / n * 0.15;
+        if (!mieux || note > mieux.note) mieux = { q: q, note: note, B: nv.note >= nl.note ? BV : BL, gain: nv.note >= nl.note ? K.V.gain : K.L.gain };
+      });
+      if (!mieux || mieux.note < (o.exigence || 0.5)) return null;
+      var pts = mieux.q;
+      // recalage sur une image plus grande quand c'est une photo (plus de détails), sinon sur la petite
+      var grand = o.affiner === false ? null : o.affinerTaille ? reduire(c, o.affinerTaille) : null, pts2 = pts;
+      if (grand && grand !== p) {
+        var KG = canauxRep(grand), kg = grand.width / w, BG = flou(mieux.B === BV ? KG.V : KG.L, KG.w, KG.h, 1);
+        pts2 = pts.map(function (q) { return { x: q.x * kg, y: q.y * kg }; });
+        pts2 = recalerMieux(BG, KG.w, KG.h, pts2, [0.03, 0.015, 0.006], (mieux.B === BV ? KG.V : KG.L).gain);
+        var kk = c.width / KG.w; pts2 = pts2.map(function (q) { return { x: q.x * kk, y: q.y * kk }; });
+      } else {
+        if (o.affiner !== false) pts = recalerMieux(mieux.B, w, h, pts, [0.03, 0.015, 0.006], mieux.gain);
+        var k = c.width / w; pts2 = pts.map(function (q) { return { x: q.x * k, y: q.y * k }; });
+      }
+      pts2 = pts2.map(function (q) { return { x: borne(q.x, 0, c.width), y: borne(q.y, 0, c.height) }; });
+      if (!convexe(pts2) || aire(pts2) < c.width * c.height * 0.06) return null;
+      pts2.note = mieux.note; pts2.canal = mieux.B === BV ? "V" : "L";
+      return pts2;
+    } catch (e) { return null; }
+  }
+  // Photo prise (ou image choisie) : repérage sur 480 px, recalage sur 1000 px.
+  function repererPhoto(c) { return reperer(c, { taille: 480, affinerTaille: 1000 }); }
+  // Pendant qu'on vise : tant que le ticket de l'image précédente se retrouve (ses bords recalés restent nets), on le suit, ce qui
+  // coûte très peu ; sinon, et de temps en temps, recherche complète.
+  function suivre(c, prec) {
+    try {
+      if (prec && prec.canal && (prec.suivis || 0) < 8) {
+        var p = reduire(c, 360), K = canauxRep(p), X = prec.canal === "V" ? K.V : K.L;
+        if (!X.plat) {
+          var B = flou(X, K.w, K.h, 1), k = K.w / c.width, pts = prec.map(function (q) { return { x: q.x * k, y: q.y * k }; });
+          pts = recalerMieux(B, K.w, K.h, pts, [0.03, 0.012, 0.006], X.gain);
+          if (noter(B, K.w, K.h, pts, X.gain).note >= 0.6) {
+            var r = pts.map(function (q) { return { x: borne(q.x / k, 0, c.width), y: borne(q.y / k, 0, c.height) }; });
+            if (convexe(r) && aire(r) >= c.width * c.height * 0.06) { r.canal = prec.canal; r.suivis = (prec.suivis || 0) + 1; return r; }
+          }
+        }
+      }
+    } catch (e) {}
+    return reperer(c);
+  }
+  // Lissage pendant qu'on vise : moyenne glissante des coins, cadre tenu ~0,8 s si une image est ratée, saut accepté s'il se confirme.
+  function lisseur() {
+    var cour = null, rates = 0, attente = null;
+    return function (pts, diag) {
+      if (!pts) { if (cour && ++rates <= 3) return cour; cour = null; return null; }
+      rates = 0;
+      if (!cour) { cour = pts; return cour; }
+      var saut = Math.max.apply(null, pts.map(function (q, i) { return dist(q, cour[i]); }));
+      if (saut > diag * 0.08) {   // grand changement : on attend qu'une seconde image le confirme
+        if (attente && Math.max.apply(null, pts.map(function (q, i) { return dist(q, attente[i]); })) < diag * 0.05) { cour = pts; attente = null; }
+        else attente = pts;
+        return cour;
+      }
+      attente = null;
+      var a = saut < diag * 0.01 ? 0.35 : 0.6;   // immobile : très lisse ; en mouvement : suit vite
+      cour = cour.map(function (q, i) { return { x: q.x + (pts[i].x - q.x) * a, y: q.y + (pts[i].y - q.y) * a }; });
+      return cour;
+    };
   }
 
   // ---------------------------------------------------------------- redressement (perspective)
@@ -593,7 +853,7 @@
         remplacer = null;
         fichiers.reduce(function (p, f) {
           return p.then(function () { return chargerImage(f); }).then(function (c) {
-            var pts = detecter(c);
+            var pts = repererPhoto(c);
             pages.splice(ou++, 0, { source: c, pts: pts || cadrePlein(c), auto: !!pts, effet: "texte", reglages: { lum: 0, con: 0, trait: 50 }, brut: null, apercu: null, rendu: null });
           });
         }, Promise.resolve()).then(function () { fin(); ecranRecadrer(premier); }, function (e) { fin(); if (pages.length > premier) ecranRecadrer(premier); else avertir(e.message); });
@@ -616,7 +876,7 @@
         lampe = false;
       }
       // Pendant qu'on vise : le ticket est cherché quelques fois par seconde sur une petite image, et entouré sur l'aperçu.
-      var petite = null;
+      var petite = null, suivi = null, lisse = lisseur(), vu = null, dureeVisee = 60;
       function viser() {
         visee = null;
         var v = video;
@@ -626,7 +886,14 @@
           if (!petite) petite = document.createElement("canvas");
           petite.width = Math.max(1, Math.round(v.videoWidth * k)); petite.height = Math.max(1, Math.round(v.videoHeight * k));
           var pts = null;
-          try { petite.getContext("2d", { willReadFrequently: true }).drawImage(v, 0, 0, petite.width, petite.height); pts = detecter(petite); } catch (e) { pts = null; }
+          var t0 = Date.now();
+          try {
+            petite.getContext("2d", { willReadFrequently: true }).drawImage(v, 0, 0, petite.width, petite.height);
+            suivi = suivre(petite, suivi);
+            pts = lisse(suivi, Math.hypot(petite.width, petite.height));
+          } catch (e) { pts = null; suivi = null; }
+          dureeVisee = Date.now() - t0;
+          vu = pts ? { pts: pts, w: petite.width, h: petite.height } : null;
           var svg = contenu.querySelector(".osc-cible"), poly = svg && svg.querySelector("polygon"), aide = contenu.querySelector("[data-cam-aide]");
           if (svg) {
             // la vidéo est montrée entière (pas rognée) : on pose le cadre sur sa vraie place dans la zone
@@ -646,7 +913,7 @@
             }
           }
         }
-        visee = setTimeout(viser, 260);
+        visee = setTimeout(viser, Math.max(140, Math.min(600, dureeVisee * 3)));   // appareil lent : moins souvent, sans geler l'image
       }
       function ecranCamera() {
         etape = "camera"; arreterCamera();
@@ -697,9 +964,12 @@
         var c = toile(v.videoWidth * kk, v.videoHeight * kk), cx = c.getContext("2d");
         cx.imageSmoothingQuality = "high";
         try { cx.drawImage(v, 0, 0, c.width, c.height); } catch (x) { avertir("La photo n'a pas pu être prise. Réessaie."); return; }
+        var vise = vu; vu = null; suivi = null; lisse = lisseur();
         arreterCamera();
         var ou = remplacer != null ? remplacer : pages.length; remplacer = null;
-        var pts = detecter(c);
+        var pts = repererPhoto(c);
+        // pas retrouvé sur la photo (bougé au déclenchement) : le cadre qu'on voyait en visant, recalé sur la photo si possible
+        if (!pts && vise) { var kv = c.width / vise.w; pts = vise.pts.map(function (q) { return { x: borne(q.x * kv, 0, c.width), y: borne(q.y * kv, 0, c.height) }; }); if (!convexe(pts)) pts = null; }
         pages.splice(ou, 0, { source: c, pts: pts || cadrePlein(c), auto: !!pts, effet: "texte", reglages: { lum: 0, con: 0, trait: 50 }, brut: null, apercu: null, rendu: null });
         ecranRecadrer(ou);
       }
@@ -951,7 +1221,7 @@
         else if (a === "recadrer") ecranRecadrer(courante);
         else if (a === "gauche") tournerPage(-1);
         else if (a === "droite") tournerPage(1);
-        else if (a === "auto") { var pa = pages[courante], t = detecter(pa.source); if (t) { pa.pts = t; pa.auto = true; pa.brut = null; dessinerPoints(); contenu.querySelector(".osc-aide").textContent = "Les bords ont été trouvés. Déplace les points pour ajuster."; } else contenu.querySelector(".osc-aide").textContent = "Bords pas trouvés tout seuls : place les points à la main (un fond plus foncé que le ticket aide)."; }
+        else if (a === "auto") { var pa = pages[courante], t = repererPhoto(pa.source) || detecter(pa.source); if (t) { pa.pts = t; pa.auto = true; pa.brut = null; dessinerPoints(); contenu.querySelector(".osc-aide").textContent = "Les bords ont été trouvés. Déplace les points pour ajuster."; } else contenu.querySelector(".osc-aide").textContent = "Bords pas trouvés tout seuls : place les points à la main (un fond plus foncé que le ticket aide)."; }
         else if (a === "tout") { var pt = pages[courante], W = pt.source.width, H = pt.source.height; pt.pts = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; pt.brut = null; dessinerPoints(); }
         else if (a === "ajouter") nouvellePhoto();
         else if (a === "suppr-page") question("Retirer la page " + (courante + 1) + " ?", function () { pages.splice(courante, 1); ecranEffets(Math.min(courante, pages.length - 1)); }, "Garder", "Retirer");
@@ -1034,5 +1304,5 @@
   }
   function ouvrirPartout(options) { return relaisPossible(options) ? ouvrirParRelais(options) : ouvrir(options); }
 
-  global.OrigamiScanner = { version: VERSION, ouvrir: ouvrirPartout, _interne: { detecter: detecter, enveloppe: enveloppe, quadrilatere: quadrilatere, redresser: redresser, appliquer: appliquer, fabriquerPdf: fabriquerPdf, convexe: convexe, ouvrirIci: ouvrir, relaisPossible: relaisPossible } };
+  global.OrigamiScanner = { version: VERSION, ouvrir: ouvrirPartout, _interne: { detecter: detecter, reperer: reperer, repererPhoto: repererPhoto, lisseur: lisseur, suivre: suivre, enveloppe: enveloppe, quadrilatere: quadrilatere, redresser: redresser, appliquer: appliquer, fabriquerPdf: fabriquerPdf, convexe: convexe, ouvrirIci: ouvrir, relaisPossible: relaisPossible } };
 })(typeof window !== "undefined" ? window : this);
