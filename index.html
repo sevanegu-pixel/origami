@@ -43,6 +43,8 @@ iframe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0;
 // Chrome sur ordinateur ne propose « Installer » que dans le périmètre de l'appli (index.html) : /origami/ devient /origami/index.html, sans recharger.
 try { if (/\/$/.test(location.pathname)) history.replaceState(null, "", location.pathname + "index.html" + location.search + location.hash); } catch (e) {}
 </script>
+<!-- 20.12 : la Compta gardée sur l'appareil (programme et chiffres), ouverte sans attendre Google. -->
+<script src="accueil/compta-locale.js?v=2026-12-20.1"></script>
 <script>
 (function () {
   var EXEC = "https://script.google.com/macros/s/AKfycbwKllC_RGceJ1vjtyWwUhgaEo2Ub-sL7ShZbkgn8r4aMEZFp-K2z0Kfn9xEo5uOrBhx/exec";
@@ -71,7 +73,10 @@ try { if (/\/$/.test(location.pathname)) history.replaceState(null, "", location
   var params = [];
   if (/^[a-f0-9]{96}$/.test(j)) params.push("jeton=" + j);
   if (ouvrir) params.push("ouvrir=" + ouvrir);
-  document.getElementById("app").src = EXEC + (params.length ? "?" + params.join("&") : "");
+  var cadreApp = document.getElementById("app"), LOCALE = window.OrigamiComptaLocale || null;
+  function classique() { cadreApp.src = EXEC + (params.length ? "?" + params.join("&") : ""); }
+  // 20.12 : depuis le programme gardé sur l'appareil si cet appareil en a un (et son jeton) ; sinon comme avant.
+  if (LOCALE) LOCALE.ouvrir(cadreApp, { cid: "compagnie", exec: EXEC, jeton: j, ouvrir: ouvrir, classique: classique }); else classique();
   var apercu = null;   // fenêtre « Aperçu du PDF » (elle suit la saisie)
   // Copie des dernières données de la Compta (18.11) : gardée ici, car la mémoire du cadre est effacée à chaque ouverture.
   // Rendue seulement à un appareil qui a son jeton ; effacée quand l'appli redemande le code PIN.
@@ -79,14 +84,22 @@ try { if (/\/$/.test(location.pathname)) history.replaceState(null, "", location
   function lireCopie(ok) { if (!/^[a-f0-9]{96}$/.test(lire(CLE))) return ok(""); base(function (db) { if (!db) return ok(""); try { var q = db.transaction("c").objectStore("c").get("donnees"); q.onsuccess = function () { ok(typeof q.result === "string" ? q.result : ""); }; q.onerror = function () { ok(""); }; } catch (e) { ok(""); } }); }
   function ecrireCopie(t) { if (t && !/^[a-f0-9]{96}$/.test(lire(CLE))) return; base(function (db) { if (!db) return; try { var s = db.transaction("c", "readwrite").objectStore("c"); if (t) s.put(t, "donnees"); else s.delete("donnees"); } catch (e) {} }); }
   window.addEventListener("message", function (ev) {
-    if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return;
+    // 20.12 : la Compta ouverte depuis le programme gardé vit dans un cadre fermé de cette page (origine « null »).
+    var locale = !!(LOCALE && LOCALE.vientDe(ev));
+    if (locale) { if (LOCALE.recevoir(ev)) return; ev = { data: ev.data, source: ev.source, origin: "*" }; }
+    else if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return;
     var d = ev.data;
     if (!d) return;
     // ouvrir / aperçu : seulement si le message vient bien de l'appli de cette page
     var deChezNous = false, w = ev.source, cadre = document.getElementById("app").contentWindow;
     try { for (var i = 0; w && i < 6; i++) { if (w === cadre) { deChezNous = true; break; } if (w === w.parent) break; w = w.parent; } } catch (e2) {}
     if (!deChezNous) return;   // jeton compris : une autre page Google qui aurait ouvert celle-ci est ignorée
-    if (d.origami === "jeton") { garder(CLE, /^[a-f0-9]{96}$/.test(d.jeton || "") ? d.jeton : ""); if (!lire(CLE)) { ecrireCopie(""); if (window.OrigamiComptaPieces) OrigamiComptaPieces.effacer("compagnie"); } return; }
+    if (d.origami === "jeton") {
+      garder(CLE, /^[a-f0-9]{96}$/.test(d.jeton || "") ? d.jeton : "");
+      if (!lire(CLE)) { ecrireCopie(""); if (window.OrigamiComptaPieces) OrigamiComptaPieces.effacer("compagnie"); if (LOCALE) LOCALE.oublier("compagnie"); }
+      else if (LOCALE) LOCALE.verifier({ cid: "compagnie", exec: EXEC, jeton: lire(CLE) });   // code PIN accepté : le programme est gardé pour la prochaine ouverture
+      return;
+    }
     // Pièces gardées sur l'appareil (07.12) : justificatifs et PDF que la Compta confie à cette page (accueil/compta-pieces.js).
     if (d.origami === "pieces") { if (window.OrigamiComptaPieces) OrigamiComptaPieces.recevoir(ev, { cid: "compagnie", nom: "Compagnie Origami", mac: null, autorise: function () { return /^[a-f0-9]{96}$/.test(lire(CLE)); } }); return; }
     // Menu des comptes de la Compta (le nom du compte, en haut) : la compagnie ici, les autres dans l'appli Compta seule.
@@ -154,7 +167,7 @@ try { if (/\/$/.test(location.pathname)) history.replaceState(null, "", location
 })();
 </script>
 <!-- 30.11 : la caméra est interdite dans les cadres Google ; le scanner de la Compta s'ouvre donc dans cette page. -->
-<script src="accueil/scanner-hote.js?v=2026-11-30.110"></script>
+<script src="accueil/scanner-hote.js?v=2026-12-20.113"></script>
 <!-- 07.12 : pièces de la Compta gardées sur l'appareil, et dossier de l'appareil (Tout télécharger). -->
 <script src="accueil/compta-pieces.js?v=2026-12-07.1"></script>
 </body>

@@ -30,6 +30,7 @@
   }
   // Le message vient-il d'un cadre Google contenu dans cette page (à n'importe quelle profondeur) ?
   function deChezNous(ev) {
+    if (window.OrigamiComptaLocale && window.OrigamiComptaLocale.vientDe(ev)) return true;   // 20.12 : la Compta gardée sur l'appareil (cadre fermé de cette page)
     if (!GOOGLE.test(ev.origin)) return false;
     var w = ev.source;
     try { for (var i = 0; w && i < 8; i++) { if (w.parent === window) return true; if (w === w.parent) break; w = w.parent; } } catch (e) {}
@@ -43,7 +44,7 @@
   }
   var ouvert = false;
   function scanner(ev, d) {
-    var id = String(d.id || "").slice(0, 60), source = ev.source, origine = ev.origin;
+    var id = String(d.id || "").slice(0, 60), source = ev.source, origine = ev.origin === "null" ? "*" : ev.origin;
     function dire(m) { m.id = id; try { source.postMessage(m, origine); } catch (e) {} }
     if (ouvert) { dire({ origami: "scanner-recu" }); dire({ origami: "scanner-resultat", r: null }); return; }   // un seul scanner à la fois
     ouvert = true;
