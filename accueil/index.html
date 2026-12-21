@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="origami-version" content="2026-12-17.112">
+<meta name="origami-version" content="2026-12-20.113">
 <title>Origami</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f3f1ed">
@@ -668,9 +668,10 @@ p.aide-fine.lu { margin: 6px 0 0; }
 <script src="partage.js?v=2026-11-29.102"></script>
 <script src="fichiers.js?v=2026-11-29.102"></script>
 <script src="compta-pieces.js?v=2026-12-07.1"></script>
+<script src="compta-locale.js?v=2026-12-20.1"></script>
 <script src="spectacle.js?v=2026-11-29.105"></script>
 <script src="google.js?v=2026-11-30.108"></script>
-<script src="scanner-hote.js?v=2026-11-30.107"></script>
+<script src="scanner-hote.js?v=2026-12-20.113"></script>
 <script>
 (function () {
   "use strict";
@@ -958,9 +959,15 @@ p.aide-fine.lu { margin: 6px 0 0; }
       jetonCompagnie().then(poser, function () { compagnieRepli(); poser(); });
       return f;
     }
-    f.src = adresse(id);
     scene.appendChild(f);
     cadres[id] = f;
+    // 20.12 : la Compta s'ouvre depuis le programme gardé sur l'appareil quand il y en a un (compta-locale.js) ; sinon comme avant.
+    var LOC = window.OrigamiComptaLocale, cidC = id === "compta" ? "compagnie" : id.indexOf("compta@") === 0 ? id.slice(7) : "";
+    if (LOC && cidC) {
+      LOC.ouvrir(f, { cid: cidC, exec: comptaDe(cidC), jeton: lire(cleJetonCompta(cidC)), ouvrir: FENETRE === "compta" && OUVRIR && (cidC === "compagnie" || DE === cidC) ? OUVRIR : "",
+        classique: function () { if (cadres[id] === f) f.src = adresse(id); },
+        nouvelle: function () { avis("La Compta a une nouvelle version : elle sera à jour à sa prochaine ouverture."); } });
+    } else f.src = adresse(id);
     return f;
   }
   // Le cadre des modules d'un compte : il apparaît tout de suite (avec l'attente), son adresse arrive avec le jeton du moteur.
@@ -1042,7 +1049,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
   function lireCopieCompta(ok, cid) { cid = cid || "compagnie"; if (!FORME_COMPTA.test(lire(cleJetonCompta(cid)))) return ok(""); baseCompta(function (db) { if (!db) return ok(""); try { var q = db.transaction("c").objectStore("c").get(cid === "compagnie" ? "donnees" : "donnees@" + cid); q.onsuccess = function () { ok(typeof q.result === "string" ? q.result : ""); }; q.onerror = function () { ok(""); }; } catch (e) { ok(""); } }); }
   function ecrireCopieCompta(t, cid) { cid = cid || "compagnie"; var k = cid === "compagnie" ? "donnees" : "donnees@" + cid; if (t && !FORME_COMPTA.test(lire(cleJetonCompta(cid)))) return; baseCompta(function (db) { if (!db) return; try { var s = db.transaction("c", "readwrite").objectStore("c"); if (t) s.put(t, k); else s.delete(k); } catch (e) {} }); }
   // Un compte retiré ou délié : sa Compta se ferme et cet appareil oublie son jeton et sa copie.
-  function oublierCompta(id) { if (id === "compagnie") return; var k = "compta@" + id; if (cadres[k]) { cadres[k].remove(); delete cadres[k]; } garder(cleJetonCompta(id), ""); ecrireCopieCompta("", id); if (window.OrigamiComptaPieces) OrigamiComptaPieces.effacer(id); }
+  function oublierCompta(id) { if (id === "compagnie") return; var k = "compta@" + id; if (cadres[k]) { cadres[k].remove(); delete cadres[k]; } garder(cleJetonCompta(id), ""); ecrireCopieCompta("", id); if (window.OrigamiComptaPieces) OrigamiComptaPieces.effacer(id); if (window.OrigamiComptaLocale) OrigamiComptaLocale.oublier(id); }
   var apercu = null;
   // Appli Mac : pas de window.open. L'aperçu d'un document de la Compta vit dans une fenêtre « appli-apercu » (…/accueil/?fenetre=apercu)
   // qui relit le document gardé ici, sur l'appareil ; il est remplacé à chaque aperçu et effacé quand la Compta redemande son code.
@@ -1523,7 +1530,10 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (vue === "fichiers" && typeof d.spectacle === "string" && d.spectacle && window.OrigamiFichiers.spectacle) window.OrigamiFichiers.spectacle(cid, d.spectacle.slice(0, 200));
   }
   window.addEventListener("message", function (ev) {
-    if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return;
+    // 20.12 : la Compta ouverte depuis le programme gardé vit dans un cadre fermé de cette page (origine « null »).
+    var LOC = window.OrigamiComptaLocale;
+    if (LOC && LOC.vientDe(ev)) { if (LOC.recevoir(ev)) return; ev = { data: ev.data, source: ev.source, origin: "*" }; }
+    else if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return;
     var d = ev.data, id = d ? appliDe(ev.source) : "";
     if (!id) return;
     // Chaque appli garde ici ce que sa propre page installable garde : mêmes noms, donc la même mémoire.
@@ -1576,7 +1586,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (id === "compta" || id.indexOf("compta@") === 0) {
       // La Compta de la compagnie, ou celle d'un autre compte (« compta@<compte> ») : chacune son jeton et sa copie.
       var cid = id === "compta" ? "compagnie" : id.slice(7), autre = cid !== "compagnie";
-      if (d.origami === "jeton") { garder(cleJetonCompta(cid), FORME_COMPTA.test(d.jeton || "") ? d.jeton : ""); if (!lire(cleJetonCompta(cid))) { ecrireCopieCompta("", cid); if (window.OrigamiComptaPieces) OrigamiComptaPieces.effacer(cid); if (!autre) { garderResume(null); ecrireApercu(null); } } redessinerBord(); return; }
+      if (d.origami === "jeton") { garder(cleJetonCompta(cid), FORME_COMPTA.test(d.jeton || "") ? d.jeton : ""); if (!lire(cleJetonCompta(cid))) { ecrireCopieCompta("", cid); if (window.OrigamiComptaPieces) OrigamiComptaPieces.effacer(cid); if (LOC) LOC.oublier(cid); if (!autre) { garderResume(null); ecrireApercu(null); } } else if (LOC) LOC.verifier({ cid: cid, exec: comptaDe(cid), jeton: lire(cleJetonCompta(cid)) }); redessinerBord(); return; }
       // La Compta dit la couleur de son fond (prévu côté Compta) : le cadre la prend, pour que le bord de la fenêtre ne tranche pas.
       if (d.origami === "apparence") { if (FORME_COULEUR.test(d.fond || "")) { if (autre) garder("origami_compta_fond@" + cid, d.fond); if (cadres[id]) cadres[id].style.background = d.fond; } return; }
       // Tableau de bord : quelques totaux dits par la Compta (rien si elle redemande son code). Seulement la Compta de la compagnie pour l'instant.
@@ -5097,6 +5107,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     h += '<h2 class="sous-titre">Affichage</h2>' + blocTaille();
     h += '<div class="reglage"><div class="rangs"><div class="rang-r"><span class="nom">Toujours ouvrir le tableau de bord<small>Allumé : Origami s\'ouvre sur le tableau de bord. Éteint : il reprend le dernier écran.</small></span><button class="inter" role="switch" aria-checked="' + (etat.ouverture === "bord" ? "true" : "false") + '" aria-label="Toujours ouvrir le tableau de bord" data-ouverture="1"></button></div></div></div>';
     if (window.OrigamiSpectacle && !COMPTA_SEULE) h += '<div class="reglage"><div class="rangs"><div class="rang-r"><span class="nom">Essayer le nouvel écran Spectacle<small>Allumé : Spectacle s\'ouvre dans l\'écran refait dans Origami (le Suivi des lieux pour l\'instant ; Candidatures, Dates et Dossier ouvrent encore l\'écran d\'avant). Éteint : l\'écran d\'avant, comme aujourd\'hui. Sur cet appareil seulement ; tes données ne changent pas de place.</small></span><button class="inter" role="switch" aria-checked="' + (essaiSpectacle() ? "true" : "false") + '" aria-label="Essayer le nouvel écran Spectacle" data-essai-spectacle="1"></button></div></div></div>';
+    if (window.OrigamiComptaLocale) h += '<div class="reglage"><div class="rangs"><div class="rang-r"><span class="nom">Garder la Compta sur cet appareil<small>Allumé : la Compta et ses derniers chiffres restent sur cet appareil et s\'ouvrent tout de suite, même sans réseau (pour lire) ; Google ne sert plus qu\'aux échanges. Éteint : comme avant, Google envoie la Compta à chaque ouverture. Sur cet appareil seulement ; rien ne change dans tes données.</small></span><button class="inter" role="switch" aria-checked="' + (OrigamiComptaLocale.active() ? "true" : "false") + '" aria-label="Garder la Compta sur cet appareil" data-compta-locale="1"></button></div></div></div>';
     h += '<div class="reglage"><h3>Tableau de bord</h3><p>Les blocs affichés et leur ordre. Le même choix s\'ouvre depuis le tableau de bord.</p><div class="rangs" id="bordRangs">' + rangsBlocs() + "</div></div>";
     h += '<h2 class="sous-titre">Applis</h2>';
     if (tous) {
@@ -5151,7 +5162,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
     if (id === "tickets") { garder("tickets_code", ""); fermerCadre("tickets"); return "Tickets"; }
     var cid = id.slice(7);
     if (id.indexOf("compta:") !== 0 || !compte(cid)) return "";
-    garder(cleJetonCompta(cid), ""); ecrireCopieCompta("", cid); delete fenComptes[cid];
+    garder(cleJetonCompta(cid), ""); ecrireCopieCompta("", cid); delete fenComptes[cid]; if (window.OrigamiComptaLocale) OrigamiComptaLocale.oublier(cid);
     if (cid === "compagnie") { garderResume(null); ecrireApercu(null); fermerCadre("compta"); } else fermerCadre("compta@" + cid);
     return "la Compta";
   }
@@ -5355,6 +5366,7 @@ p.aide-fine.lu { margin: 6px 0 0; }
       avis("Compte enregistré : " + cr.nom + "."); dessinerMenu(); dessinerReglages(); return true;
     }
     if (d.ouverture) { etat.ouverture = etat.ouverture === "bord" ? "" : "bord"; retenir(); dessinerReglages(); return true; }
+    if (d.comptaLocale) { var allumeL = !OrigamiComptaLocale.active(); OrigamiComptaLocale.regler(allumeL); dessinerReglages(); avis(allumeL ? "La Compta sera gardée sur cet appareil : elle s'ouvrira tout de suite dès la deuxième ouverture." : "La Compta s'ouvrira comme avant sur cet appareil ; ce qui était gardé est retiré."); return true; }
     if (d.essaiSpectacle) { garder("origami_spectacle_essai", essaiSpectacle() ? "" : "1"); spAncien = {}; dessinerReglages(); avis(essaiSpectacle() ? "Spectacle s'ouvrira dans le nouvel écran sur cet appareil." : "Spectacle s'ouvrira dans l'écran d'avant."); return true; }
     if (d.monter || d.descendre) {
       var idm = d.monter || d.descendre, i = etat.ajoutes.map(function (c) { return c.id; }).indexOf(idm), j = d.monter ? i - 1 : i + 1;
