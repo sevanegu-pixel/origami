@@ -12,6 +12,7 @@ fn main() {
         "fenetre_privee",
         "pont_google",
         "pont_annuler",
+        "notifier",
     ])))
     .expect("préparation de l'appli");
 }

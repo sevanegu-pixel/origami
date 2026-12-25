@@ -43,6 +43,7 @@
     "allow-ecran-garder",
     "allow-ecran-oublier",
     "allow-imprimer",
-    "allow-fenetre-privee"
+    "allow-fenetre-privee",
+    "allow-notifier"
   ]
 }

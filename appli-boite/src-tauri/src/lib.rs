@@ -250,6 +250,40 @@ fn reponse(code: u16, sorte: &str, corps: Vec<u8>) -> tauri::http::Response<Vec<
         .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
 }
 
+// ---------- Nouveaux mails plus vite (25.12.2026, Sévane : « ça met beaucoup de temps », « jamais reçu de notification ») ----------
+// Le Mac freine les minuteries d'une appli en arrière-plan (App Nap, WebKit) : la vérification des 90 s pouvait prendre plusieurs minutes.
+// L'appli reste éveillée (sans empêcher la mise en veille du Mac) et c'est elle qui donne le rythme : un « boite-tic » toutes les
+// 20 s à la fenêtre principale, qui demande alors à chaque moteur ce qui est arrivé (nouveauxMails, très léger).
+#[cfg(target_os = "macos")]
+fn garder_eveille() {
+    use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
+    let info = NSProcessInfo::processInfo();
+    let raison = NSString::from_str("Nouveaux mails et notifications");
+    let jeton = info.beginActivityWithOptions_reason(NSActivityOptions::UserInitiatedAllowingIdleSystemSleep, &raison);
+    std::mem::forget(jeton); // gardé pour toute la séance
+}
+#[cfg(not(target_os = "macos"))]
+fn garder_eveille() {}
+
+const TIC_SECONDES: u64 = 20;
+
+fn lancer_tic<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
+    use tauri::Emitter;
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(TIC_SECONDES));
+        let _ = app.emit_to("main", "boite-tic", TIC_SECONDES);
+    });
+}
+
+/// Notification du Mac, envoyée par l'appli elle-même (plus sûr que par la page).
+#[tauri::command]
+fn notifier(app: tauri::AppHandle, titre: String, texte: String) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    let titre: String = titre.chars().take(120).collect();
+    let texte: String = texte.chars().take(200).collect();
+    app.notification().builder().title(titre).body(texte).show().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -258,6 +292,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(Enregistres::default())
+        .setup(|app| {
+            garder_eveille();
+            lancer_tic(app.handle().clone());
+            Ok(())
+        })
         .register_uri_scheme_protocol("boite", |ctx, requete| {
             let compte = requete.uri().host().unwrap_or("").to_ascii_lowercase();
             let chemin = requete.uri().path().to_string();
@@ -269,7 +308,7 @@ pub fn run() {
                 Err(_) => reponse(404, "text/plain; charset=utf-8", b"pas encore garde".to_vec()),
             }
         })
-        .invoke_handler(tauri::generate_handler![dossier_telechargements, enregistrer_fichier, montrer_fichier, ouvrir_fichier, ecran_garder, ecran_oublier, imprimer, fenetre_privee, pont_google, pont_annuler])
+        .invoke_handler(tauri::generate_handler![dossier_telechargements, enregistrer_fichier, montrer_fichier, ouvrir_fichier, ecran_garder, ecran_oublier, imprimer, fenetre_privee, pont_google, pont_annuler, notifier])
         .run(tauri::generate_context!())
         .expect("Boîte mail n'a pas pu démarrer");
 }

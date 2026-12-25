@@ -966,9 +966,12 @@
       [].forEach.call(document.querySelectorAll('#garde-menu [data-garde]'), function (b) { var s = b.getAttribute('data-garde'); b.disabled = !r[s].n; b.textContent = 'Effacer'; b.removeAttribute('data-sur'); });
     });
   }
-  /* ---------- Notifications des nouveaux mails (24.11) ----------
-     La fenêtre principale demande à chaque moteur, toutes les 90 s, ce qui est arrivé dans la boîte de réception depuis le dernier repère
-     (historique Gmail, très léger). Le premier passage pose seulement le repère. Une case par boîte dans le menu pour les couper. */
+  /* ---------- Notifications des nouveaux mails (24.11, plus vite le 25.12) ----------
+     La fenêtre principale demande à chaque moteur ce qui est arrivé dans la boîte de réception depuis le dernier repère (historique
+     Gmail, très léger). Le premier passage pose seulement le repère. Une case par boîte dans le menu pour couper ses notifications.
+     25.12 : le rythme vient de l'appli (« boite-tic » toutes les 20 s, que le Mac ne freine pas en arrière-plan) ; dès que le repère
+     d'une boîte bouge, son écran est prévenu (« quoiDeNeuf ») et relit sa liste tout de suite ; la notification part par l'appli.
+     Les mails envoyés par la boîte elle-même (y compris depuis un alias du même compte) ne sont jamais notifiés. */
   var NOTIF_CLE = 'boite-mail-notif', notifEtat = {}, notifT = null, notifPermis = null;
   function lireNotif() { try { var o = JSON.parse(localStorage.getItem(NOTIF_CLE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function garderNotif(o) { try { localStorage.setItem(NOTIF_CLE, JSON.stringify(o)); } catch (e) { /* plein */ } }
@@ -982,43 +985,57 @@
       return Promise.resolve(n.requestPermission()).then(function (r) { return (notifPermis = r === 'granted'); });
     }).catch(function () { return false; });
   }
+  function notifParPage(titre, texte) {
+    return notifPermission().then(function (ok) {
+      var n = notifApi(); if (!ok || !n) return false;
+      try { n.sendNotification({ title: String(titre).slice(0, 120), body: String(texte || '').slice(0, 200) }); return true; } catch (e) { return false; }
+    });
+  }
   function notifMontrer(titre, texte) {
-    var n = notifApi(); if (!n) return;
-    try { n.sendNotification({ title: String(titre).slice(0, 120), body: String(texte || '').slice(0, 200) }); } catch (e) { /* refusée */ }
+    titre = String(titre).slice(0, 120); texte = String(texte || '').slice(0, 200);
+    return appelMac('notifier', { titre: titre, texte: texte }).then(function () { return true; }, function () { return notifParPage(titre, texte); }); // appli plus ancienne : par la page
   }
   function notifSonder(c) {
-    if (!c || !c.url || !c.jeton || !notifActive(c.id)) return Promise.resolve();
+    if (!c || !c.url || !c.jeton) return Promise.resolve();
     var o = lireNotif(), r = o[c.id] || {};
     return porte(c, 'nouveauxMails', [r.h || '']).then(function (x) {
       notifEtat[c.id] = 'ok';
       o = lireNotif(); var q = o[c.id] || {}; var avait = q.h; q.h = String(x && x.historyId || q.h || ''); o[c.id] = q; garderNotif(o);
-      if (!avait || !x || !x.mails || !x.mails.length) return;
+      if (avait && q.h && q.h !== avait) direBoite(c.id, { boiteMail: 'quoiDeNeuf' }); // la liste se relit tout de suite
+      if (!notifActive(c.id) || !avait || !x || !x.mails || !x.mails.length) return;
       var vus = q.vus || [], neufs = x.mails.filter(function (m) { return vus.indexOf(m.id) < 0; });
       q.vus = vus.concat(neufs.map(function (m) { return m.id; })).slice(-60); o[c.id] = q; garderNotif(o);
       if (!neufs.length) return;
-      return notifPermission().then(function (ok) {
-        if (!ok) return;
-        if (neufs.length > 3) return notifMontrer(nomCourt(c), neufs.length + ' nouveaux mails');
-        neufs.forEach(function (m) { notifMontrer(nomCourt(c) + ' · ' + (m.de || 'Nouveau mail'), m.objet || m.extrait || ''); });
-      });
+      if (neufs.length > 3) return notifMontrer(nomCourt(c), neufs.length + ' nouveaux mails');
+      neufs.forEach(function (m) { notifMontrer(nomCourt(c) + ' · ' + (m.de || 'Nouveau mail'), m.objet || m.extrait || ''); });
     }, function (e) {
       notifEtat[c.id] = /inconnue|non autoris|pas permise/i.test(String(e && e.message)) ? 'ancien' : 'rate';
     });
   }
+  var notifEnCours = false, notifDernier = 0, ticRecu = 0;
   function notifTour() {
-    if (FEN || !notifApi() || (navigator.onLine === false)) return;
-    comptes.reduce(function (p, c) { return p.then(function () { return notifSonder(c); }); }, Promise.resolve()).then(majNotifMenu, majNotifMenu);
+    if (FEN || !T || notifEnCours || (navigator.onLine === false)) return;
+    if (Date.now() - notifDernier < 15000) return; // jamais deux tours trop proches
+    notifEnCours = true; notifDernier = Date.now();
+    var fin = function () { notifEnCours = false; majNotifMenu(); };
+    // Les boîtes en même temps : une boîte lente ne retarde pas les autres.
+    Promise.all(comptes.map(function (c) { return notifSonder(c).catch(function () { /* ce tour-ci */ }); })).then(fin, fin);
   }
   function notifDemarrer() {
-    if (FEN || !notifApi() || notifT) return;
-    setTimeout(notifTour, 20000); notifT = setInterval(notifTour, 90000);
+    if (FEN || !T || notifT) return;
+    setTimeout(notifTour, 5000);
+    if (T.event && T.event.listen) T.event.listen('boite-tic', function () { ticRecu = Date.now(); notifTour(); });
+    // Appli plus ancienne sans « boite-tic » : la page garde son propre rythme (freiné par le Mac en arrière-plan).
+    notifT = setInterval(function () { if (Date.now() - ticRecu > 60000) notifTour(); }, 20000);
+    // Retour dans l'appli : un tour tout de suite.
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) notifTour(); });
   }
   function htmlNotif() {
-    if (!notifApi() || !comptes.length) return '';
+    if (!T || !comptes.length) return '';
     return '<div class="tele" id="notif-menu"><span>Notifications des nouveaux mails</span>' + comptes.map(function (c) {
       return '<label title="' + esc(c.email || nomCourt(c)) + '"><input type="checkbox" data-notif="' + esc(c.id) + '"' + (notifActive(c.id) ? ' checked' : '') + '> ' + esc(nomCourt(c)) +
         '<small class="doux" data-notif-etat="' + esc(c.id) + '"></small></label>';
-    }).join('') + '</div>';
+    }).join('') + '<div class="ou"><b id="notif-essai-dit">Vérifié toutes les 20 s</b><button type="button" data-notif-essai="1">Essayer</button></div></div>';
   }
   function majNotifMenu() {
     comptes.forEach(function (c) {
@@ -1026,11 +1043,18 @@
       e.textContent = !notifActive(c.id) ? '' : notifEtat[c.id] === 'ancien' ? ' · moteur à mettre à jour' : notifEtat[c.id] === 'rate' ? ' · pas joignable' : '';
     });
   }
+  $('menu-roue').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-notif-essai]'); if (!b) return;
+    var dit = $('notif-essai-dit');
+    notifMontrer('Boîte mail', 'Les notifications des nouveaux mails arrivent bien sur ce Mac.').then(function (ok) {
+      if (dit) dit.textContent = ok ? 'Envoyée : si rien ne s\u2019affiche, Réglages Système › Notifications › Boîte mail' : 'Refusée par le Mac : Réglages Système › Notifications › Boîte mail';
+    });
+  });
   $('menu-roue').addEventListener('change', function (e) {
     var b = e.target.closest('[data-notif]'); if (!b) return;
     var o = lireNotif(), id = b.getAttribute('data-notif'), q = o[id] || {};
     q.coupe = !b.checked; if (b.checked) delete q.h; o[id] = q; garderNotif(o); // rallumée : on repart d'un repère neuf, sans rattrapage
-    if (b.checked) notifPermission(); majNotifMenu();
+    majNotifMenu();
   });
   function notifOublier(id) { var o = lireNotif(); delete o[id]; garderNotif(o); delete notifEtat[id]; }
   notifDemarrer();
