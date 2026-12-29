@@ -1,0 +1,1759 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boîte mail</title>
+<style>
+  :root { --fond: #f4f2ee; --carte: #fff; --carte2: #f7f5f1; --ligne: #e3ded5; --texte: #22201c; --doux: #6d675d; --accent: #1f6feb; --ok: #2f8a4c; --barre: 240px; --z: 1; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #16161a; --carte: #202027; --carte2: #2a2a33; --ligne: #383843; --texte: #eceaf2; --doux: #a19fae; --accent: #6ea8ff; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  button { font: 600 14px/1.2 inherit; font-family: inherit; border-radius: 999px; padding: 9px 16px; border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); cursor: pointer; }
+  button.prim { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .6; cursor: default; }
+  .appli { display: grid; grid-template-columns: calc(var(--barre) * var(--z)) minmax(0, 1fr); height: 100%; }
+  /* Taille de l'affichage (rouage) : le volet et les pages par « zoom », les boîtes (cadres) par une mise à l'échelle, qui marche partout. */
+  nav, .page { zoom: var(--z); }
+  nav { border-right: 1px solid var(--ligne); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; overflow: auto; background: var(--carte2); }
+  nav h1 { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; margin: 4px 8px 12px; display: flex; align-items: center; gap: 6px; }
+  nav h1 span { flex: 1; min-width: 0; }
+  #plier { flex: none; border: 0; background: transparent; color: var(--doux); border-radius: 8px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; }
+  #plier:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--texte); }
+  #plier svg { width: 16px; height: 16px; }
+  .dos > svg { display: none; }
+  /* Volet rabattu (chevron en haut) : une colonne de pictogrammes, pour laisser toute la place à la boîte. */
+  @media (min-width: 761px) {
+    html.volet-plie { --barre: 54px; }
+    html.volet-plie nav { padding: 10px 6px; overflow-x: hidden; }
+    html.volet-plie nav h1 { margin: 0 0 8px; justify-content: center; }
+    html.volet-plie nav h1 span, html.volet-plie nav .nom, html.volet-plie .plus-rub, html.volet-plie .dos.titre, html.volet-plie .dos.lib { display: none; }
+    html.volet-plie .choix, html.volet-plie .rub, html.volet-plie .roue { justify-content: center; padding: 9px 0; }
+    html.volet-plie .pastille { width: 14px; height: 14px; }
+    html.volet-plie .dos { justify-content: center; padding: 6px 0; position: relative; }
+    html.volet-plie .dos > svg { display: block; width: 16px; height: 16px; color: var(--doux); }
+    html.volet-plie .dos.actif > svg { color: var(--accent); }
+    html.volet-plie .dos .nb { position: absolute; top: 0; right: 3px; font-size: 9px; line-height: 1; background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 4px; }
+    html.volet-plie .rub svg { width: 17px; height: 17px; }
+  }
+  @media (max-width: 760px) { #plier { display: none; } }
+  .choix { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 9px 10px; font-weight: 500; }
+  .choix:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .choix.actif { background: color-mix(in srgb, var(--accent) 15%, var(--carte)); font-weight: 650; }
+  .choix .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .choix .nb { font-size: 12px; color: var(--doux); }
+  .pastille { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+  .toutes .pastille { background: conic-gradient(#1f6feb 0 33%, #e0b100 0 66%, #2f8a4c 0); }
+  nav .plus { margin-top: 10px; color: var(--accent); }
+  /* Dossiers de la boîte affichée, en petit sous les comptes ; libellés repliés ; rouage des réglages tout en bas. */
+  .dossiers { display: flex; flex-direction: column; gap: 1px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ligne); }
+  .dos { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 4px 10px 4px 32px; font-size: 13px; font-weight: 450; color: var(--texte); }
+  .dos:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .dos.actif { background: color-mix(in srgb, var(--accent) 15%, var(--carte)); font-weight: 650; }
+  .dos .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dos .nb { flex: none; font-size: 11px; color: var(--doux); font-weight: 600; }
+  .dos.titre { color: var(--doux); font-size: 12px; margin-top: 4px; }
+  .dos.titre .fleche { display: inline-block; width: 10px; transition: transform .15s; }
+  .dos.titre.ouvert .fleche { transform: rotate(90deg); }
+  .dos.lib { padding-left: 44px; }
+  /* Campagnes, Modèles, Carnet d'adresses de la boîte affichée : à part, sous les dossiers, avec leurs raccourcis « nouveau ». */
+  .rubriques { display: flex; flex-direction: column; gap: 1px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ligne); }
+  .rub { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 6px 10px; font-size: 14px; font-weight: 550; color: var(--texte); }
+  .rub svg { width: 15px; height: 15px; flex: none; color: var(--doux); }
+  .rub:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .rub.actif { background: color-mix(in srgb, var(--accent) 15%, var(--carte)); font-weight: 650; }
+  .rub .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dos.plus-rub { color: var(--accent); padding-left: 33px; }
+  nav .bas { margin-top: auto; padding-top: 10px; position: relative; }
+  .roue { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 500; color: var(--doux); }
+  .roue:hover, .roue.actif { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--texte); }
+  .roue svg { width: 16px; height: 16px; flex: none; }
+  .menu-roue { position: fixed; z-index: 20; min-width: 210px; max-width: calc(100vw - 16px); background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.2); padding: 6px; display: none; }
+  .menu-roue.visible { display: block; }
+  .menu-roue button { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px; font-weight: 500; }
+  .menu-roue button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .menu-roue .taille { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; border-top: 1px solid var(--ligne); margin-top: 4px; font-size: 13px; }
+  .menu-roue .taille span.nom { flex: 1; min-width: 0; }
+  .menu-roue .taille button { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--ligne); border-radius: 50%; font-size: 17px; font-weight: 600; text-align: center; }
+  .menu-roue .taille b { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+  .menu-roue .tele { padding: 8px 10px 6px; border-top: 1px solid var(--ligne); margin-top: 4px; font-size: 13px; display: grid; gap: 6px; }
+  .menu-roue .tele .ou { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .menu-roue .tele .ou b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .menu-roue .tele button { display: inline-block; width: auto; flex: none; border: 1px solid var(--ligne); border-radius: 8px; padding: 4px 9px; font-size: 12.5px; }
+  .menu-roue .tele label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .message button { margin-left: 10px; background: none; border: 1px solid currentColor; color: inherit; border-radius: 8px; padding: 3px 10px; font: inherit; cursor: pointer; }
+  .menu-roue .version { padding: 6px 10px 4px; border-top: 1px solid var(--ligne); margin-top: 4px; font-size: 12px; color: var(--doux); }
+  main { position: relative; min-width: 0; height: 100%; overflow: hidden; }
+  .cadre { position: absolute; left: 0; top: 0; width: calc(100% / var(--z)); height: calc(100% / var(--z)); transform: scale(var(--z)); transform-origin: 0 0; border: 0; background: var(--fond); display: none; }
+  .cadre.visible { display: block; }
+  .page { position: absolute; inset: 0; overflow: auto; padding: 18px 18px 60px; display: none; }
+  .page.visible { display: block; }
+  .page > .dans { max-width: 820px; margin: 0 auto; }
+  .page h2 { font-size: 21px; margin: 4px 0 6px; }
+  .sous { color: var(--doux); margin: 0 0 16px; }
+  .liste { display: flex; flex-direction: column; gap: 6px; }
+  .conv { display: grid; grid-template-columns: 4px 18px minmax(0, 1fr) auto; gap: 10px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 10px 12px 10px 0; cursor: pointer; overflow: hidden; }
+  .conv:hover { box-shadow: 0 3px 10px rgba(0,0,0,.07); }
+  .conv .bord { border-radius: 0 4px 4px 0; }
+  .conv .haut { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .conv .qui { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv .cpt { font-size: 12px; color: var(--doux); white-space: nowrap; }
+  .conv .objet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #liste-toutes { zoom: var(--txt, 1); }
+  .conv .extrait { color: var(--doux); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv .quand { font-size: 12px; color: var(--doux); white-space: nowrap; }
+  .conv.non-lu { background: color-mix(in srgb, var(--accent) 7%, var(--carte)); }
+  .conv.non-lu .qui, .conv.non-lu .objet { font-weight: 700; }
+  .conv.ouverte { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .cherche-toutes { display: flex; gap: 8px; margin: 0 0 8px; }
+  .cherche-toutes input { flex: 1; min-width: 0; }
+  .cherche-toutes button { flex: none; border: 1px solid var(--ligne); background: var(--carte); border-radius: 10px; padding: 0 12px; font-weight: 550; }
+  #fermer-lecteur { display: none; }
+  .conv .coche { align-self: center; width: 16px; height: 16px; margin: 0; }
+  .conv.cochee { background: color-mix(in srgb, var(--accent) 12%, var(--carte)); }
+  /* Actions sur les mails cochés (toutes boîtes confondues) : la barre n'apparaît que s'il y a des coches. */
+  #actions-toutes { display: none; position: sticky; top: -18px; z-index: 3; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--carte); border: 1px solid var(--accent); border-radius: 12px; padding: 8px 10px; margin: 0 0 8px; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+  #actions-toutes.visible { display: flex; }
+  #actions-toutes b { margin-right: 4px; white-space: nowrap; }
+  #actions-toutes button { border: 1px solid var(--ligne); background: var(--carte2); border-radius: 9px; padding: 5px 10px; font-size: 13px; font-weight: 550; }
+  #actions-toutes button:hover { border-color: var(--accent); }
+  #actions-toutes button:disabled { opacity: .5; }
+  /* Toutes les boîtes, écran large : la liste reste à gauche (plus étroite si la fenêtre l'est), le mail choisi s'affiche à droite
+     dans la boîte de son compte. Fenêtre plus étroite : le mail prend toute la place, sous une barre « ← Toutes les boîtes ». */
+  .barre-lecteur { display: none; align-items: center; gap: 10px; min-width: 0; }
+  .barre-lecteur button { flex: none; border: 1px solid var(--ligne); background: var(--carte); border-radius: 10px; padding: 7px 12px; font-weight: 600; }
+  .barre-lecteur span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--doux); font-size: 13px; }
+  @media (min-width: 1100px) {
+    #page-toutes.avec-lecteur { right: auto; width: clamp(330px, 36%, 430px); border-right: 1px solid var(--ligne); padding: 14px 12px 60px; }
+    #page-toutes.avec-lecteur #fermer-lecteur { display: block; }
+    .cadre.lecteur { left: clamp(330px, 36%, 430px); width: calc((100% - clamp(330px, 36%, 430px)) / var(--z)); }
+  }
+  @media (max-width: 1099px) {
+    #page-toutes.avec-lecteur { bottom: auto; height: 54px; padding: 9px 12px; overflow: hidden; border-bottom: 1px solid var(--ligne); }
+    #page-toutes.avec-lecteur .dans > :not(.barre-lecteur) { display: none; }
+    #page-toutes.avec-lecteur .barre-lecteur { display: flex; }
+    .cadre.lecteur { top: 54px; height: calc((100% - 54px) / var(--z)); }
+  }
+  #dos-toutes { display: none; flex: none; max-width: 42%; border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); border-radius: 10px; padding: 0 8px; font: inherit; font-size: 14px; }
+  @media (max-width: 760px) { #dos-toutes { display: block; } }
+  .etat { color: var(--doux); font-size: 13px; margin: 6px 0 12px; }
+  .boite { background: var(--carte); border: 1px solid var(--ligne); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .etape { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--ligne); }
+  .etape:first-of-type { border-top: 0; }
+  .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .etape p { margin: 2px 0 8px; }
+  .doux { color: var(--doux); font-size: 13px; }
+  input[type=text], textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ligne); background: var(--carte2); color: var(--texte); font: inherit; }
+  textarea { min-height: 70px; font: 12px/1.3 ui-monospace, Menlo, monospace; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .compte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  .couleurs { display: flex; gap: 6px; }
+  /* 26.11 : désinstaller la Boîte mail d'un compte */
+  .desinst { grid-column: 1 / -1; border-top: 1px solid var(--ligne); padding-top: 10px; font-size: 14px; }
+  .desinst p { margin: 0 0 8px; }
+  .desinst label { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; }
+  .desinst .danger, .cp-desinst[data-sur] { background: #b42318; color: #fff; border-color: #b42318; }
+  #desinst-fin { background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; }
+  #desinst-fin p { margin: 0 0 8px; }
+  .couleurs span { width: 22px; height: 22px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .couleurs span.choisie { border-color: var(--texte); }
+  .message { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--texte); color: var(--fond); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px); display: none; z-index: 9; }
+  .barre-tel { display: none; }
+  /* Aperçu immédiat : pendant qu'une boîte s'ouvre, sa dernière liste de mails (gardée sur l'ordinateur) est déjà à l'écran. */
+  #page-apercu { z-index: 2; background: var(--fond); }
+  #page-apercu h2 { min-width: 0; overflow-wrap: anywhere; }
+  /* Fenêtre large : la liste est à gauche, là où la boîte l'affichera, pour que rien ne saute quand la boîte prend le relais. */
+  @media (min-width: 1141px) { #page-apercu > .dans { max-width: none; margin: 0; } #page-apercu > .dans > * { max-width: 404px; } }
+  #etat-apercu { display: flex; align-items: center; gap: 8px; }
+  .tourne { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--ligne); border-top-color: var(--accent); animation: tourne .8s linear infinite; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .tourne { animation-duration: 2.4s; } }
+  #liste-apercu { zoom: var(--txt, 1); }
+  #liste-apercu .conv { grid-template-columns: 4px minmax(0, 1fr) auto; }
+  #liste-apercu .conv.attendue { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  /* Comptes à faire glisser dans le volet pour choisir leur ordre */
+  nav.en-glisse, nav.en-glisse .choix { cursor: grabbing; }
+  .choix.glisse { background: color-mix(in srgb, var(--accent) 15%, var(--carte)); box-shadow: 0 4px 14px rgba(0,0,0,.18); position: relative; z-index: 1; }
+  .compte .ordre { display: flex; gap: 6px; }
+  .si-etroit { display: none; }
+  @media (max-width: 760px) { .si-large { display: none; } .si-etroit { display: inline; } }
+  .compte .ordre button { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; font-size: 15px; }
+  html.fenetre-ecrire nav { display: none !important; }
+  html.fenetre-ecrire .appli { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
+  @media (max-width: 760px) {
+    .appli { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    nav { zoom: 1; }
+    nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ligne); padding: 8px; overflow-x: auto; gap: 6px; }
+    nav h1 { display: none; }
+    .choix { width: auto; flex: none; border: 1px solid var(--ligne); border-radius: 999px; padding: 7px 12px; }
+    .choix .nom { max-width: 140px; }
+    nav .plus { margin-top: 0; }
+    .dossiers, .rubriques { display: none; }
+    nav .bas { margin-top: 0; margin-left: auto; padding-top: 0; flex: none; }
+    .roue { width: auto; border: 1px solid var(--ligne); border-radius: 999px; padding: 7px 10px; }
+    .roue .nom { display: none; }
+    .page { padding: 12px 12px 60px; }
+    .compte { grid-template-columns: auto minmax(0, 1fr); }
+    .compte .actions { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="appli">
+  <nav id="nav" aria-label="Comptes"></nav>
+  <main id="main">
+    <section class="page" id="page-toutes"><div class="dans">
+      <div class="barre-lecteur"><button type="button" id="retour-lecteur">← Toutes les boîtes</button><span id="lecteur-compte"></span></div>
+      <h2>Toutes les boîtes</h2>
+      <form class="cherche-toutes" id="cherche-toutes"><select id="dos-toutes" aria-label="Dossier"></select><input type="text" id="mots-toutes" placeholder="Chercher dans toutes les boîtes" aria-label="Chercher dans toutes les boîtes"><button type="button" id="fermer-lecteur" title="Fermer le mail affiché à droite">Fermer le mail</button></form>
+      <p class="etat" id="etat-toutes"></p>
+      <div id="actions-toutes" aria-label="Actions sur les mails cochés"></div>
+      <div class="liste" id="liste-toutes"></div>
+    </div></section>
+    <section class="page" id="page-apercu" aria-live="polite"><div class="dans">
+      <h2><span id="titre-apercu"></span></h2>
+      <p class="etat" id="etat-apercu"></p>
+      <div class="liste" id="liste-apercu"></div>
+    </div></section>
+    <section class="page" id="page-ajouter"><div class="dans" id="ajouter"></div></section>
+    <section class="page" id="page-comptes"><div class="dans" id="comptes"></div></section>
+  </main>
+</div>
+<div class="menu-roue" id="menu-roue" role="menu"></div>
+<div class="message" id="message" role="status"></div>
+<script>
+/*
+ * Appli Boîte mail : coquille locale, plusieurs comptes Google.
+ * Chaque compte relié = une Boîte mail à elle (un « moteur » Apps Script dans le Drive de la personne), affichée dans un cadre
+ * avec son jeton d'appareil. « Toutes les boîtes » lit la boîte principale de chaque compte par sa porte (doPost).
+ * Ajouter un compte : copie guidée du modèle, puis « Relier à l'appli » dans la copie → lien boitemail://relier?c=… ou code collé.
+ * Rien de personnel dans la coquille : adresses et jetons sont gardés sur l'appareil seulement.
+ */
+(function () {
+  var MODELE = 'https://docs.google.com/spreadsheets/d/1ASK-DE6JQPvcn471bWiASXp88oaGneUlPWYHOUwGDsc/copy'; // Boîte mail vierge à copier (rempli à la publication)
+  var CLE = 'boite-mail-comptes', CLE_VUE = 'boite-mail-vue';
+  var VERSION = '__VERSION_APPLI__'; // remplacé par le numéro de la version à la fabrication (visible dans le menu Réglages)
+  var COULEURS = ['#1f6feb', '#e0b100', '#2f8a4c', '#c2410c', '#8b5cf6', '#db2777', '#0e7490', '#6b7280'];
+  var T = window.__TAURI__ || null;
+  var comptes = lireComptes(), vue = lireVue(), cadres = {}, sources = {}, minuterie = null;
+  /* Fenêtre séparée pour écrire un mail : la même page, ouverte avec ?ecrire=<étiquette>, ne montre que la boîte du compte
+     et lui demande d'ouvrir le mail (confié par la fenêtre principale dans la mémoire de l'appli). */
+  var FEN = (location.search.match(/[?&]ecrire=([\w-]{1,40})/) || [])[1] || '', fenDonnees = null, fenDit = false;
+  if (FEN) {
+    try { fenDonnees = JSON.parse(localStorage.getItem('boite-mail-fenetre-' + FEN) || 'null'); localStorage.removeItem('boite-mail-fenetre-' + FEN); } catch (e) { fenDonnees = null; }
+    document.documentElement.classList.add('fenetre-ecrire');
+  }
+  function fenetresPossibles() { return T ? !!(T.webviewWindow && T.webviewWindow.WebviewWindow) : true; }
+  /* Fenêtre d'avance : pour que « Fenêtre séparée » s'ouvre tout de suite, une fenêtre d'écriture de la boîte affichée est
+     chargée à l'avance, cachée. Elle se montre quand on la demande (et une autre se prépare) ; sinon, chargement ordinaire. */
+  var reserve = null, reserveT = null;
+  function finReserve() { if (reserve) { try { T.event.emitTo(reserve.label, 'ecrire-fin', {}); } catch (e) { /* déjà fermée */ } reserve = null; } }
+  function preparerReserve(id, delai) {
+    if (!T || FEN || !fenetresPossibles() || !T.event || !T.event.emitTo) return;
+    clearTimeout(reserveT);
+    reserveT = setTimeout(function () {
+      var c = comptes.filter(function (x) { return x.id === id; })[0];
+      if (!c || vue !== id || (reserve && reserve.compte === id)) return;
+      finReserve();
+      var label = 'ecrire-r' + Date.now().toString(36);
+      try {
+        localStorage.setItem('boite-mail-fenetre-' + label, JSON.stringify({ compte: id, reserve: true }));
+        var w = new T.webviewWindow.WebviewWindow(label, { url: 'index.html?ecrire=' + label, title: 'Écrire · ' + nomCourt(c), width: 760, height: 800, minWidth: 420, minHeight: 480, dragDropEnabled: false, visible: false, focus: false });
+        reserve = { label: label, compte: id, pret: false };
+        w.once('tauri://error', function () { if (reserve && reserve.label === label) reserve = null; try { localStorage.removeItem('boite-mail-fenetre-' + label); } catch (x) { /* rien */ } });
+      } catch (e) { reserve = null; }
+    }, delai);
+  }
+  /* Ce qu'une fenêtre d'écriture dit à la fenêtre principale (dans un navigateur, pour les essais : un canal entre les deux pages). */
+  var canal = null; try { if (!T && window.BroadcastChannel) canal = new BroadcastChannel('boite-mail-fenetres'); } catch (e) { canal = null; }
+  function versPrincipale(nom, charge) {
+    try { if (T && T.event && T.event.emitTo) T.event.emitTo('main', nom, charge || {}); else if (canal) canal.postMessage({ nom: nom, charge: charge || {} }); } catch (e) { /* fenêtre seule */ }
+  }
+  function recuDeFenetre(nom, p) {
+    p = p || {};
+    var c = comptes.filter(function (x) { return x.id === p.compte; })[0];
+    if (nom === 'mail-reduit' && c) dire(vue === c.id ? 'Mail mis de côté : il attend en bas, dans les onglets.' : 'Mail mis de côté : il attend en bas de la boîte « ' + nomCourt(c) + ' ».');
+    // La fenêtre d'écriture se cache dès que le mail est fermé : ce que sa boîte annonce ensuite (« ✓ Brouillon enregistré », « Mail envoyé », un échec) est dit ici.
+    if (nom === 'avis-fenetre' && typeof p.texte === 'string' && p.texte.trim()) dire(p.texte.replace(/\s+/g, ' ').trim().slice(0, 300));
+    // Son travail est fini : la boîte de ce compte demande tout de suite à Gmail ce qui a changé (le brouillon ou le mail parti apparaît sans attendre).
+    if (nom === 'fenetre-finie' && c) setTimeout(function () { direBoite(c.id, { boiteMail: 'quoiDeNeuf' }); }, 700);
+  }
+  if (canal && !FEN) canal.onmessage = function (ev) { var d = ev.data || {}; if (typeof d.nom === 'string') recuDeFenetre(d.nom, d.charge); };
+  if (T && !FEN) try {
+    T.event.listen('reserve-prete', function (ev) { var l = ev && ev.payload && ev.payload.label; if (reserve && reserve.label === l) reserve.pret = true; });
+    ['mail-reduit', 'avis-fenetre', 'fenetre-finie'].forEach(function (nom) { T.event.listen(nom, function (ev) { recuDeFenetre(nom, ev && ev.payload); }); });
+    window.addEventListener('pagehide', finReserve);
+    if (T.window && T.window.getCurrentWindow) T.window.getCurrentWindow().onCloseRequested(function () { finReserve(); });
+  } catch (e) { /* sans fenêtre d'avance */ }
+  function ouvrirFenetreEcrire(id, onglet, dehors) {
+    var c = comptes.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    if (T && reserve && reserve.compte === id && reserve.pret) {
+      var r = reserve; reserve = null;
+      try { T.event.emitTo(r.label, 'ecrire-mail', { onglet: onglet || null, dehors: dehors || null }); preparerReserve(id, 8000); return; } catch (e) { /* chargement ordinaire */ }
+    }
+    preparerReserve(id, 15000);
+    var label = 'ecrire-' + Date.now().toString(36);
+    try { localStorage.setItem('boite-mail-fenetre-' + label, JSON.stringify({ compte: id, onglet: onglet || null, dehors: dehors || null })); } catch (e) { return dire('Mémoire de l\'appli pleine : la fenêtre ne peut pas s\'ouvrir.'); }
+    var titre = 'Écrire · ' + nomCourt(c);
+    try {
+      if (T) {
+        var w = new T.webviewWindow.WebviewWindow(label, { url: 'index.html?ecrire=' + label, title: titre, width: 760, height: 800, minWidth: 420, minHeight: 480, dragDropEnabled: false });
+        w.once('tauri://error', function (e) { dire('La fenêtre n\'a pas pu s\'ouvrir : le mail reste dans les onglets du bas.'); try { localStorage.removeItem('boite-mail-fenetre-' + label); } catch (x) { /* rien */ } });
+      } else if (!window.open('index.html?ecrire=' + label, label, 'width=760,height=800')) dire('Le navigateur a bloqué la nouvelle fenêtre.');
+    } catch (e) { dire('La fenêtre n\'a pas pu s\'ouvrir : le mail reste dans les onglets du bas.'); }
+  }
+  var fenSource = null, fenAttente = null, fenServie = !!(FEN && fenDonnees && !fenDonnees.reserve);
+  /* Fenêtre ouverte par une autre appli (lien boitemail://ecrire?fenetre=seule, 18.11) : le mail prérempli est dit à l'écran juste avant
+     « ecrireOnglet » ; la fenêtre reste affichée pendant l'envoi (« Envoi en cours… ») ; si un PDF est attendu (jeton « attente »),
+     elle guette son arrivée, déposée par la fenêtre principale dans la mémoire de l'appli (lien boitemail://joindre). */
+  var fenDehors = (FEN && fenDonnees && fenDonnees.dehors) || null, CLE_JOINDRE = 'boite-mail-joindre';
+  function lireJoindre() { try { var l = JSON.parse(localStorage.getItem(CLE_JOINDRE) || '[]'); return (Array.isArray(l) ? l : []).filter(function (x) { return x && x.jeton && Date.now() - (x.t || 0) < 15 * 60000; }); } catch (e) { return []; } }
+  function guetterJoindre() {
+    if (!fenDehors || !fenDehors.attente || guetterJoindre.t) return;
+    guetterJoindre.t = setInterval(function () {
+      if (!fenSource) return;
+      var l = lireJoindre(), miens = l.filter(function (x) { return x.jeton === fenDehors.attente; }); if (!miens.length) return;
+      try { localStorage.setItem(CLE_JOINDRE, JSON.stringify(l.filter(function (x) { return x.jeton !== fenDehors.attente; }))); } catch (e) { /* plein */ }
+      miens.forEach(function (x) { try { fenSource.postMessage({ boiteMail: 'joindre', fichier: x.fichier || '', nom: x.nom || '', encore: !!x.encore, echec: !!x.echec, raison: x.raison || '' }, '*'); } catch (e) { /* fermé */ } });
+    }, 700);
+  }
+  function fenEnvoyer(onglet) {
+    fenServie = true;
+    if (!fenSource) { fenAttente = { onglet: onglet }; return; }
+    try { if (fenDehors && fenDehors.brouillon) fenSource.postMessage({ boiteMail: 'brouillonSeul', id: fenDehors.brouillon }, '*'); } catch (x) { /* fermé */ }
+    try { if (fenDehors && !fenDehors.brouillon) fenSource.postMessage({ boiteMail: 'dehors', a: fenDehors.a || '', cc: fenDehors.cc || '', cci: fenDehors.cci || '', objet: fenDehors.objet || '', texte: fenDehors.texte || '', attente: fenDehors.attente || '' }, '*'); } catch (x) { /* fermé */ }
+    try { fenSource.postMessage({ boiteMail: 'ecrireOnglet', onglet: onglet || null }, '*'); } catch (x) { /* fermé */ }
+    guetterJoindre();
+  }
+  if (FEN && T && fenDonnees && fenDonnees.reserve) try {
+    T.event.listen('ecrire-mail', function (ev) {
+      if (ev && ev.payload && ev.payload.dehors) fenDehors = ev.payload.dehors;
+      fenEnvoyer(ev && ev.payload && ev.payload.onglet);
+      try { var w = T.window.getCurrentWindow(); w.show(); w.setFocus(); } catch (e) { /* déjà visible */ }
+    });
+    T.event.listen('ecrire-fin', function () { fermerCetteFenetre(); });
+    // Si la fenêtre principale a disparu, celle-ci (encore cachée) ne doit pas rester seule.
+    setInterval(function () { try { T.webviewWindow.WebviewWindow.getByLabel('main').then(function (m) { if (!m) fermerCetteFenetre(); }); } catch (e) { /* rien */ } }, 30000);
+  } catch (e) { /* sans événements */ }
+  var fenFinie = false;
+  function fermerCetteFenetre() {
+    if (fenFinie) return; // la boîte redemande la fermeture toutes les demi-secondes : une seule suffit
+    fenFinie = true; fenFermer = true; clearTimeout(fenCacheeT);
+    var fermer = function () {
+      try { if (T && T.window && T.window.getCurrentWindow) { var w = T.window.getCurrentWindow(); if (typeof w.destroy === 'function') w.destroy(); else w.close(); return; } } catch (e) { /* plus bas */ }
+      try { window.close(); } catch (e) { /* rien */ }
+      setTimeout(function () { fenFinie = false; }, 1500); // la fenêtre n'a pas pu se fermer (navigateur) : une demande suivante réessaiera
+    };
+    // La fenêtre principale est prévenue d'abord (sa boîte se met à jour) ; la fenêtre se ferme juste après, le temps que le mot parte.
+    if (fenServie && fenDonnees) { versPrincipale('fenetre-finie', { compte: fenDonnees.compte }); setTimeout(fermer, 150); } else fermer();
+  }
+  /* Mail fermé pour de bon (brouillon à enregistrer, envoi en route) : la fenêtre disparaît tout de suite et finit son travail cachée ;
+     sa boîte demande ensuite la fermeture. Elle revient si la boîte a besoin de la personne (envoi échoué, question), ou d'elle-même
+     après deux minutes sans nouvelle : jamais de fenêtre cachée oubliée avec un mail dedans. */
+  var fenCachee = false, fenCacheeT = null;
+  function cacherCetteFenetre() {
+    if (!T || !T.window || !T.window.getCurrentWindow || fenFermer) return; // navigateur : la fenêtre attend affichée
+    try {
+      var w = T.window.getCurrentWindow(); if (typeof w.hide !== 'function') return;
+      var p = w.hide(); fenCachee = true;
+      if (p && p.then) p.then(null, function () { fenCachee = false; clearTimeout(fenCacheeT); }); // appli plus ancienne (sans ce droit) : elle reste affichée
+    } catch (e) { fenCachee = false; return; }
+    clearTimeout(fenCacheeT); fenCacheeT = setTimeout(function () { if (fenCachee && !fenFermer) montrerCetteFenetre(); }, 120000);
+  }
+  function montrerCetteFenetre() {
+    fenCachee = false; clearTimeout(fenCacheeT);
+    try { if (T && T.window && T.window.getCurrentWindow) { var w = T.window.getCurrentWindow(); w.show(); w.setFocus(); } } catch (e) { /* déjà visible */ }
+  }
+  /* Bouton rouge du Mac dans une fenêtre d'écriture : la boîte ferme le mail comme sa croix (brouillon gardé, ou question s'il n'a pas
+     de destinataire), puis demande elle-même la fermeture de la fenêtre. Sans réponse de la boîte, la fenêtre se ferme quand même. */
+  var fenFermer = false, fenAck = false;
+  if (FEN && T && T.window && T.window.getCurrentWindow) try {
+    T.window.getCurrentWindow().onCloseRequested(function (ev) {
+      if (fenFermer || !fenSource) return; // fermeture voulue, ou boîte pas encore chargée
+      ev.preventDefault();
+      fenAck = false;
+      try { fenSource.postMessage({ boiteMail: 'fermerEcrire' }, '*'); } catch (e) { /* fermée */ }
+      setTimeout(function () { if (!fenAck) fermerCetteFenetre(); }, 2500);
+    });
+  } catch (e) { /* fermeture ordinaire */ }
+  /* Dossier choisi : le même pour tous les comptes (Envoyés du compte A → Envoyés du compte B). */
+  var DOSSIERS = [['reception', 'Boîte de réception'], ['suivis', 'Suivis'], ['importants', 'Importants'], ['envoyes', 'Envoyés'], ['brouillons', 'Brouillons'], ['programmes', 'Programmés'], ['tous', 'Tous les messages'], ['spam', 'Spam'], ['corbeille', 'Corbeille']];
+  var CLE_DOSSIER = 'boite-mail-dossier', choix = lireChoix(), vues = {}, infos = lireInfos(), recus = {}, envoiLe = {}, libellesOuverts = false;
+  /* Dossiers, compteurs et libellés de chaque compte : gardés d'une ouverture à l'autre, pour que le volet soit complet tout de suite
+     (chaque boîte les remet à jour dès qu'elle a répondu). */
+  function lireInfos() {
+    try {
+      var o = JSON.parse(localStorage.getItem('boite-mail-infos') || '{}'), r = {};
+      Object.keys(o || {}).forEach(function (k) { var x = o[k]; if (x && typeof x === 'object') r[k] = { comptes: x.comptes && typeof x.comptes === 'object' ? x.comptes : {}, libelles: Array.isArray(x.libelles) ? x.libelles.slice(0, 200) : [], dossier: '', libelle: '' }; });
+      return r;
+    } catch (e) { return {}; }
+  }
+  function garderInfos() {
+    clearTimeout(garderInfos.t);
+    garderInfos.t = setTimeout(function () {
+      if (FEN) return;
+      var o = {}; comptes.forEach(function (c) { var x = infos[c.id]; if (x) o[c.id] = { comptes: x.comptes, libelles: x.libelles }; });
+      try { localStorage.setItem('boite-mail-infos', JSON.stringify(o)); } catch (e) { /* facultatif */ }
+    }, 1200);
+  }
+  var PICTO_DOS = { reception: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5a4 4 0 0 0 8 0h5"/>', suivis: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', importants: '<path d="M4 6h11l5 6-5 6H4l4-6z"/>', envoyes: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>', brouillons: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', programmes: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', tous: '<path d="M4 6h16M4 12h16M4 18h16"/>', spam: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>', corbeille: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+  var CLE_PLIE = 'boite-mail-volet-plie', plie = false; try { plie = localStorage.getItem(CLE_PLIE) === '1'; } catch (e) { /* rien */ }
+  document.documentElement.classList.toggle('volet-plie', plie);
+  var ETROIT = window.matchMedia ? window.matchMedia('(max-width: 760px)') : { matches: false };
+  function lireChoix() { try { var d = JSON.parse(localStorage.getItem(CLE_DOSSIER) || '{}'); if (d && DOSSIERS.some(function (x) { return x[0] === d.dossier; })) return { dossier: d.dossier, libelle: '' }; } catch (e) { /* rien */ } return { dossier: 'reception', libelle: '' }; }
+  function garderChoix() { try { localStorage.setItem(CLE_DOSSIER, JSON.stringify({ dossier: choix.dossier || 'reception' })); } catch (e) { /* rien */ } }
+  /* Taille de l'affichage : un seul réglage pour tout l'écran, gardé sur l'appareil. */
+  var CLE_TAILLE = 'boite-mail-taille', taille = (function () { try { var t = Number(localStorage.getItem(CLE_TAILLE)); return t >= 0.7 && t <= 1.3 ? t : 1; } catch (e) { return 1; } })();
+  function poserTaille(t) {
+    taille = Math.round(Math.max(0.7, Math.min(1.3, t)) * 20) / 20;
+    document.documentElement.style.setProperty('--z', String(taille));
+    try { localStorage.setItem(CLE_TAILLE, String(taille)); } catch (e) { /* rien */ }
+    var b = $('taille-valeur'); if (b) b.textContent = Math.round(taille * 100) + ' %';
+  }
+  poserTaille(taille);
+  /* Texte des mails : seulement la liste des mails et le mail ouvert, dans chaque boîte (qui applique l'échelle elle-même). */
+  var CLE_TEXTE = 'boite-mail-texte', texte = (function () { try { var t = Number(localStorage.getItem(CLE_TEXTE)); return t >= 0.7 && t <= 1.3 ? t : 1; } catch (e) { return 1; } })();
+  function direTexte(id) { var s = sources[id]; if (s) { try { s.postMessage({ boiteMail: 'texte', echelle: texte }, '*'); } catch (e) { /* fermé */ } } }
+  function poserTexte(t) {
+    texte = Math.round(Math.max(0.7, Math.min(1.3, t)) * 20) / 20;
+    try { localStorage.setItem(CLE_TEXTE, String(texte)); } catch (e) { /* rien */ }
+    document.documentElement.style.setProperty('--txt', String(texte));
+    var b = $('texte-valeur'); if (b) b.textContent = Math.round(texte * 100) + ' %';
+    Object.keys(sources).forEach(direTexte);
+  }
+  document.documentElement.style.setProperty('--txt', String(texte));
+  function estCompte(v) { return comptes.some(function (c) { return c.id === v; }); }
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lireComptes() { try { var c = JSON.parse(localStorage.getItem(CLE) || '[]'); return Array.isArray(c) ? c : []; } catch (e) { return []; } }
+  function garderComptes() { try { localStorage.setItem(CLE, JSON.stringify(comptes)); } catch (e) { /* appareil sans mémoire */ } }
+  function lireVue() { try { return localStorage.getItem(CLE_VUE) || ''; } catch (e) { return ''; } }
+  function garderVue(v) { if (FEN) return; try { localStorage.setItem(CLE_VUE, v); } catch (e) { /* rien */ } }
+  function dire(t) { var m = $('message'); m.textContent = t; m.style.display = 'block'; clearTimeout(dire.t); dire.t = setTimeout(function () { m.style.display = 'none'; }, 5000); }
+  document.addEventListener('click', function (e) { var m = $('message'); if (m && e.target === m) m.style.display = 'none'; });
+  /* Message avec boutons (« ✓ téléchargé » · Afficher dans le Finder · Ouvrir). */
+  function direActions(t, actions, duree) {
+    var m = $('message'); m.textContent = t;
+    (actions || []).forEach(function (a) { var b = document.createElement('button'); b.type = 'button'; b.textContent = a.texte; b.onclick = function () { m.style.display = 'none'; a.action(); }; m.appendChild(b); });
+    m.style.display = 'block'; clearTimeout(dire.t); dire.t = setTimeout(function () { m.style.display = 'none'; }, duree || ((actions || []).length ? 9000 : 5000));
+  }
+  /* ---------- Fichiers téléchargés (16.11) ----------
+     Une boîte confie à l'appli le fichier à enregistrer (message « telecharger »). Réglage (rouage) : toujours dans le même dossier
+     (« Téléchargements » au départ, ou un autre à choisir), ou demander l'endroit à chaque fois. L'appli dit quand c'est fait. */
+  var CLE_TELE = 'boite-mail-telechargements', DOSSIER_DEFAUT = '';
+  function lireTele() { try { var o = JSON.parse(localStorage.getItem(CLE_TELE) || '{}'); return { demander: !!(o && o.demander), dossier: String((o && o.dossier) || '') }; } catch (e) { return { demander: false, dossier: '' }; } }
+  function garderTele(o) { try { localStorage.setItem(CLE_TELE, JSON.stringify(o)); } catch (e) { /* rien */ } }
+  function appelMac(nom, args) { return T && T.core && T.core.invoke ? T.core.invoke(nom, args || {}) : Promise.reject(new Error('hors de l\'appli Mac')); }
+  function boiteDialogue(quoi, options) {
+    if (T && T.dialog && T.dialog[quoi]) return T.dialog[quoi](options);
+    return appelMac('plugin:dialog|' + quoi, { options: options });
+  }
+  function nomDossier(d) { d = String(d || '').replace(/\/+$/, ''); var n = d ? d.split('/').pop() : 'Téléchargements'; return ({ Downloads: 'Téléchargements', Desktop: 'Bureau', Movies: 'Vidéos', Pictures: 'Images', Music: 'Musique' })[n] || n; } // noms que montre le Finder
+  if (T) appelMac('dossier_telechargements').then(function (d) { DOSSIER_DEFAUT = String(d || ''); }, function () { /* appli plus ancienne */ });
+  function choisirDossierTele() {
+    var r = lireTele();
+    return boiteDialogue('open', { directory: true, multiple: false, title: 'Dossier des fichiers téléchargés', defaultPath: r.dossier || DOSSIER_DEFAUT || undefined }).then(function (d) {
+      if (!d || typeof d !== 'string') return;
+      r.dossier = d; r.demander = false; garderTele(r); dire('Les fichiers téléchargés iront dans « ' + nomDossier(d) + ' ».');
+    }, function (e) { dire('Le dossier n\'a pas pu être choisi : ' + String(e && e.message || e).slice(0, 120)); });
+  }
+  function enBase64(octets) { var a = new Uint8Array(octets), s = '', PAS = 0x8000; for (var i = 0; i < a.length; i += PAS) s += String.fromCharCode.apply(null, a.subarray(i, i + PAS)); return btoa(s); }
+  var teleEnCours = {};
+  function telecharger(d, source) {
+    var nom = String(d.nom || 'fichier').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200), id = String(d.id || '');
+    var repondre = function (x) { try { source.postMessage(Object.assign({ boiteMail: 'telecharge', id: id, nom: nom }, x), '*'); } catch (e) { /* cadre fermé */ } };
+    var octets = d.octets; if (!(octets instanceof ArrayBuffer) || octets.byteLength > 80 * 1024 * 1024) { repondre({ erreur: 'fichier trop lourd ou illisible' }); return dire('« ' + nom + ' » n\'a pas pu être téléchargé.'); }
+    if (!T) { // hors de l'appli Mac (essais) : le navigateur le range dans ses téléchargements
+      var u = URL.createObjectURL(new Blob([octets])), a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+      repondre({ ok: true }); return direActions('✓ « ' + nom + ' » téléchargé.', []);
+    }
+    var r = lireTele();
+    var ecrire = function (chemin) {
+      return appelMac('enregistrer_fichier', { nom: nom, base64: enBase64(octets), dossier: r.demander ? null : (r.dossier || null), chemin: chemin || null }).then(function (ou) {
+        ou = String(ou || ''); repondre({ ok: true });
+        var dossier = ou.split('/').slice(0, -1).join('/'), fichier = ou.split('/').pop() || nom;
+        direActions('✓ « ' + fichier + ' » téléchargé dans « ' + nomDossier(dossier) + ' ».', [
+          { texte: 'Afficher dans le Finder', action: function () { appelMac('montrer_fichier', { chemin: ou }).catch(function () { dire('Le fichier n\'a pas pu être montré.'); }); } },
+          { texte: 'Ouvrir', action: function () { appelMac('ouvrir_fichier', { chemin: ou }).catch(function () { dire('Le fichier n\'a pas pu être ouvert.'); }); } }]);
+      });
+    };
+    var echec = function (e) { var t = String(e && e.message || e).slice(0, 160); repondre({ erreur: t }); dire('« ' + nom + ' » n\'a pas pu être enregistré : ' + t); };
+    if (!r.demander) { dire('Téléchargement de « ' + nom + ' »…'); return ecrire('').catch(echec); }
+    boiteDialogue('save', { title: 'Enregistrer « ' + nom + ' »', defaultPath: (r.dossier || DOSSIER_DEFAUT ? (r.dossier || DOSSIER_DEFAUT).replace(/\/+$/, '') + '/' : '') + nom }).then(function (chemin) {
+      if (!chemin || typeof chemin !== 'string') { repondre({ annule: true }); return dire('Téléchargement de « ' + nom + ' » abandonné.'); }
+      return ecrire(chemin);
+    }).catch(echec);
+  }
+  function ouvrirDehors(u) {
+    try { if (T && T.opener && T.opener.openUrl) { T.opener.openUrl(String(u)); return; } } catch (e) { /* plus bas */ }
+    try { if (T && T.core) { T.core.invoke('plugin:opener|open_url', { url: String(u) }); return; } } catch (e) { /* plus bas */ }
+    window.open(String(u), '_blank');
+  }
+  var PARTI_APPLI = 'Le moteur de cette boîte ne répond plus normalement : son classeur a peut-être été mis à la corbeille ou la boîte désinstallée. Comptes › Ouvrir le classeur pour vérifier, ou réinstallez-la par « Ajouter un compte ».';
+  function porte(c, f, args) {
+    return fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ f: f, jeton: c.jeton, args: args || [] }), redirect: 'follow' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status === 404 || r.status === 410 ? PARTI_APPLI : 'Le serveur ne répond pas (' + r.status + ').'); return r.text(); })
+      .then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error(PARTI_APPLI); } })
+      .then(function (x) { if (!x || !x.ok) throw new Error((x && x.erreur) || 'Réponse vide.'); return x.r; });
+  }
+  function nomCourt(c) { return c.nom || (c.email ? c.email.split('@')[0] : 'Boîte'); }
+
+  /* ---------- Barre des comptes ---------- */
+  var ROUE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  /* Les dossiers s'affichent pour un compte dont la boîte sait les confier au volet (elle l'a dit), et pour « Toutes les boîtes ». */
+  function htmlDossiers() {
+    var surToutes = vue === 'toutes', info = infos[vue], surMails = surToutes || vueDe(vue) === 'messages';
+    if (!surToutes && !(estCompte(vue) && info)) return '';
+    var nb = function (id) {
+      if (!surToutes) return (info.comptes || {})[id] || 0;
+      return comptes.reduce(function (n, c) { return n + ((infos[c.id] && infos[c.id].comptes && infos[c.id].comptes[id]) || 0); }, 0);
+    };
+    var h = '<div class="dossiers" aria-label="Dossiers">' + DOSSIERS.map(function (d) {
+      var n = nb(d[0]);
+      return '<button type="button" class="dos' + (surMails && !choix.libelle && choix.dossier === d[0] ? ' actif' : '') + '" data-dossier="' + d[0] + '" title="' + d[1] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PICTO_DOS[d[0]] + '</svg><span class="nom">' + d[1] + '</span>' + (n ? '<span class="nb">' + n + '</span>' : '') + '</button>';
+    }).join('');
+    var libs = surToutes ? [] : (info.libelles || []);
+    if (libs.length) {
+      var ouvert = libellesOuverts || !!choix.libelle;
+      h += '<button type="button" class="dos titre' + (ouvert ? ' ouvert' : '') + '" data-libelles="1" aria-expanded="' + ouvert + '"><span class="fleche">›</span><span class="nom">Libellés (' + libs.length + ')</span></button>';
+      if (ouvert) h += libs.map(function (l) { return '<button type="button" class="dos lib' + (surMails && choix.libelle === l.nom ? ' actif' : '') + '" data-libelle="' + esc(l.nom) + '" title="' + esc(l.nom) + '"><span class="nom">' + esc(l.nom) + '</span>' + (l.nonLus ? '<span class="nb">' + l.nonLus + '</span>' : '') + '</button>'; }).join('');
+    }
+    return h + '</div>';
+  }
+  /* Rubriques de la boîte affichée (chaque boîte a ses campagnes, ses modèles et son carnet). */
+  var PICTO = { campagne: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', modeles: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>', adresses: '<path d="M4 12a8 8 0 1 0 8-8"/><circle cx="12" cy="12" r="3.2"/><path d="M15.2 12v1.2a2.4 2.4 0 0 0 4.8 0V12"/>', contacts: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 20a6 6 0 0 0-2-4.5"/>' };
+  var RUBRIQUES = [['campagne', 'Campagnes', 'campagne', 'Nouvelle campagne'], ['modeles', 'Modèles', 'modele', 'Nouveau modèle'], ['adresses', 'Contacts', '', ''], ['contacts', 'Carnet d\'adresses', '', '']];
+  function vueDe(id) { return vues[id] || 'messages'; }
+  function htmlRubriques() {
+    if (!estCompte(vue) || (!sources[vue] && !infos[vue])) return ''; // boîte prête, ou déjà connue d'une ouverture précédente
+    var v = vueDe(vue);
+    return '<div class="rubriques" aria-label="Campagnes, modèles et carnet">' + RUBRIQUES.map(function (r) {
+      return '<button type="button" class="rub' + (v === r[0] ? ' actif' : '') + '" data-rubrique="' + r[0] + '" title="' + esc(r[1]) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PICTO[r[0]] + '</svg><span class="nom">' + r[1] + '</span></button>' +
+        (r[2] ? '<button type="button" class="dos plus-rub" data-nouveau="' + r[2] + '"><span class="nom">＋ ' + r[3] + '</span></button>' : '');
+    }).join('') + '</div>';
+  }
+  function direBoite(id, m) { var s = sources[id]; if (!s) return false; try { s.postMessage(m, '*'); return true; } catch (e) { return false; } }
+  /* Demande faite pendant que la boîte s'ouvre encore (clic dans l'aperçu ou dans le volet) : gardée, et dite dès que la boîte peut
+     l'entendre. L'écran d'une boîte dit où il en est (niveau) : 0 il répond (« pret ») : un mail à ouvrir peut partir ; 1 sa vue de
+     départ est posée (« demarre ») : une rubrique peut partir, avant elle serait aussitôt remplacée par cette vue ; 2 les données du
+     serveur sont affichées (« frais ») : « nouveau modèle » et « nouvelle campagne » peuvent partir, avant elles les rechargeraient. */
+  var aDire = {}, demarre = {}, affiches = {};
+  function besoin(m) { return (m.boiteMail === 'nouveau' || m.boiteMail === 'demandeEcrire') ? 2 : (m.boiteMail === 'vue' ? 1 : 0); }
+  function direBientot(id, m) {
+    if ((demarre[id] || 0) >= besoin(m) && direBoite(id, m)) return;
+    aDire[id] = (aDire[id] || []).filter(function (x) { return !besoin(x) !== !besoin(m); }); aDire[id].push(m); // une seule rubrique demandée à la fois
+    if (sources[id] && apercuDe !== id) dire('Ça s\'ouvre dès que la boîte est à jour…'); // boîte déjà à l'écran, encore en train de se mettre à jour
+  }
+  function viderDemandes(id) {
+    var file = aDire[id] || [], part = file.filter(function (m) { return (demarre[id] || 0) >= besoin(m); });
+    aDire[id] = file.filter(function (m) { return part.indexOf(m) < 0; }); if (!aDire[id].length) delete aDire[id];
+    part.forEach(function (m) { direBoite(id, m); });
+    return part.length;
+  }
+  function niveauBoite(id, n) { if ((demarre[id] || 0) < n) demarre[id] = n; return viderDemandes(id); }
+  function rubriqueAttendue(id) { return (aDire[id] || []).some(besoin); }
+  function oublierDemandes(id) { delete aDire[id]; if (attendu && attendu.id === id) attendu = null; } // un nouveau choix remplace ce qui attendait
+  var glisse = null, finGlisseLe = 0; // compte en train d'être déplacé dans le volet (plus bas : « Ordre des comptes »)
+  function dessinerNav() {
+    if (glisse && glisse.actif) return; // un compte est en train d'être déplacé : le volet est redessiné à la fin du geste
+    var h = '<h1><span>Boîte mail</span><button type="button" id="plier" title="' + (plie ? 'Déplier le volet' : 'Rabattre le volet') + '" aria-label="' + (plie ? 'Déplier le volet' : 'Rabattre le volet') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="' + (plie ? 'M13.5 9.5l2.5 2.5-2.5 2.5' : 'M16 9.5l-2.5 2.5 2.5 2.5') + '"/></svg></button></h1>';
+    if (comptes.length > 1) h += '<button type="button" class="choix toutes' + (vue === 'toutes' ? ' actif' : '') + '" data-vue="toutes" title="Toutes les boîtes"><span class="pastille"></span><span class="nom">Toutes les boîtes</span></button>';
+    comptes.forEach(function (c) {
+      h += '<button type="button" class="choix' + (vue === c.id ? ' actif' : '') + '" data-vue="' + esc(c.id) + '" title="' + esc((c.email || nomCourt(c)) + (comptes.length > 1 ? ' · faire glisser pour changer l\'ordre' : '')) + '">' +
+        '<span class="pastille" style="background:' + esc(c.couleur) + '"></span><span class="nom">' + esc(nomCourt(c)) + '</span></button>';
+    });
+    h += htmlDossiers();
+    h += htmlRubriques();
+    h += '<div class="bas"><button type="button" class="roue' + (vue === 'ajouter' || vue === 'comptes' ? ' actif' : '') + '" id="roue" aria-haspopup="menu" title="Réglages" aria-label="Réglages">' + ROUE + '<span class="nom">Réglages</span></button></div>';
+    $('nav').innerHTML = h;
+  }
+  $('nav').addEventListener('click', function (e) {
+    if (Date.now() - finGlisseLe < 150) return; // le clic qui suit tout de suite la fin d'un déplacement de compte n'en est pas un
+    if (e.target.closest('#plier')) { plie = !plie; try { localStorage.setItem(CLE_PLIE, plie ? '1' : '0'); } catch (x) { /* rien */ } document.documentElement.classList.toggle('volet-plie', plie); return dessinerNav(); }
+    var b = e.target.closest('[data-vue]'); if (b) return montrer(b.getAttribute('data-vue'));
+    if (e.target.closest('#roue')) return ouvrirMenuRoue();
+    var rb = e.target.closest('[data-rubrique]'); if (rb) { oublierDemandes(vue); vues[vue] = rb.getAttribute('data-rubrique'); direBientot(vue, { boiteMail: 'vue', vue: vues[vue] }); if (apercuDe === vue) dessinerApercu(); return dessinerNav(); }
+    var nv = e.target.closest('[data-nouveau]'); if (nv) { oublierDemandes(vue); direBientot(vue, { boiteMail: 'nouveau', quoi: nv.getAttribute('data-nouveau') }); if (apercuDe === vue) dessinerApercu(); return; }
+    if (e.target.closest('[data-libelles]')) { libellesOuverts = !(libellesOuverts || !!choix.libelle); if (!libellesOuverts && choix.libelle) return choisir('reception', ''); return dessinerNav(); }
+    var d = e.target.closest('[data-dossier], [data-libelle]'); if (d) choisir(d.getAttribute('data-dossier') || '', d.getAttribute('data-libelle') || '');
+  });
+  /* ---------- Ordre des comptes ----------
+     On attrape un compte dans le volet et on le fait glisser : il prend la place du compte que le pointeur survole (de haut en bas dans
+     le volet, de gauche à droite quand la fenêtre est étroite). L'ordre est gardé sur l'appareil ; « Toutes les boîtes » reste en tête.
+     Au doigt, le volet défile : l'ordre se règle alors dans « Comptes reliés » (flèches), qui sert aussi au clavier. */
+  function boutonsComptes() { return [].slice.call($('nav').querySelectorAll('.choix[data-vue]:not(.toutes)')); }
+  function ordreChange(suite) {
+    var ordre = boutonsComptes().map(function (b) { return b.getAttribute('data-vue'); }), avant = comptes.map(function (c) { return c.id; }).join('|');
+    comptes.sort(function (a, b) { return ordre.indexOf(a.id) - ordre.indexOf(b.id); });
+    if (comptes.map(function (c) { return c.id; }).join('|') !== avant) { garderComptes(); if (suite) suite(); }
+  }
+  $('nav').addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || e.pointerType === 'touch' || comptes.length < 2 || FEN) return;
+    var b = e.target.closest && e.target.closest('.choix[data-vue]'); if (!b || b.classList.contains('toutes')) return;
+    glisse = { id: b.getAttribute('data-vue'), x: e.clientX, y: e.clientY, pointeur: e.pointerId, actif: false, b: null };
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!glisse || e.pointerId !== glisse.pointeur) return;
+    if (!glisse.actif) {
+      if (Math.abs(e.clientX - glisse.x) < 7 && Math.abs(e.clientY - glisse.y) < 7) return;
+      var b = boutonsComptes().filter(function (x) { return x.getAttribute('data-vue') === glisse.id; })[0]; // le volet a pu être redessiné depuis l'appui
+      if (!b) { glisse = null; return; }
+      glisse.b = b; glisse.actif = true; b.classList.add('glisse'); $('nav').classList.add('en-glisse'); $('menu-roue').classList.remove('visible');
+      try { b.setPointerCapture(glisse.pointeur); } catch (x) { /* le geste marche aussi sans */ }
+      try { window.getSelection().removeAllRanges(); } catch (x) { /* rien de sélectionné */ }
+      // Près d'un bord, le volet défile tout seul : on atteint ainsi un compte caché plus loin (fenêtre étroite, beaucoup de comptes).
+      glisse.defile = setInterval(function () {
+        if (!glisse || !glisse.actif) return;
+        var large = !ETROIT.matches, p = large ? glisse.py : glisse.px, max = large ? window.innerHeight : window.innerWidth, pas = p < 44 ? -14 : (p > max - 44 ? 14 : 0);
+        if (!pas) return;
+        var n = $('nav'), avant = large ? n.scrollTop : n.scrollLeft;
+        if (large) n.scrollTop += pas; else n.scrollLeft += pas;
+        if ((large ? n.scrollTop : n.scrollLeft) !== avant) placerGlisse(glisse.px, glisse.py);
+      }, 40);
+    }
+    e.preventDefault();
+    glisse.px = e.clientX; glisse.py = e.clientY;
+    placerGlisse(e.clientX, e.clientY);
+  });
+  function placerGlisse(x, y) {
+    var sous = document.elementFromPoint(x, y); if (!sous || !$('nav').contains(sous) || sous === $('nav')) return;
+    var l = boutonsComptes(), moi = glisse.b, o = sous.closest('.choix[data-vue]');
+    if (o && o.classList.contains('toutes')) o = null;
+    if (o === moi) return;
+    if (!o) { // au-dessus du premier compte ou sous le dernier : il va au bout de la liste
+      var premier = l[0], dernier = l[l.length - 1];
+      if (premier !== moi && (sous.compareDocumentPosition(premier) & Node.DOCUMENT_POSITION_FOLLOWING)) premier.parentNode.insertBefore(moi, premier);
+      else if (dernier !== moi && (sous.compareDocumentPosition(dernier) & Node.DOCUMENT_POSITION_PRECEDING)) dernier.parentNode.insertBefore(moi, dernier.nextSibling);
+      return;
+    }
+    if (l.indexOf(o) < l.indexOf(moi)) o.parentNode.insertBefore(moi, o); else o.parentNode.insertBefore(moi, o.nextSibling);
+  }
+  function finGlisse(e, annule) {
+    if (!glisse || (e && e.pointerId !== glisse.pointeur)) return;
+    var g = glisse; glisse = null;
+    if (!g.actif) return; // simple clic : rien n'a bougé
+    finGlisseLe = Date.now(); clearInterval(g.defile);
+    try { g.b.releasePointerCapture(g.pointeur); } catch (x) { /* déjà rendu */ }
+    $('nav').classList.remove('en-glisse');
+    if (!annule) ordreChange(function () { if (vue === 'comptes') dessinerComptes(); dire('Ordre des comptes gardé.'); });
+    dessinerNav();
+  }
+  window.addEventListener('pointerup', function (e) { finGlisse(e, false); });
+  window.addEventListener('pointercancel', function (e) { finGlisse(e, true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && glisse) finGlisse(null, true); });
+  window.addEventListener('blur', function () { if (glisse && !glisse.actif) glisse = null; });
+  /* Rouage : tout ce qui est général (ajouter un compte, comptes reliés) dans un petit menu, pour laisser la place aux boîtes. */
+  function htmlTele() {
+    var r = lireTele();
+    return '<div class="tele"><span class="nom">Fichiers téléchargés</span><div class="ou"><b title="' + esc(r.dossier || DOSSIER_DEFAUT || 'Téléchargements') + '">' + (r.demander ? 'Demander à chaque fois' : 'Dans « ' + esc(nomDossier(r.dossier || DOSSIER_DEFAUT)) + ' »') + '</b>' +
+      '<button type="button" data-tele="dossier">Changer de dossier</button></div>' +
+      '<label><input type="checkbox" data-tele="demander"' + (r.demander ? ' checked' : '') + '> Demander où l\'enregistrer à chaque fois</label></div>';
+  }
+  function ouvrirMenuRoue() {
+    var m = $('menu-roue'), r = $('roue').getBoundingClientRect();
+    if (m.classList.contains('visible')) return m.classList.remove('visible');
+    m.innerHTML = '<button type="button" role="menuitem" data-vue="ajouter">＋ Ajouter un compte</button>' + (comptes.length ? '<button type="button" role="menuitem" data-vue="comptes">Comptes reliés</button>' : '') +
+      '<div class="taille"><span class="nom">Taille de l\'affichage</span><button type="button" data-taille="-1" aria-label="Plus petit" title="Plus petit">−</button><b id="taille-valeur">' + Math.round(taille * 100) + ' %</b><button type="button" data-taille="1" aria-label="Plus grand" title="Plus grand">+</button></div>' +
+      '<div class="taille" style="border-top:0;margin-top:0;padding-top:2px"><span class="nom">Texte des mails</span><button type="button" data-texte="-1" aria-label="Texte plus petit" title="Plus petit">−</button><b id="texte-valeur">' + Math.round(texte * 100) + ' %</b><button type="button" data-texte="1" aria-label="Texte plus grand" title="Plus grand">+</button></div>' +
+      (T ? htmlTele() : '') + htmlGarde() + htmlNotif() +
+      (/^\d+$/.test(VERSION) ? '<div class="version">Appli Boîte mail · version ' + VERSION + '</div>' : '');
+    m.classList.add('visible'); majGarde(); majNotifMenu();
+    var haut = r.top > window.innerHeight / 2;
+    m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = (haut ? Math.max(8, r.top - m.offsetHeight - 6) : r.bottom + 6) + 'px';
+  }
+  $('menu-roue').addEventListener('change', function (e) {
+    var g = e.target.closest('[data-garde-12]'); if (!g) return;
+    try { localStorage.setItem('boite-mail-garde-12', g.checked ? '1' : '0'); } catch (x) { /* plein */ }
+    Object.keys(cadres).forEach(function (k) { try { cadres[k].contentWindow.postMessage({ boiteMail: 'garde!', ecrit: !FEN, remplir: !!g.checked }, '*'); } catch (x) { /* cadre fermé */ } });
+  });
+  $('menu-roue').addEventListener('change', function (e) { var c = e.target.closest('[data-tele="demander"]'); if (!c) return; var r = lireTele(); r.demander = !!c.checked; garderTele(r); var b = $('menu-roue').querySelector('.tele .ou b'); if (b) b.textContent = r.demander ? 'Demander à chaque fois' : 'Dans « ' + nomDossier(r.dossier || DOSSIER_DEFAUT) + ' »'; });
+  // Libérer de la place : un premier clic demande confirmation sur le bouton même, le second efface (les mails restent dans Gmail).
+  $('menu-roue').addEventListener('click', function (e) {
+    var g = e.target.closest('[data-garde]'); if (!g) return;
+    if (!g.hasAttribute('data-sur')) { g.setAttribute('data-sur', '1'); g.textContent = 'Effacer pour de bon'; return; }
+    g.disabled = true; g.textContent = 'Effacement…';
+    gardeEffacer(g.getAttribute('data-garde') === 'fil' ? ['fil', 'liste', 'meta'] : ['piece'], majGarde);
+  });
+  $('menu-roue').addEventListener('click', function (e) { if (e.target.closest('[data-tele="dossier"]')) { $('menu-roue').classList.remove('visible'); return choisirDossierTele(); } var t = e.target.closest('[data-taille]'); if (t) return poserTaille(taille + 0.05 * Number(t.getAttribute('data-taille'))); var x = e.target.closest('[data-texte]'); if (x) return poserTexte(texte + 0.05 * Number(x.getAttribute('data-texte'))); var b = e.target.closest('[data-vue]'); if (b) { $('menu-roue').classList.remove('visible'); montrer(b.getAttribute('data-vue')); } });
+  document.addEventListener('mousedown', function (e) { if (!e.target.closest('#menu-roue') && !e.target.closest('#roue')) $('menu-roue').classList.remove('visible'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('menu-roue').classList.remove('visible'); });
+  window.addEventListener('blur', function () { $('menu-roue').classList.remove('visible'); }); // clic dans le cadre d'une boîte
+
+  /* Choix d'un dossier dans le volet : on le dit à la boîte affichée ; « Toutes les boîtes » relit ce dossier dans chaque compte. */
+  function choisir(dossier, libelle) {
+    choix = { dossier: libelle ? '' : (dossier || 'reception'), libelle: libelle || '' }; garderChoix();
+    if (vue === 'toutes') { if (choix.libelle) choix = { dossier: 'reception', libelle: '' }; tout = {}; dessinerToutes(); chargerToutes(); }
+    else if (estCompte(vue)) {
+      vues[vue] = 'messages';
+      oublierDemandes(vue); // une rubrique ou un mail demandés juste avant ne comptent plus
+      direDossier(vue, true); if (apercuDe === vue) dessinerApercu();
+    }
+    dessinerNav();
+  }
+  function direVolet(id) { var s = sources[id]; if (s) { try { s.postMessage({ boiteMail: 'voletDossiers', actif: !ETROIT.matches }, '*'); s.postMessage({ boiteMail: 'voletRubriques', actif: !ETROIT.matches }, '*'); } catch (e) { /* fermé */ } } }
+  function direDossier(id, montrerBoite) {
+    var s = sources[id]; if (!s || ETROIT.matches) return;
+    envoiLe[id] = Date.now();
+    try { s.postMessage({ boiteMail: 'dossier', dossier: choix.dossier, libelle: choix.libelle, montrer: !!montrerBoite }, '*'); } catch (e) { /* fermé */ }
+  }
+  if (ETROIT.addEventListener) ETROIT.addEventListener('change', function () { Object.keys(sources).forEach(direVolet); dessinerNav(); });
+
+  function montrer(v) {
+    if (!comptes.length && v !== 'ajouter') v = 'ajouter';
+    if (v !== 'toutes' && v !== 'ajouter' && v !== 'comptes' && !comptes.some(function (c) { return c.id === v; })) v = comptes.length > 1 ? 'toutes' : (comptes[0] ? comptes[0].id : 'ajouter');
+    vue = v; garderVue(v);
+    cacherApercu();
+    [].forEach.call(document.querySelectorAll('.page'), function (p) { p.classList.remove('visible'); });
+    Object.keys(cadres).forEach(function (k) { cadres[k].classList.remove('visible'); });
+    fermerLecteur(true);
+    clearInterval(minuterie); minuterie = null;
+    if (v === 'toutes') { $('page-toutes').classList.add('visible'); chargerToutes(); minuterie = setInterval(chargerToutes, 120000); setTimeout(prechargerAutres, 6000); }
+    else if (v === 'ajouter') { $('page-ajouter').classList.add('visible'); dessinerAjouter(); }
+    else if (v === 'comptes') { $('page-comptes').classList.add('visible'); dessinerComptes(); }
+    else { cadre(v).classList.add('visible'); direDossier(v, false); if (sources[v]) preparerReserve(v, 20000); if (!affiches[v]) montrerApercu(v); } // boîte pas encore affichée (même chargée d'avance) : l'aperçu d'abord
+    dessinerNav();
+  }
+
+  /* ---------- Aperçu immédiat ----------
+     Une boîte met plusieurs secondes à s'ouvrir (son écran vient de Google). Pendant ce temps, l'appli montre déjà la dernière liste
+     de mails du dossier choisi, lue dans la copie gardée sur l'ordinateur. Un clic sur un mail est retenu : il s'ouvre dès que la boîte
+     est prête. L'aperçu s'efface quand la boîte a affiché ses mails. */
+  var apercus = {}, apercuDe = '', apercuT = null, apercuTard = null, attendu = null;
+  function listesDeCopie(texte) {
+    var r = {};
+    try {
+      var o = JSON.parse(texte || 'null'), m = o && o.mails; if (!m) return r;
+      var dossierDe = function (cle) { var p = String(cle || '').split('|'); return p.length === 5 && !p[1] && !p[2] && !p[4] ? (p[0] === 'principale' ? 'reception' : p[0]) : ''; }; // ni libellé, ni recherche, ni page suivante
+      var poser = function (cle, x, le) { var d = dossierDe(cle); if (!d || !x || !Array.isArray(x.fils)) return; if (!r[d] || (le || 0) > r[d].le) r[d] = { fils: x.fils.slice(0, 40), le: le || 0 }; };
+      poser(m.cle, m.r, m.le);
+      var l = (m.boite && m.boite.listes) || {};
+      Object.keys(l).forEach(function (k) { poser(k, l[k] && l[k].r, l[k] && l[k].le); });
+    } catch (e) { /* copie illisible : pas d'aperçu, la boîte s'ouvre comme avant */ }
+    return r;
+  }
+  function montrerApercu(id) {
+    if (FEN || !estCompte(id)) return;
+    apercuDe = id; $('page-apercu').classList.add('visible'); $('page-apercu').scrollTop = 0;
+    dessinerApercu.tard = '';
+    dessinerApercu();
+    if (!apercus[id]) copieLire('boite|' + id, function (t) { apercus[id] = listesDeCopie(typeof t === 'string' ? t : ''); if (apercuDe === id) dessinerApercu(); });
+    clearTimeout(apercuTard); apercuTard = setTimeout(function () { if (apercuDe === id) dessinerApercu(true); }, 15000);
+    clearTimeout(apercuT); apercuT = setTimeout(function () { if (apercuDe === id) cacherApercu(); }, sources[id] ? 8000 : 45000); // jamais d'aperçu qui masque la boîte sans fin
+  }
+  function cacherApercu() { if (!apercuDe) return; apercuDe = ''; attendu = null; clearTimeout(apercuT); clearTimeout(apercuTard); $('page-apercu').classList.remove('visible'); }
+  function dessinerApercu(tard) {
+    var id = apercuDe, c = comptes.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    var dos = ETROIT.matches ? 'reception' : (choix.libelle ? '' : (choix.dossier || 'reception'));
+    var rub = RUBRIQUES.filter(function (r) { return r[0] === vueDe(id); })[0];
+    var nv = (aDire[id] || []).filter(function (x) { return x.boiteMail === 'nouveau'; })[0], rnv = nv && RUBRIQUES.filter(function (r) { return r[2] === nv.quoi; })[0];
+    $('titre-apercu').textContent = nomCourt(c) + ' · ' + (rnv ? rnv[3] : (rub ? rub[1] : (dos ? (DOSSIERS.filter(function (x) { return x[0] === dos; })[0] || DOSSIERS[0])[1] : choix.libelle)));
+    var fils = !rnv && !rub && dos && apercus[id] && apercus[id][dos] ? apercus[id][dos].fils : [];
+    if (tard === undefined) tard = dessinerApercu.tard === id; else dessinerApercu.tard = tard ? id : '';
+    $('etat-apercu').innerHTML = '<span class="tourne"></span><span>' + (tard ? 'L\'ouverture tarde : la connexion est peut-être lente.' + (fils.length ? ' Voici les mails de la dernière fois.' : '')
+      : (attendu && attendu.id === id ? 'Ce mail s\'ouvre dès que la boîte est prête.' : (fils.length ? 'Mise à jour… Voici les mails de la dernière fois.' : 'Ouverture…'))) + '</span>';
+    $('liste-apercu').innerHTML = fils.map(function (f) {
+      var qui = (f.contacts || []).map(function (x) { return x.nom || x.cle; }).join(', ') || f.de || '—';
+      return '<div class="conv' + (f.nonLu ? ' non-lu' : '') + (attendu && attendu.id === id && attendu.fil === f.id ? ' attendue' : '') + '" data-fil="' + esc(f.id) + '" role="button" tabindex="0">' +
+        '<span class="bord" style="background:' + esc(c.couleur) + '"></span>' +
+        '<div style="min-width:0"><div class="haut"><span class="qui">' + esc(qui) + '</span></div>' +
+        '<div class="objet">' + esc(f.objet) + (f.nb > 1 ? ' <span class="doux">(' + f.nb + ')</span>' : '') + '</div>' +
+        '<div class="extrait">' + esc(sansInvisibles(f.extrait)) + '</div></div>' +
+        '<span class="quand">' + esc(quand(f.date)) + '</span></div>';
+    }).join('');
+  }
+  function choisirDansApercu(e) {
+    var d = e.target.closest && e.target.closest('.conv'); if (!d || !apercuDe) return;
+    attendu = { id: apercuDe, fil: d.getAttribute('data-fil') };
+    direBientot(apercuDe, { boiteMail: 'ouvrirFil', id: attendu.fil });
+    dessinerApercu();
+  }
+  $('liste-apercu').addEventListener('click', choisirDansApercu);
+  $('liste-apercu').addEventListener('keydown', function (e) { if (e.key === 'Enter') choisirDansApercu(e); });
+
+  /* ---------- Une boîte : son écran dans un cadre (gardé ouvert pour revenir vite) ---------- */
+  function cadre(id) {
+    if (cadres[id]) return cadres[id];
+    var c = comptes.filter(function (x) { return x.id === id; })[0];
+    var f = document.createElement('iframe');
+    f.className = 'cadre'; f.title = 'Boîte ' + nomCourt(c); f.setAttribute('allow', 'clipboard-write');
+    var distante = c.url + '?fenetre=boite&cadre=1&jeton=' + encodeURIComponent(c.jeton);
+    if (ecranLocal(c)) {
+      /* Écran gardé sur ce Mac : il s'affiche aussitôt (et sans connexion) ; sans signe de vie en 12 secondes, on reprend celui de Google. */
+      f.src = 'boite://' + c.id.toLowerCase() + '/index.html?fenetre=boite&cadre=1';
+      locaux[id] = true;
+      setTimeout(function () { if (cadres[id] === f && locaux[id] && !sources[id]) { ecranRate(c, 'muet'); locaux[id] = false; f.src = distante; } }, 12000);
+    } else { locaux[id] = false; f.src = distante; }
+    setTimeout(function () { rafraichirEcran(c); }, locaux[id] ? 8000 : 15000);
+    $('main').appendChild(f);
+    cadres[id] = f;
+    return f;
+  }
+  /* ---------- Écran de la boîte gardé sur ce Mac (version 22, 24.11) ----------
+     Avant, l'écran de chaque boîte était redemandé à Google à chaque ouverture (« mise à jour » pendant plusieurs secondes, rien sans
+     connexion). L'appli garde maintenant l'écran (fichier de l'appli, un par compte, servi à l'adresse boite://<compte>/ : chaque compte
+     garde ainsi sa propre mémoire) ; il parle au moteur par sa porte (comme « Toutes les boîtes ») au lieu de google.script.run.
+     La dernière version est redemandée en arrière-plan à chaque ouverture et servira à la suivante. */
+  var locaux = {}, rafraichis = {}, ecrans = (function () { try { return JSON.parse(localStorage.getItem('boite-mail-ecrans') || '{}') || {}; } catch (e) { return {}; } })();
+  function garderEcrans() { try { localStorage.setItem('boite-mail-ecrans', JSON.stringify(ecrans)); } catch (e) { /* sans mémoire */ } }
+  function ecranLocal(c) { var e = ecrans[c.id]; return !!(T && T.core && e && e.url === c.url && e.jeton === c.jeton && !e.rate && (e.echecs || 0) < 2); }
+  function ecranRate(c, pourquoi) { if (ecrans[c.id]) { ecrans[c.id].rate = pourquoi || 'rate'; garderEcrans(); } }
+  function ecranOublier(id) { delete ecrans[id]; garderEcrans(); try { if (T && T.core) T.core.invoke('ecran_oublier', { compte: String(id).toLowerCase() }); } catch (e) { /* rien */ } }
+  function cale(c) {
+    var j = function (x) { return JSON.stringify(String(x || '')).replace(/</g, '\\u003c'); };
+    return '<script>/* Boîte mail (appli Mac 22) : écran gardé sur ce Mac, il parle au moteur par sa porte. */(function () {\n' +
+      'var U = ' + j(c.url) + ', J = ' + j(c.jeton) + ';\n' +
+      'var PARTI = "Le moteur de cette boîte ne répond plus normalement : son classeur a peut-être été mis à la corbeille ou la boîte désinstallée. Dans l\\u2019appli, Comptes › Ouvrir le classeur pour vérifier, ou réinstallez la boîte par « Ajouter un compte »."; \n' +
+      'var MUET = "La boîte ne répond pas (plus d\\u2019une minute). Réessayez ; si ça dure, Comptes › Ouvrir le classeur pour vérifier qu\\u2019il existe encore."; \n' +
+      'try { if (!localStorage.getItem("diffusion_jeton")) localStorage.setItem("diffusion_jeton", J); } catch (e) { /* sans mémoire */ }\n' +
+      'function appel(nom, args, ok, ko, uo) {\n' +
+      '  var corps = nom === "appelProtege" ? { f: String(args[1] || ""), jeton: args[0] || J, args: args[2] || [] } : { f: nom, jeton: J, args: args };\n' +
+      // 27.11 : une boîte dont le classeur est parti (corbeille, désinstallée) restait sur « Lecture de Gmail… » sans rien dire :
+      // délai au bout duquel on le dit (lectures 90 s, le reste 6 min 30 comme Google), et une réponse qui n'est pas celle du moteur est nommée.
+      '  var lent = /^(listeFils|dossiersGmail|listeConversations|lireConversation|ouvrirFil|filsEnLot|nouveauxMails|etatAcces|page|donneesTableauDeBord|changementsDepuis|versionDonnees)$/.test(String(corps.f)) ? 90000 : 390000;\n' +
+      '  var arret = typeof AbortController === "function" ? new AbortController() : null, fini = false;\n' +
+      '  var minuteur = setTimeout(function () { if (fini) return; fini = true; try { if (arret) arret.abort(); } catch (e) { /* rien */ } if (ko) ko(new Error(MUET), uo); }, lent);\n' +
+      '  fetch(U, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(corps), redirect: "follow", signal: arret ? arret.signal : undefined })\n' +
+      '    .then(function (r) { if (r.status === 404 || r.status === 410) throw new Error(PARTI); if (!r.ok) throw new Error("Le serveur de la boîte ne répond pas (" + r.status + "). Réessayez dans un moment."); return r.text(); })\n' +
+      '    .then(function (t) { var x = null; try { x = JSON.parse(t); } catch (e) { throw new Error(PARTI); } return x; })\n' +
+      '    .then(function (x) { if (fini) return; fini = true; clearTimeout(minuteur); if (x && x.ok) { if (ok) ok(x.r, uo); } else if (ko) ko(new Error((x && x.erreur) || "Réponse vide."), uo); },\n' +
+      '      function (e) { if (fini) return; fini = true; clearTimeout(minuteur); var m = String(e && e.message || e); if (navigator.onLine === false || /load failed|networkerror|failed to fetch|network connection|internet/i.test(m)) m = "Pas de connexion à Internet : ce qui est gardé sur ce Mac reste lisible."; if (ko) ko(new Error(m), uo); });\n' +
+      '}\n' +
+      'function coureur(ok, ko, uo) { return new Proxy({}, { get: function (c, nom) {\n' +
+      '  if (typeof nom !== "string" || nom === "then") return undefined;\n' +
+      '  if (nom === "withSuccessHandler") return function (f) { return coureur(f, ko, uo); };\n' +
+      '  if (nom === "withFailureHandler") return function (f) { return coureur(ok, f, uo); };\n' +
+      '  if (nom === "withUserObject") return function (o) { return coureur(ok, ko, o); };\n' +
+      '  return function () { appel(nom, [].slice.call(arguments), ok, ko, uo); };\n' +
+      '} }); }\n' +
+      'function lieu(f) { var p = {}, ps = {}; location.search.slice(1).split("&").forEach(function (x) { if (!x) return; var k = decodeURIComponent(x.split("=")[0]), v = decodeURIComponent(x.split("=").slice(1).join("=")); p[k] = v; (ps[k] = ps[k] || []).push(v); }); f({ hash: "", parameter: p, parameters: ps }); }\n' +
+      'window.google = { script: { run: coureur(null, null, undefined), host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: {} }, url: { getLocation: lieu } } };\n' +
+      'window.__ecranLocal = true;\n' +
+      '})();</' + 'script>';
+  }
+  function rafraichirEcran(c) {
+    if (!T || !T.core || FEN || rafraichis[c.id]) return;
+    rafraichis[c.id] = true;
+    porte(c, 'page', []).then(function (r) {
+      var h = r && r.html;
+      if (typeof h !== 'string' || h.length < 20000 || !/<\/html>\s*$/i.test(h) || !/<head[^>]*>/i.test(h)) throw new Error('écran incomplet');
+      h = h.replace(/<head[^>]*>/i, function (t) { return t + cale(c); });
+      return T.core.invoke('ecran_garder', { compte: c.id.toLowerCase(), html: h }).then(function () {
+        var avant = ecrans[c.id] || {}; ecrans[c.id] = { le: Date.now(), url: c.url, jeton: c.jeton, taille: h.length, echecs: (avant.echecs || 0) + (avant.rate ? 1 : 0) }; garderEcrans();
+      });
+    }).catch(function (e) { rafraichis[c.id] = false; if (window.console) console.warn('Écran de ' + nomCourt(c) + ' pas gardé : ' + (e && e.message || e)); });
+  }
+  /* ---------- Copie sur l'ordinateur ----------
+     Chaque boîte confie à l'appli la copie de ses listes et de ses mails déjà lus : elle est rangée ici (base locale de l'appli, sur
+     ce Mac seulement) et rendue à l'ouverture suivante. La boîte s'affiche alors tout de suite et ne demande à Gmail que ce qui a changé. */
+  var baseCopie = null;
+  function avecCopie(suite) {
+    if (baseCopie) return suite(baseCopie);
+    try {
+      var r = indexedDB.open('boite-mail-copie', 2);
+      r.onupgradeneeded = function () { var n = r.result.objectStoreNames; ['c', 'g', 'gi'].forEach(function (x) { if (!n.contains(x)) r.result.createObjectStore(x); }); };
+      r.onsuccess = function () { baseCopie = r.result; baseCopie.onversionchange = function () { try { baseCopie.close(); } catch (e) { /* fermée */ } baseCopie = null; }; suite(baseCopie); };
+      r.onblocked = function () { suite(null); };
+      r.onerror = function () { suite(null); };
+    } catch (e) { suite(null); }
+  }
+  function copieLire(cle, suite) {
+    var fini = false, rendre = function (v) { if (!fini) { fini = true; suite(v); } };
+    setTimeout(function () { rendre(null); }, 3000);
+    avecCopie(function (db) {
+      if (!db) return rendre(null);
+      try { var q = db.transaction('c').objectStore('c').get(cle); q.onsuccess = function () { rendre(q.result === undefined ? null : q.result); }; q.onerror = function () { rendre(null); }; } catch (e) { rendre(null); }
+    });
+  }
+  function copieEcrire(cle, v) {
+    avecCopie(function (db) { if (!db) return; try { var o = db.transaction('c', 'readwrite').objectStore('c'); if (v === null || v === '') o.delete(cle); else o.put(v, cle); } catch (e) { /* plein : la copie reste facultative */ } });
+  }
+  /* ---------- Grande copie (version 21) ----------
+     Mails des 12 derniers mois, pages des dossiers et pièces jointes déjà ouvertes : un enregistrement par élément (magasin « g »,
+     clé « compte|sorte|id », texte), son poids à part (magasin « gi ») pour compter la place sans tout relire.
+     Sortes : fil (conversation), liste (page d'un dossier), piece (pièce jointe ouverte), meta (avancement du remplissage). */
+  var SORTES_GARDE = { fil: 1, liste: 1, piece: 1, meta: 1 };
+  function bornesGarde(prefixe) { return IDBKeyRange.bound(prefixe, prefixe + '\uffff'); }
+  function gardeOp(compte, d, rendre) {
+    var sorte = String(d.sorte || ''), pre = compte + '|' + sorte + '|';
+    if (!SORTES_GARDE[sorte]) return rendre({ erreur: 'sorte' });
+    avecCopie(function (db) {
+      if (!db || !db.objectStoreNames.contains('g')) return rendre({ erreur: 'base' });
+      try {
+        var ids = (Array.isArray(d.ids) ? d.ids : []).map(String).slice(0, 500);
+        if (d.op === 'mettre') {
+          if (FEN) return rendre({ ok: false });
+          var texte = String(d.texte || ''), id = String(d.id || ''); if (!id || !texte || texte.length > 45000000) return rendre({ erreur: 'taille' });
+          var t = db.transaction(['g', 'gi'], 'readwrite');
+          t.objectStore('g').put(texte, pre + id); t.objectStore('gi').put(texte.length, pre + id);
+          t.oncomplete = function () { rendre({ ok: true }); }; t.onerror = t.onabort = function () { rendre({ erreur: 'plein' }); };
+          return;
+        }
+        if (d.op === 'oter') {
+          if (FEN) return rendre({ ok: false });
+          var t2 = db.transaction(['g', 'gi'], 'readwrite');
+          ids.forEach(function (i) { t2.objectStore('g').delete(pre + i); t2.objectStore('gi').delete(pre + i); });
+          t2.oncomplete = function () { rendre({ ok: true }); }; t2.onerror = t2.onabort = function () { rendre({ erreur: 'base' }); };
+          return;
+        }
+        if (d.op === 'prendre') {
+          var t3 = db.transaction('g'), o3 = t3.objectStore('g'), textes = {};
+          ids.forEach(function (i) { var q = o3.get(pre + i); q.onsuccess = function () { if (typeof q.result === 'string') textes[i] = q.result; }; });
+          t3.oncomplete = function () { rendre({ textes: textes }); }; t3.onerror = t3.onabort = function () { rendre({ textes: {} }); };
+          return;
+        }
+        if (d.op === 'tout') { // toute une sorte (listes, meta) : petites
+          var t4 = db.transaction('g'), tx = {}, c4 = t4.objectStore('g').openCursor(bornesGarde(pre));
+          c4.onsuccess = function () { var c = c4.result; if (!c) return; if (typeof c.value === 'string') tx[String(c.key).slice(pre.length)] = c.value; c.continue(); };
+          t4.oncomplete = function () { rendre({ textes: tx }); }; t4.onerror = t4.onabort = function () { rendre({ textes: {} }); };
+          return;
+        }
+        if (d.op === 'cles') {
+          var q5 = db.transaction('gi').objectStore('gi').getAllKeys(bornesGarde(pre));
+          q5.onsuccess = function () { rendre({ ids: (q5.result || []).map(function (k) { return String(k).slice(pre.length); }) }); }; q5.onerror = function () { rendre({ ids: [] }); };
+          return;
+        }
+        rendre({ erreur: 'op' });
+      } catch (e) { rendre({ erreur: 'base' }); }
+    });
+  }
+  /* Place prise sur ce Mac, par sorte (tous comptes), et effacement d'une sorte : menu Réglages. */
+  function gardeTailles(suite) {
+    var r = { fil: { n: 0, o: 0 }, piece: { n: 0, o: 0 }, liste: { n: 0, o: 0 } };
+    avecCopie(function (db) {
+      if (!db || !db.objectStoreNames.contains('gi')) return suite(r);
+      try {
+        var t = db.transaction('gi'), c = t.objectStore('gi').openCursor();
+        c.onsuccess = function () { var x = c.result; if (!x) return; var s = String(x.key).split('|')[1]; if (r[s]) { r[s].n++; r[s].o += Number(x.value) || 0; } x.continue(); };
+        t.oncomplete = function () { suite(r); }; t.onerror = t.onabort = function () { suite(r); };
+      } catch (e) { suite(r); }
+    });
+  }
+  function gardeEffacer(sortes, suite) {
+    avecCopie(function (db) {
+      if (!db || !db.objectStoreNames.contains('g')) return suite && suite();
+      try {
+        var t = db.transaction(['g', 'gi'], 'readwrite'), c = t.objectStore('gi').openCursor();
+        c.onsuccess = function () { var x = c.result; if (!x) return; if (sortes.indexOf(String(x.key).split('|')[1]) >= 0) { t.objectStore('g').delete(x.key); x.delete(); } x.continue(); };
+        t.oncomplete = t.onerror = t.onabort = function () {
+          Object.keys(cadres).forEach(function (k) { try { cadres[k].contentWindow.postMessage({ boiteMail: 'garde-vide', sortes: sortes }, '*'); } catch (e) { /* cadre fermé */ } });
+          if (suite) suite();
+        };
+      } catch (e) { if (suite) suite(); }
+    });
+  }
+  function gardeOublierCompte(compte) { // compte retiré de l'appli : ses mails gardés partent aussi
+    avecCopie(function (db) {
+      if (!db || !db.objectStoreNames.contains('g')) return;
+      try { var t = db.transaction(['g', 'gi'], 'readwrite'), b = bornesGarde(compte + '|'); t.objectStore('g').delete(b); t.objectStore('gi').delete(b); } catch (e) { /* facultatif */ }
+    });
+  }
+  function poidsLisible(o) { return o >= 1e9 ? (o / 1e9).toFixed(1).replace('.', ',') + ' Go' : o >= 1e6 ? Math.round(o / 1e6) + ' Mo' : o > 0 ? Math.max(1, Math.round(o / 1e3)) + ' ko' : '0'; }
+  function gardeRemplir() { try { return localStorage.getItem('boite-mail-garde-12') !== '0'; } catch (e) { return true; } }
+  function htmlGarde() {
+    return '<div class="tele" id="garde-menu"><span>Gardé sur ce Mac</span>' +
+      '<label title="Les mails des 12 derniers mois se rangent sur ce Mac petit à petit, pour s\'afficher sans attendre."><input type="checkbox" data-garde-12' + (gardeRemplir() ? ' checked' : '') + '> Garder 12 mois de mails</label>' +
+      '<div class="ou"><b id="garde-fil">Mails : …</b><button type="button" data-garde="fil">Effacer</button></div>' +
+      '<div class="ou"><b id="garde-piece">Pièces jointes : …</b><button type="button" data-garde="piece">Effacer</button></div></div>';
+  }
+  function majGarde() {
+    gardeTailles(function (r) {
+      var f = $('garde-fil'), p = $('garde-piece'); if (!f || !p) return;
+      f.textContent = 'Mails : ' + (r.fil.n ? r.fil.n.toLocaleString('fr-CH') + ' · ' + poidsLisible(r.fil.o + r.liste.o) : 'aucun');
+      p.textContent = 'Pièces jointes : ' + (r.piece.n ? r.piece.n.toLocaleString('fr-CH') + ' · ' + poidsLisible(r.piece.o) : 'aucune');
+      f.title = f.textContent; p.title = p.textContent;
+      [].forEach.call(document.querySelectorAll('#garde-menu [data-garde]'), function (b) { var s = b.getAttribute('data-garde'); b.disabled = !r[s].n; b.textContent = 'Effacer'; b.removeAttribute('data-sur'); });
+    });
+  }
+  /* ---------- Notifications des nouveaux mails (24.11, plus vite le 25.12) ----------
+     La fenêtre principale demande à chaque moteur ce qui est arrivé dans la boîte de réception depuis le dernier repère (historique
+     Gmail, très léger). Le premier passage pose seulement le repère. Une case par boîte dans le menu pour couper ses notifications.
+     25.12 : le rythme vient de l'appli (« boite-tic » toutes les 20 s, que le Mac ne freine pas en arrière-plan) ; dès que le repère
+     d'une boîte bouge, son écran est prévenu (« quoiDeNeuf ») et relit sa liste tout de suite ; la notification part par l'appli.
+     Les mails envoyés par la boîte elle-même (y compris depuis un alias du même compte) ne sont jamais notifiés. */
+  var NOTIF_CLE = 'boite-mail-notif', notifEtat = {}, notifT = null, notifPermis = null;
+  function lireNotif() { try { var o = JSON.parse(localStorage.getItem(NOTIF_CLE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function garderNotif(o) { try { localStorage.setItem(NOTIF_CLE, JSON.stringify(o)); } catch (e) { /* plein */ } }
+  function notifActive(id) { var o = lireNotif(); return !(o[id] && o[id].coupe); }
+  function notifApi() { return T && T.notification ? T.notification : null; }
+  function notifPermission() {
+    var n = notifApi(); if (!n) return Promise.resolve(false);
+    if (notifPermis === true) return Promise.resolve(true);
+    return Promise.resolve(n.isPermissionGranted()).then(function (ok) {
+      if (ok) return (notifPermis = true);
+      return Promise.resolve(n.requestPermission()).then(function (r) { return (notifPermis = r === 'granted'); });
+    }).catch(function () { return false; });
+  }
+  function notifParPage(titre, texte) {
+    return notifPermission().then(function (ok) {
+      var n = notifApi(); if (!ok || !n) return false;
+      try { n.sendNotification({ title: String(titre).slice(0, 120), body: String(texte || '').slice(0, 200) }); return true; } catch (e) { return false; }
+    });
+  }
+  function notifMontrer(titre, texte) {
+    titre = String(titre).slice(0, 120); texte = String(texte || '').slice(0, 200);
+    return appelMac('notifier', { titre: titre, texte: texte }).then(function () { return true; }, function () { return notifParPage(titre, texte); }); // appli plus ancienne : par la page
+  }
+  function notifSonder(c) {
+    if (!c || !c.url || !c.jeton) return Promise.resolve();
+    var o = lireNotif(), r = o[c.id] || {};
+    return porte(c, 'nouveauxMails', [r.h || '']).then(function (x) {
+      notifEtat[c.id] = 'ok';
+      o = lireNotif(); var q = o[c.id] || {}; var avait = q.h; q.h = String(x && x.historyId || q.h || ''); o[c.id] = q; garderNotif(o);
+      if (avait && q.h && q.h !== avait) direBoite(c.id, { boiteMail: 'quoiDeNeuf' }); // la liste se relit tout de suite
+      if (!notifActive(c.id) || !avait || !x || !x.mails || !x.mails.length) return;
+      var vus = q.vus || [], neufs = x.mails.filter(function (m) { return vus.indexOf(m.id) < 0; });
+      q.vus = vus.concat(neufs.map(function (m) { return m.id; })).slice(-60); o[c.id] = q; garderNotif(o);
+      if (!neufs.length) return;
+      if (neufs.length > 3) return notifMontrer(nomCourt(c), neufs.length + ' nouveaux mails');
+      neufs.forEach(function (m) { notifMontrer(nomCourt(c) + ' · ' + (m.de || 'Nouveau mail'), m.objet || m.extrait || ''); });
+    }, function (e) {
+      notifEtat[c.id] = /inconnue|non autoris|pas permise/i.test(String(e && e.message)) ? 'ancien' : 'rate';
+    });
+  }
+  var notifEnCours = false, notifDernier = 0, ticRecu = 0;
+  function notifTour() {
+    if (FEN || !T || notifEnCours || (navigator.onLine === false)) return;
+    if (Date.now() - notifDernier < 15000) return; // jamais deux tours trop proches
+    notifEnCours = true; notifDernier = Date.now();
+    var fin = function () { notifEnCours = false; majNotifMenu(); };
+    // Les boîtes en même temps : une boîte lente ne retarde pas les autres.
+    Promise.all(comptes.map(function (c) { return notifSonder(c).catch(function () { /* ce tour-ci */ }); })).then(fin, fin);
+  }
+  function notifDemarrer() {
+    if (FEN || !T || notifT) return;
+    setTimeout(notifTour, 5000);
+    if (T.event && T.event.listen) T.event.listen('boite-tic', function () { ticRecu = Date.now(); notifTour(); });
+    // Appli plus ancienne sans « boite-tic » : la page garde son propre rythme (freiné par le Mac en arrière-plan).
+    notifT = setInterval(function () { if (Date.now() - ticRecu > 60000) notifTour(); }, 20000);
+    // Retour dans l'appli : un tour tout de suite.
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) notifTour(); });
+  }
+  function htmlNotif() {
+    if (!T || !comptes.length) return '';
+    return '<div class="tele" id="notif-menu"><span>Notifications des nouveaux mails</span>' + comptes.map(function (c) {
+      return '<label title="' + esc(c.email || nomCourt(c)) + '"><input type="checkbox" data-notif="' + esc(c.id) + '"' + (notifActive(c.id) ? ' checked' : '') + '> ' + esc(nomCourt(c)) +
+        '<small class="doux" data-notif-etat="' + esc(c.id) + '"></small></label>';
+    }).join('') + '<div class="ou"><b id="notif-essai-dit">Vérifié toutes les 20 s</b><button type="button" data-notif-essai="1">Essayer</button></div></div>';
+  }
+  function majNotifMenu() {
+    comptes.forEach(function (c) {
+      var e = document.querySelector('[data-notif-etat="' + c.id + '"]'); if (!e) return;
+      e.textContent = !notifActive(c.id) ? '' : notifEtat[c.id] === 'ancien' ? ' · moteur à mettre à jour' : notifEtat[c.id] === 'rate' ? ' · pas joignable' : '';
+    });
+  }
+  $('menu-roue').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-notif-essai]'); if (!b) return;
+    var dit = $('notif-essai-dit');
+    notifMontrer('Boîte mail', 'Les notifications des nouveaux mails arrivent bien sur ce Mac.').then(function (ok) {
+      if (dit) dit.textContent = ok ? 'Envoyée : si rien ne s\u2019affiche, Réglages Système › Notifications › Boîte mail' : 'Refusée par le Mac : Réglages Système › Notifications › Boîte mail';
+    });
+  });
+  $('menu-roue').addEventListener('change', function (e) {
+    var b = e.target.closest('[data-notif]'); if (!b) return;
+    var o = lireNotif(), id = b.getAttribute('data-notif'), q = o[id] || {};
+    q.coupe = !b.checked; if (b.checked) delete q.h; o[id] = q; garderNotif(o); // rallumée : on repart d'un repère neuf, sans rattrapage
+    majNotifMenu();
+  });
+  function notifOublier(id) { var o = lireNotif(); delete o[id]; garderNotif(o); delete notifEtat[id]; }
+  notifDemarrer();
+  window.__notif = { tour: notifTour, cale: cale };
+  function compteDuCadre(source) {
+    return Object.keys(cadres).filter(function (k) { try { return source && cadres[k].contentWindow && estDans(source, cadres[k].contentWindow); } catch (e) { return false; } })[0] || '';
+  }
+  // Messages des écrans de boîte : prêt (on garde sa fenêtre pour lui parler), liens vers l'extérieur.
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (d.boiteMail === 'imprimer' && typeof d.html === 'string') { // « Imprimer » un mail (24.11) : petite fenêtre et fenêtre d'impression du Mac
+      if (!compteDuCadre(ev.source)) return;
+      appelMac('imprimer', { html: d.html, titre: String(d.titre || '') }).catch(function () {
+        var w = window.open('', '_blank'); if (!w) return; w.document.open(); w.document.write(d.html); w.document.close(); setTimeout(function () { try { w.print(); } catch (x) { /* rien */ } }, 400);
+      });
+      return;
+    }
+    if (d.boiteMail === 'cache-lire') {
+      var qc = compteDuCadre(ev.source), src = ev.source; if (!qc) return;
+      copieLire('boite|' + qc, function (t) { try { src.postMessage({ boiteMail: 'cache', texte: typeof t === 'string' ? t : '' }, '*'); } catch (e) { /* cadre fermé */ } });
+      return;
+    }
+    if (d.boiteMail === 'cache-ecrire') {
+      var qe = compteDuCadre(ev.source); if (!qe || FEN) return; // une fenêtre d'écriture lit la copie mais ne la remplace pas
+      if (typeof d.texte === 'string' && d.texte.length < 40000000) copieEcrire('boite|' + qe, d.texte);
+      return;
+    }
+    if (d.boiteMail === 'garde?') { if (compteDuCadre(ev.source)) try { ev.source.postMessage({ boiteMail: 'garde!', ecrit: !FEN, remplir: gardeRemplir() }, '*'); } catch (x) { /* fermé */ } return; }
+    if (d.boiteMail === 'garde') {
+      var qg = compteDuCadre(ev.source), sg = ev.source, ng = d.n; if (!qg) return;
+      gardeOp(qg, d, function (r) { if (ng === undefined) return; r.boiteMail = 'garde-rep'; r.n = ng; try { sg.postMessage(r, '*'); } catch (x) { /* cadre fermé */ } });
+      return;
+    }
+    if (d.boiteMail === 'ouvrir' && /^(https?:|mailto:|tel:)/i.test(String(d.url || ''))) ouvrirDehors(d.url);
+    if (d.boiteMail === 'telecharger') { if (compteDuCadre(ev.source)) telecharger(d, ev.source); return; }
+    if (d.boiteMail === 'spectacles') { var qs = compteDuCadre(ev.source); if (qs) { spectacles[qs] = Math.max(0, Number(d.n) || 0); try { localStorage.setItem('boite-mail-spectacles', JSON.stringify(spectacles)); } catch (x) { /* plein */ } } return; }
+    if (d.boiteMail === 'coquille?') { try { ev.source.postMessage({ boiteMail: 'coquille', telecharger: true }, '*'); } catch (x) { /* fermé */ } return; }
+    if (d.boiteMail === 'fenetreEcrire' && !FEN) {
+      var qf = Object.keys(sources).filter(function (k) { return sources[k] === ev.source; })[0];
+      if (qf) ouvrirFenetreEcrire(qf, d.onglet && typeof d.onglet === 'object' ? d.onglet : null);
+    }
+    if (d.boiteMail === 'fermerFenetre' && FEN) fermerCetteFenetre();
+    if (d.boiteMail === 'fermerEcrireRecu' && FEN) fenAck = true;
+    if (d.boiteMail === 'cacherFenetre' && FEN && (!fenSource || ev.source === fenSource) && !fenDehors) cacherCetteFenetre(); // ouverte par une autre appli : elle reste affichée, « Envoi en cours… »
+    if (d.boiteMail === 'montrerFenetre' && FEN && (!fenSource || ev.source === fenSource)) montrerCetteFenetre();
+    if (d.boiteMail === 'avisFenetre' && FEN && (!fenSource || ev.source === fenSource) && typeof d.texte === 'string') versPrincipale('avis-fenetre', { compte: fenDonnees && fenDonnees.compte, texte: d.texte.slice(0, 400) });
+    if (d.boiteMail === 'titreFenetre' && FEN && T && typeof d.titre === 'string') {
+      var cf = comptes.filter(function (x) { return fenDonnees && x.id === fenDonnees.compte; })[0];
+      try { T.window.getCurrentWindow().setTitle(d.titre.replace(/\s+/g, ' ').slice(0, 120) + (cf ? ' · ' + nomCourt(cf) : '')); } catch (e) { /* titre inchangé */ }
+    }
+    if (d.boiteMail === 'mailReduit' && FEN) versPrincipale('mail-reduit', { compte: fenDonnees && fenDonnees.compte });
+    if (d.boiteMail === 'pret') {
+      Object.keys(cadres).forEach(function (k) { try { if (ev.source && cadres[k].contentWindow && estDans(ev.source, cadres[k].contentWindow)) { sources[k] = ev.source; direVolet(k); direTexte(k); try { ev.source.postMessage({ boiteMail: 'coquille', telecharger: true }, '*'); } catch (x) { /* fermé */ }
+        try { if (FEN) { if (!fenDit) { fenDit = true; fenSource = ev.source;
+            try { ev.source.postMessage({ boiteMail: 'calme' }, '*'); } catch (x) { /* fermée */ }
+            if (fenDonnees && fenDonnees.reserve) { if (fenAttente) { fenEnvoyer(fenAttente.onglet); fenAttente = null; } try { T.event.emitTo('main', 'reserve-prete', { label: FEN }); } catch (x) { /* seule */ } }
+            else fenEnvoyer((fenDonnees && fenDonnees.onglet) || null); } } else { ev.source.postMessage({ boiteMail: 'fenetres', actif: fenetresPossibles() }, '*'); if (k === vue) preparerReserve(k, 6000); } } catch (x) { /* fermé */ }
+        if (k === vue) { direDossier(k, false); dessinerNav(); setTimeout(prechargerAutres, 4000); }
+        // Un mail cliqué dans l'aperçu part maintenant ; le reste attend que l'écran dise où il en est. Sans nouvelle de lui (écran plus
+        // ancien, qui ne dit rien), tout part neuf secondes après ; s'il a démarré mais que le serveur tarde, au bout d'une minute.
+        demarre[k] = 0; affiches[k] = false; viderDemandes(k);
+        var src = ev.source;
+        setTimeout(function () { if (sources[k] === src && !demarre[k]) { affiches[k] = true; niveauBoite(k, 2); } }, 9000);
+        setTimeout(function () { if (sources[k] === src) niveauBoite(k, 2); }, 65000);
+        // L'aperçu s'efface quand l'écran dit que ses mails sont affichés (« affiche ») ; sans nouvelle de lui, six secondes après.
+        if (apercuDe === k) setTimeout(function () { if (apercuDe === k && sources[k] === src && !demarre[k]) cacherApercu(); }, 6000);
+      } } catch (e) { /* autre */ } });
+    }
+    // Une boîte annonce ses dossiers (compteurs, libellés, dossier affiché) : le volet les montre. Si on a changé de dossier dans la boîte
+    // elle-même (onglet, recherche…), le volet suit, sauf juste après notre propre demande (réponse en retard d'un autre dossier).
+    if (d.boiteMail === 'vue') { // la boîte dit quelle vue elle affiche (mails, campagnes, modèles, carnet)
+      var qv = Object.keys(sources).filter(function (k) { return sources[k] === ev.source; })[0];
+      if (qv && /^[a-z]{1,20}$/.test(String(d.vue || '')) && vues[qv] !== d.vue && !rubriqueAttendue(qv)) { vues[qv] = d.vue; if (qv === vue) dessinerNav(); }
+    }
+    // L'écran d'une boîte dit où il en est : ce qui attendait part au bon moment, et l'aperçu s'efface quand il n'a plus rien à cacher
+    // (mails affichés, et plus aucune demande en attente : un « nouveau modèle » demandé pendant l'ouverture garde l'aperçu jusqu'à lui).
+    if (d.boiteMail === 'demarre' || d.boiteMail === 'affiche' || d.boiteMail === 'frais') {
+      var qd = Object.keys(sources).filter(function (k) { return sources[k] === ev.source; })[0]; if (!qd) return;
+      niveauBoite(qd, d.boiteMail === 'frais' ? 2 : 1);
+      if (d.boiteMail === 'affiche') affiches[qd] = true;
+      if (apercuDe === qd && affiches[qd] && !aDire[qd]) setTimeout(function () { if (apercuDe === qd && !aDire[qd]) cacherApercu(); }, 180);
+    }
+    if (d.boiteMail === 'dossiers') {
+      var qui = Object.keys(sources).filter(function (k) { return sources[k] === ev.source; })[0]; if (!qui) return;
+      var premier = !recus[qui]; recus[qui] = true; // première annonce de cette boîte depuis l'ouverture (les compteurs gardés en mémoire ne comptent pas)
+      infos[qui] = { comptes: d.comptes || {}, libelles: Array.isArray(d.libelles) ? d.libelles.slice(0, 200) : [], dossier: String(d.dossier || ''), libelle: String(d.libelle || '') };
+      garderInfos();
+      if (qui === vue) {
+        var pareil = infos[qui].libelle === choix.libelle && (choix.libelle || infos[qui].dossier === choix.dossier);
+        if (premier && !pareil) direDossier(qui, false);
+        else if (!pareil && Date.now() - (envoiLe[qui] || 0) > 2500) { choix = { dossier: infos[qui].libelle ? '' : (infos[qui].dossier || 'reception'), libelle: infos[qui].libelle }; garderChoix(); }
+      }
+      dessinerNav();
+    }
+  });
+  /* Les autres comptes sont chargés d'avance, l'un après l'autre, quelques secondes après l'ouverture : passer d'une boîte à l'autre
+     est alors immédiat. Grâce à la copie de l'ordinateur, une boîte chargée ainsi ne relit dans Gmail que ce qui a changé. */
+  var prechargeFaite = false;
+  function prechargerAutres() {
+    if (prechargeFaite || FEN) return; prechargeFaite = true;
+    var restants = comptes.map(function (c) { return c.id; });
+    (function suivant() {
+      var id = restants.shift(); if (!id) return;
+      if (cadres[id] || !comptes.some(function (c) { return c.id === id; })) return suivant();
+      cadre(id); setTimeout(suivant, 8000);
+    })();
+  }
+  function estDans(w, haut) { for (var i = 0; w && i < 6; i++) { if (w === haut) return true; if (w === w.parent) break; w = w.parent; } return false; }
+  function ouvrirFilDans(id, filId) {
+    montrer(id);
+    var essais = 0;
+    (function envoyer() {
+      var s = sources[id];
+      if (s) { s.postMessage({ boiteMail: 'ouvrirFil', id: filId }, '*'); return; }
+      if (++essais < 60) setTimeout(envoyer, 250); else dire('La boîte s\'ouvre : cherchez le mail dans la liste.');
+    })();
+  }
+
+  /* ---------- Toutes les boîtes ---------- */
+  /* Listes gardées sur l'ordinateur, par dossier puis par compte : { fils, h } où h est le repère Gmail du compte au moment de la lecture.
+     Toutes les deux minutes l'appli demande seulement ce repère (un petit appel) ; la liste d'un compte n'est relue que s'il a bougé. */
+  var tout = {}, toutes = {}, reperes = {}, toutesLues = false;
+  function garderToutes() { clearTimeout(garderToutes.t); garderToutes.t = setTimeout(function () { try { copieEcrire('toutes', JSON.stringify({ toutes: toutes, reperes: reperes })); } catch (e) { /* facultatif */ } }, 1500); }
+  function repereDe(c) {
+    var r = reperes[c.id];
+    if (r && r.historyId && Date.now() - (r.le || 0) < 50000) return Promise.resolve(r.historyId);
+    var v = r && r.version ? Promise.resolve(r.version) : porte(c, 'versionDonnees', []);
+    return v.then(function (version) { return porte(c, 'changementsDepuis', [{ version: String(version || '0'), historyId: '' }]); })
+      .then(function (x) { reperes[c.id] = { version: String((x && x.version) || '0'), historyId: String((x && x.historyId) || ''), le: Date.now() }; return reperes[c.id].historyId; });
+  }
+  function chargerToutes(forcer) {
+    if (!toutesLues) { // premier passage : la copie de l'ordinateur d'abord
+      toutesLues = true;
+      return copieLire('toutes', function (t) {
+        try { var o = JSON.parse(t || '{}'); if (o && o.toutes && typeof o.toutes === 'object') toutes = o.toutes; if (o && o.reperes && typeof o.reperes === 'object') { reperes = o.reperes; Object.keys(reperes).forEach(function (k) { reperes[k].le = 0; }); } } catch (e) { /* copie illisible : relue dans Gmail */ }
+        chargerToutes(forcer);
+      });
+    }
+    forcer = forcer === true;
+    $('etat-toutes').textContent = 'Mise à jour…';
+    var dos = choix.libelle ? 'reception' : (choix.dossier || 'reception'), nomDos = (DOSSIERS.filter(function (x) { return x[0] === dos; })[0] || DOSSIERS[0])[1];
+    // Fenêtre étroite : le volet des dossiers est caché, le choix du dossier se fait ici.
+    $('dos-toutes').innerHTML = DOSSIERS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === dos ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('');
+    var mots = ($('mots-toutes').value || '').trim();
+    var req = { dossier: dos === 'reception' ? 'principale' : dos, libelle: '', recherche: mots, debut: 0, jeton: '', contactsSeuls: false, sansRemises: true };
+    var titre = document.querySelector('#page-toutes h2'); if (titre) titre.textContent = 'Toutes les boîtes · ' + nomDos + (mots ? ' · « ' + mots + ' »' : '');
+    var fini = 0, erreurs = [], garde = mots ? null : (toutes[dos] = toutes[dos] || {});
+    if (garde) { comptes.forEach(function (c) { if (garde[c.id] && !tout[c.id]) tout[c.id] = garde[c.id].fils || []; }); dessinerToutes(); }
+    var un = function () { fini++; dessinerToutes(); if (fini === comptes.length) $('etat-toutes').textContent = erreurs.length ? 'Pas à jour : ' + erreurs.join(' · ') : nomDos + ' de ' + comptes.length + ' comptes, du plus récent au plus ancien.'; };
+    comptes.forEach(function (c) {
+      var lire = function (h) { return porte(c, 'listeFils', [req]).then(function (r) { tout[c.id] = (r && r.fils) || []; if (garde && h) { garde[c.id] = { fils: tout[c.id].slice(0, 60), h: h }; garderToutes(); } }); };
+      if (forcer && reperes[c.id]) reperes[c.id].le = 0;
+      (mots ? lire('') : repereDe(c).then(function (h) { if (!forcer && h && garde[c.id] && garde[c.id].h === h) { tout[c.id] = garde[c.id].fils || []; return; } return lire(h); }, function () { return lire(''); }))
+        .then(null, function (e) { erreurs.push(nomCourt(c) + ' : ' + (e && e.message || e)); }).then(un);
+    });
+  }
+  /* Dates comme dans la liste de chaque boîte : « 07h59 » aujourd'hui, « 20 oct. » cette année, « 20.10.25 » avant. */
+  function quand(d) {
+    var t = Date.parse(String(d || '')); if (isNaN(t)) return '';
+    var x = new Date(t), auj = new Date();
+    if (x.toDateString() === auj.toDateString()) return ('0' + x.getHours()).slice(-2) + 'h' + ('0' + x.getMinutes()).slice(-2);
+    if (x.getFullYear() !== auj.getFullYear()) return x.toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    return x.toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' });
+  }
+  // Les pieds de page portent des caractères invisibles : sans eux, l'extrait ne commence plus par un blanc.
+  function sansInvisibles(s) { return String(s == null ? '' : s).replace(/[\u200B-\u200F\u2060-\u2064\uFEFF\u00AD]/g, '').replace(/\s+/g, ' ').trim(); }
+  function dessinerToutes() {
+    var lignes = [];
+    comptes.forEach(function (c) { (tout[c.id] || []).forEach(function (f) { lignes.push({ c: c, f: f, t: Date.parse(String(f.date || '')) || 0 }); }); });
+    lignes.sort(function (a, b) { return b.t - a.t; });
+    var la = {}; lignes.forEach(function (l) { la[l.c.id + '|' + l.f.id] = 1; });
+    Object.keys(cochesToutes).forEach(function (k) { if (!la[k]) delete cochesToutes[k]; });
+    dessinerActionsToutes();
+    $('liste-toutes').innerHTML = lignes.slice(0, 150).map(function (l) {
+      var f = l.f, qui = (f.contacts || []).map(function (x) { return x.nom || x.cle; }).join(', ') || f.de || '—';
+      return '<div class="conv' + (f.nonLu ? ' non-lu' : '') + (lecteur && lecteur.id === l.c.id && lecteur.fil === f.id ? ' ouverte' : '') + (cochesToutes[l.c.id + '|' + f.id] ? ' cochee' : '') + '" data-compte="' + esc(l.c.id) + '" data-fil="' + esc(f.id) + '" role="button" tabindex="0">' +
+        '<span class="bord" style="background:' + esc(l.c.couleur) + '"></span>' +
+        '<input type="checkbox" class="coche" aria-label="Cocher ce mail"' + (cochesToutes[l.c.id + '|' + f.id] ? ' checked' : '') + '>' +
+        '<div style="min-width:0"><div class="haut"><span class="qui">' + esc(qui) + '</span><span class="cpt">' + esc(nomCourt(l.c)) + '</span></div>' +
+        '<div class="objet">' + esc(f.objet) + (f.nb > 1 ? ' <span class="doux">(' + f.nb + ')</span>' : '') + '</div>' +
+        '<div class="extrait">' + esc(sansInvisibles(f.extrait)) + '</div></div>' +
+        '<span class="quand">' + esc(quand(f.date)) + '</span></div>';
+    }).join('') || '<p class="doux">Rien pour l\'instant.</p>';
+  }
+  /* Mails cochés dans « Toutes les boîtes » : la même action part vers chaque compte concerné. */
+  var cochesToutes = {}, actionEnCours = false;
+  var ACTIONS_TOUTES = [['archiver', 'Archiver'], ['corbeille', 'Supprimer'], ['lu', 'Lu'], ['nonLu', 'Non lu'], ['suivre', 'Suivre'], ['nePlusSuivre', 'Ne plus suivre']];
+  function dessinerActionsToutes() {
+    var n = Object.keys(cochesToutes).length, z = $('actions-toutes');
+    z.classList.toggle('visible', n > 0);
+    z.innerHTML = n ? '<b>' + n + (n > 1 ? ' cochés' : ' coché') + '</b>' + ACTIONS_TOUTES.map(function (a) { return '<button type="button" data-action="' + a[0] + '"' + (actionEnCours ? ' disabled' : '') + '>' + a[1] + '</button>'; }).join('') + '<button type="button" data-action=""' + (actionEnCours ? ' disabled' : '') + '>Tout décocher</button>' : '';
+  }
+  function agirToutes(action) {
+    if (!action) { cochesToutes = {}; return dessinerToutes(); }
+    if (actionEnCours) return;
+    var par = {}; Object.keys(cochesToutes).forEach(function (k) { var i = k.indexOf('|'); (par[k.slice(0, i)] = par[k.slice(0, i)] || []).push(k.slice(i + 1)); });
+    var ids = Object.keys(par), fini = 0, rates = [], total = Object.keys(cochesToutes).length;
+    if (!ids.length) return;
+    actionEnCours = true; dessinerActionsToutes(); $('etat-toutes').textContent = 'Action en cours…';
+    ids.forEach(function (id) {
+      var c = comptes.filter(function (x) { return x.id === id; })[0];
+      (c ? porte(c, 'actionFils', [par[id], action, '']) : Promise.reject(new Error('compte retiré')))
+        .then(function () { par[id].forEach(function (f) { delete cochesToutes[id + '|' + f]; }); }, function (e) { rates.push((c ? nomCourt(c) : id) + ' : ' + (e && e.message || e)); })
+        .then(function () {
+          if (++fini < ids.length) return;
+          actionEnCours = false;
+          dire(rates.length ? 'Pas fait pour ' + rates.join(' · ') : (total > 1 ? total + ' mails : ' : 'Mail : ') + (ACTIONS_TOUTES.filter(function (a) { return a[0] === action; })[0] || ['', action])[1].toLowerCase() + ', fait.');
+          chargerToutes(true);
+        });
+    });
+  }
+  $('actions-toutes').addEventListener('click', function (e) { var b = e.target.closest('[data-action]'); if (b && !b.disabled) agirToutes(b.getAttribute('data-action')); });
+  /* Lire un mail sans quitter « Toutes les boîtes » : la boîte du compte s'affiche, réduite au mail ; à droite de la liste sur écran
+     large, en pleine place sous une barre « ← Toutes les boîtes » sinon (avant, en fenêtre étroite, on changeait de compte). */
+  var lecteur = null, hautListe = 0;
+  function fermerLecteur(silence) {
+    if (!lecteur) return;
+    var id = lecteur.id; lecteur = null;
+    if (cadres[id]) cadres[id].classList.remove('lecteur', 'visible');
+    direBoite(id, { boiteMail: 'lecteur', actif: false });
+    $('page-toutes').classList.remove('avec-lecteur');
+    if (!silence) dessinerToutes();
+    if (window.matchMedia && window.matchMedia('(max-width: 1099px)').matches) $('page-toutes').scrollTop = hautListe; // la liste revient là où on l'avait laissée
+  }
+  function lireIci(id, filId) {
+    if (lecteur && lecteur.id === id && lecteur.fil === filId) return fermerLecteur();
+    if (lecteur && lecteur.id !== id) fermerLecteur(true);
+    if (!lecteur) hautListe = $('page-toutes').scrollTop;
+    lecteur = { id: id, fil: filId };
+    var cl = comptes.filter(function (x) { return x.id === id; })[0];
+    $('lecteur-compte').textContent = cl ? nomCourt(cl) : '';
+    $('page-toutes').classList.add('avec-lecteur');
+    cadre(id).classList.add('lecteur', 'visible');
+    dessinerToutes();
+    var essais = 0;
+    (function envoyer() {
+      if (!lecteur || lecteur.id !== id || lecteur.fil !== filId) return;
+      if (direBoite(id, { boiteMail: 'lecteur', actif: true, id: filId })) return;
+      if (++essais < 80) setTimeout(envoyer, 250); else dire('La boîte tarde à s\'ouvrir : réessayez dans un instant.');
+    })();
+  }
+  $('fermer-lecteur').addEventListener('click', function () { fermerLecteur(); });
+  $('retour-lecteur').addEventListener('click', function () { fermerLecteur(); });
+  $('dos-toutes').addEventListener('change', function () { choisir(this.value, ''); });
+  $('cherche-toutes').addEventListener('submit', function (e) { e.preventDefault(); tout = {}; dessinerToutes(); chargerToutes(); });
+  $('mots-toutes').addEventListener('search', function () { if (!this.value) { tout = {}; chargerToutes(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lecteur && vue === 'toutes') fermerLecteur(); });
+  $('liste-toutes').addEventListener('click', function (e) {
+    if (e.target.classList.contains('coche')) { var cv = e.target.closest('.conv'), k = cv.getAttribute('data-compte') + '|' + cv.getAttribute('data-fil'); if (e.target.checked) cochesToutes[k] = 1; else delete cochesToutes[k]; cv.classList.toggle('cochee', e.target.checked); return dessinerActionsToutes(); }
+    var d = e.target.closest('.conv'); if (d) lireIci(d.getAttribute('data-compte'), d.getAttribute('data-fil')); });
+  $('liste-toutes').addEventListener('keydown', function (e) { if (e.key === 'Enter') { var d = e.target.closest('.conv'); if (d) lireIci(d.getAttribute('data-compte'), d.getAttribute('data-fil')); } });
+
+  /* ---------- Ajouter un compte ---------- */
+  function dessinerAjouter() {
+    var pret = !/__MODELE__/.test(MODELE);
+    $('ajouter').innerHTML =
+      '<h2>Ajouter un compte</h2><p class="sous">Chaque compte Google a sa propre Boîte mail, dans son Drive. Ça prend une minute, dans votre navigateur, avec le compte à relier.</p>' +
+      '<div class="boite" style="margin-bottom:12px"><b>Le plus simple</b><p class="doux">Connectez le compte à Google : tout s\'installe dans son Drive (dossier « Origami »), puis le compte apparaît ici.</p>' +
+        '<input type="text" id="aj-google-email" inputmode="email" autocomplete="email" placeholder="Adresse Gmail du compte (facultatif)" style="margin-bottom:8px">' +
+        '<button type="button" class="prim" id="aj-google">Continuer avec Google</button></div>' +
+      '<details class="aj-main"><summary class="doux" style="cursor:pointer;margin:0 0 8px">Autre façon, à la main (copie du modèle, à ranger soi-même dans le Drive)</summary>' +
+      '<div class="boite">' +
+      '<div class="etape"><span class="num">1</span><div><b>Créer la Boîte mail du compte</b><p class="doux">Une copie vierge s\'ouvre dans le navigateur. Indiquez l\'adresse Gmail du compte : la copie se fait avec ce compte-là. Puis « Créer une copie ».</p>' +
+        '<input type="text" id="aj-email" inputmode="email" autocomplete="email" placeholder="Adresse Gmail du compte à relier" style="margin-bottom:8px">' +
+        '<div class="actions" style="flex-wrap:wrap;gap:6px"><button type="button" class="prim" id="aj-copie"' + (pret ? '' : ' disabled') + '>Créer ma Boîte mail</button>' +
+        '<button type="button" id="aj-prive"' + (pret ? '' : ' disabled') + '>Dans une fenêtre privée</button>' +
+        '<button type="button" id="aj-lien"' + (pret ? '' : ' disabled') + '>Copier le lien</button>' + (pret ? '' : ' <span class="doux">(bientôt)</span>') + '</div>' +
+        '<p class="doux" style="margin:6px 0 0">Google demande d\'abord quel compte utiliser : choisissez l\'adresse indiquée. Si un autre compte s\'ouvre quand même, « Dans une fenêtre privée » n\'a que ce compte-là.</p>' +
+        '<input type="text" id="aj-lien-texte" readonly style="display:none;margin-top:6px"></div></div>' +
+      '<div class="etape"><span class="num">2</span><div><b>Relier à l\'appli</b><p class="doux">Dans la copie : menu <b>Boîte mail › Relier à l\'appli Boîte mail</b>, puis acceptez les autorisations Google (« appli non validée » : c\'est normal pour un outil à soi, « Paramètres avancés › Accéder »). La première fois, un interrupteur Google est demandé : la fenêtre explique.</p></div></div>' +
+      '<div class="etape"><span class="num">3</span><div><b>Ouvrir dans l\'appli</b><p class="doux">Cliquez « Ouvrir dans l\'appli Boîte mail » : le compte apparaît ici tout seul. Sinon, collez le code :</p>' +
+        '<textarea id="aj-code" placeholder="Code de liaison"></textarea><div class="actions"><button type="button" id="aj-ok">Relier avec ce code</button></div></div></div>' +
+      '</div></details>';
+    // 27.11 : « authuser » seul ouvrait le compte déjà connecté (compagnie) au lieu de l'adresse écrite. Le passage par le choix
+    // de compte de Google (« AccountChooser », adresse proposée d'office) fait choisir ou connecter le bon compte avant la copie.
+    function lienCopie() {
+      var em = String($('aj-email').value || '').trim();
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { dire('Adresse incomplète.'); return ''; }
+      var copie = MODELE + (em ? '?authuser=' + encodeURIComponent(em) : '');
+      return 'https://accounts.google.com/AccountChooser?' + (em ? 'Email=' + encodeURIComponent(em) + '&' : '') + 'continue=' + encodeURIComponent(copie);
+    }
+    if (pret) {
+      $('aj-copie').onclick = function () { var u = lienCopie(); if (u) ouvrirDehors(u); };
+      $('aj-prive').onclick = function () {
+        var u = lienCopie(); if (!u) return;
+        if (!(T && T.core)) { window.open(u, '_blank'); return; }
+        T.core.invoke('fenetre_privee', { url: u }).then(function (nav) { dire('Ouvert dans une fenêtre privée de ' + nav + '. Connectez-vous avec le compte à relier.'); },
+          function () { montrerLien(u); dire('Aucun navigateur ne sait s\'ouvrir en privé d\'ici (Safari ne le permet pas) : lien copié, collez-le dans une fenêtre privée.'); });
+      };
+      $('aj-lien').onclick = function () { var u = lienCopie(); if (u) { montrerLien(u); dire('Lien copié : collez-le dans le navigateur où le compte est connecté.'); } };
+    }
+    function montrerLien(u) {
+      var t = $('aj-lien-texte'); t.value = u; t.style.display = 'block';
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(function () { t.select(); try { document.execCommand('copy'); } catch (e) { /* rien */ } }); else { t.select(); document.execCommand('copy'); } } catch (e) { /* le lien reste affiché */ }
+    }
+    $('aj-ok').onclick = function () { relier($('aj-code').value); };
+    // « Continuer avec Google » (25.11, page d'Origami) : connexion, installation dans le compte, puis retour ici par boitemail://relier.
+    $('aj-google').onclick = function () {
+      var em = String($('aj-google-email').value || '').trim();
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { dire('Adresse incomplète.'); return; }
+      continuerAvecGoogle(em);
+    };
+  }
+  /* 30.11.2026 (Sévane : « que tout se passe devant mes yeux », comme sur le téléphone) : la page Origami s'ouvre dans une fenêtre de
+     l'appli (étiquette « google », capabilities/google.json). Seule la connexion à Google passe un instant par le navigateur (Google la
+     refuse dans une appli) puis revient toute seule par la passerelle locale ; l'installation, l'autorisation et la liaison se font
+     dans la fenêtre, qui se ferme quand le compte arrive ici (lien boitemail://relier). Sans fenêtres possibles : le navigateur, comme avant. */
+  function continuerAvecGoogle(em) {
+    var u = ORIGAMI_GOOGLE + '&dans=boite-mac' + (em ? '&email=' + encodeURIComponent(em) : '');
+    if (!(T && T.webviewWindow && T.webviewWindow.WebviewWindow)) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }
+    // La page Origami doit savoir qu'elle est dans cette appli (« dans=boite-mac ») : tant qu'elle ne le sait pas, le navigateur.
+    fetch('https://sevanegu-pixel.github.io/origami/accueil/?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }, function () { return ''; }).then(function (t) {
+      if (t.indexOf('dans=boite-mac') < 0) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }
+      return T.webviewWindow.WebviewWindow.getByLabel('google').then(function (w) {
+      if (w) { try { w.show(); w.setFocus(); } catch (e) { /* rien */ } return; } // déjà ouverte : ramenée devant
+      var f = new T.webviewWindow.WebviewWindow('google', { url: u, title: 'Boîte mail · Continuer avec Google', width: 760, height: 860, minWidth: 380, minHeight: 520, dragDropEnabled: false });
+      f.once('tauri://error', function () { ouvrirDehors(u.replace('&dans=boite-mac', '')); dire('La fenêtre ne s\'est pas ouverte : Origami s\'ouvre dans le navigateur.'); });
+      });
+    }).then(null, function () { ouvrirDehors(u.replace('&dans=boite-mac', '')); });
+  }
+  function fermerFenetreGoogle() {
+    try { if (T && T.webviewWindow) T.webviewWindow.WebviewWindow.getByLabel('google').then(function (w) { if (w) w.close(); }, function () {}); } catch (e) { /* aucune */ }
+  }
+  var ORIGAMI_GOOGLE = 'https://sevanegu-pixel.github.io/origami/accueil/?fenetre=boite-google';
+  function decoder(code) {
+    var s = String(code || '').trim().replace(/^.*[?&]c=/, '').replace(/&.*$/, '');
+    s = decodeURIComponent(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var o = JSON.parse(decodeURIComponent(escape(atob(s))));
+    if (!o || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(o.u) || !/^[a-f0-9]{96}$/.test(o.j)) throw new Error('Code incomplet.');
+    return o;
+  }
+  function relier(code) {
+    var o;
+    try { o = decoder(code); } catch (e) { dire('Ce code n\'est pas reconnu. Recopiez-le en entier.'); return; }
+    var c = { id: 'c' + Date.now().toString(36), email: o.e || '', nom: '', url: o.u, jeton: o.j, couleur: COULEURS[comptes.length % COULEURS.length], ajoute: new Date().toISOString() };
+    dire('Vérification du compte…');
+    porte(c, 'etatAcces', []).then(function (r) {
+      if (!r || !r.valide) throw new Error('le code n\'est plus valable, refaites « Relier à l\'appli »');
+      /* même adresse de moteur, ou même compte Google relié à une nouvelle copie : on remplace, pas de doublon */
+      var deja = comptes.filter(function (x) { return x.url === c.url; })[0] ||
+        (c.email ? comptes.filter(function (x) { return x.email && x.email.toLowerCase() === c.email.toLowerCase(); })[0] : null);
+      if (deja) {
+        deja.url = c.url; deja.jeton = c.jeton; if (c.email) deja.email = c.email;
+        if (cadres[deja.id]) { cadres[deja.id].remove(); delete cadres[deja.id]; delete sources[deja.id]; delete demarre[deja.id]; delete affiches[deja.id]; delete recus[deja.id]; }
+        c = deja;
+      }
+      else comptes.push(c);
+      delete versions[c.id]; garderComptes(); dire('Compte relié : ' + (c.email || nomCourt(c))); montrer(c.id); fermerFenetreGoogle();
+      // Boîte (re)faite : rebranchée toute seule au connecteur Claude si sa page est connue sur ce Mac (sinon rien, sans message).
+      if (pageClaudeOk(pageClaude())) { var cc = c; setTimeout(function () { relierClaude(cc, pageClaude(), true); }, 4000); }
+    }, function (e) { dire('Pas pu relier : ' + (e && e.message || e)); });
+  }
+
+  /* ---------- Comptes reliés ---------- */
+  function dessinerComptes() {
+    $('comptes').innerHTML = '<h2>Comptes reliés</h2><p class="sous">Les boîtes que cette appli affiche. « Retirer » l\'enlève de cette appli seulement ; « Désinstaller » enlève aussi la Boîte mail du compte Google. Les mails de Gmail ne sont jamais touchés.</p>' + htmlDesinstFin() +
+      (comptes.length > 1 ? '<p class="doux" style="margin:-4px 0 12px">Ordre des comptes : les flèches ici, ou faites glisser un compte à sa place <span class="si-large">dans le volet</span><span class="si-etroit">dans la barre du haut</span>.</p>' : '') +
+      comptes.map(function (c, i) {
+        var fleches = comptes.length > 1 ? '<span class="ordre"><button type="button" class="cp-monter" title="Monter" aria-label="Monter ' + esc(nomCourt(c)) + '"' + (i ? '' : ' disabled') + '>↑</button>' +
+          '<button type="button" class="cp-descendre" title="Descendre" aria-label="Descendre ' + esc(nomCourt(c)) + '"' + (i < comptes.length - 1 ? '' : ' disabled') + '>↓</button></span>' : '';
+        return '<div class="compte" data-id="' + esc(c.id) + '"><span class="pastille" style="background:' + esc(c.couleur) + '"></span>' +
+          '<div style="min-width:0"><input type="text" class="cp-nom" value="' + esc(c.nom) + '" placeholder="' + esc(nomCourt(c)) + '" aria-label="Nom affiché">' +
+          '<div class="doux" style="margin-top:4px;overflow-wrap:anywhere">' + esc(c.email || 'adresse inconnue') + '</div>' +
+          '<div class="cp-liens" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="cp-classeur">Ouvrir le classeur</button><button type="button" class="cp-claude"' + (claudeVu && claudeVu.id === c.id ? ' aria-expanded="true"' : '') + '>Connecteur Claude…</button><button type="button" class="cp-autre"' + (autreVu && autreVu.id === c.id ? ' aria-expanded="true"' : '') + '>Relier un autre appareil…</button>' + htmlMaj(c) + '</div>' +
+          '<div class="couleurs" style="margin-top:6px">' + COULEURS.map(function (k) { return '<span data-couleur="' + k + '" style="background:' + k + '"' + (k === c.couleur ? ' class="choisie"' : '') + '></span>'; }).join('') + '</div></div>' +
+          '<div class="actions">' + fleches + '<button type="button" class="cp-retirer" title="Retirer de cette appli seulement">Retirer</button><button type="button" class="cp-desinst" title="Désinstaller la Boîte mail de ce compte Google">Désinstaller…</button></div>' + htmlDesinst(c) + htmlClaude(c) + htmlAutre(c) + '</div>';
+      }).join('');
+  }
+  $('comptes').addEventListener('change', function (e) {
+    var l = e.target.closest('.compte'); if (!l || !e.target.classList.contains('cp-nom')) return;
+    var c = comptes.filter(function (x) { return x.id === l.getAttribute('data-id'); })[0]; if (!c) return;
+    c.nom = e.target.value.trim(); garderComptes(); dessinerNav();
+  });
+  $('comptes').addEventListener('click', function (e) {
+    var l = e.target.closest('.compte'); if (!l) return;
+    var id = l.getAttribute('data-id'), c = comptes.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    var k = e.target.getAttribute('data-couleur');
+    if (k) { c.couleur = k; garderComptes(); dessinerComptes(); dessinerNav(); }
+    var sens = e.target.classList.contains('cp-monter') ? -1 : (e.target.classList.contains('cp-descendre') ? 1 : 0);
+    if (sens) {
+      var i = comptes.indexOf(c), j = i + sens; if (j < 0 || j >= comptes.length) return;
+      comptes.splice(i, 1); comptes.splice(j, 0, c); garderComptes(); dessinerComptes(); dessinerNav();
+      // Le clavier reste sur la même flèche du même compte (ou sur l'autre flèche, arrivé au bout).
+      var li = [].filter.call($('comptes').querySelectorAll('.compte'), function (x) { return x.getAttribute('data-id') === id; })[0];
+      var bf = li && (li.querySelector(sens < 0 ? '.cp-monter:not(:disabled)' : '.cp-descendre:not(:disabled)') || li.querySelector('.ordre button:not(:disabled)'));
+      if (bf) bf.focus();
+      return;
+    }
+    if (e.target.classList.contains('cp-retirer') && !e.target.hasAttribute('data-sur')) {
+      /* pas de confirm() : la fenêtre de l'appli Mac ne l'affiche pas. Deux clics à la place. */
+      var bt = e.target; bt.setAttribute('data-sur', '1'); bt.textContent = 'Retirer vraiment ?';
+      setTimeout(function () { if (bt.isConnected) { bt.removeAttribute('data-sur'); bt.textContent = 'Retirer'; } }, 5000);
+      return;
+    }
+    if (e.target.classList.contains('cp-retirer')) {
+      oublierCompte(c);
+      try { porte(c, 'deconnecterAppareil', []); } catch (er) { /* hors ligne : le jeton expirera */ }
+      return;
+    }
+    if (e.target.classList.contains('cp-classeur')) { ouvrirClasseur(c); return; }
+    if (e.target.classList.contains('cp-maj')) { mettreAJour(c); return; }
+    if (e.target.classList.contains('cp-claude')) { claudeVu = claudeVu && claudeVu.id === id ? null : { id: id }; dessinerComptes(); return; }
+    if (e.target.getAttribute('data-claude') === 'relier') { relierClaude(c, String((l.querySelector('[data-claude="page"]') || {}).value || '').trim(), false); return; }
+    if (e.target.getAttribute('data-claude') === 'fermer') { claudeVu = null; dessinerComptes(); return; }
+    if (e.target.classList.contains('cp-autre')) { autreVu = autreVu && autreVu.id === id ? null : { id: id }; dessinerComptes(); return; }
+    if (e.target.getAttribute('data-autre') === 'creer') { creerCodeAutre(c, String((l.querySelector('[data-autre="nom"]') || {}).value || '').trim()); return; }
+    if (e.target.getAttribute('data-autre') === 'copier') { copierCodeAutre(l); return; }
+    if (e.target.getAttribute('data-autre') === 'fermer') { autreVu = null; dessinerComptes(); return; }
+    if (e.target.classList.contains('cp-desinst')) { desinst = desinst && desinst.id === id ? null : { id: id, etape: 'choix' }; dessinerComptes(); return; }
+    if (e.target.getAttribute('data-desinst') === 'annuler') { desinst = null; dessinerComptes(); return; }
+    if (e.target.getAttribute('data-desinst') === 'case') { var b = l.querySelector('[data-desinst="go"]'); if (b) b.disabled = !e.target.checked; return; }
+    if (e.target.getAttribute('data-desinst') === 'go') { desinstaller(c); return; }
+    if (e.target.getAttribute('data-desinst') === 'oublier') { desinst = null; oublierCompte(c); dire((c.email || nomCourt(c)) + ' est retirée de cette appli.'); return; }
+    if (e.target.getAttribute('data-desinst') === 'seulement') { desinst = null; desinstFin = { email: c.email || '', nom: nomCourt(c), ancien: true, jete: false }; oublierCompte(c); return; }
+  });
+  $('comptes').addEventListener('click', function (e) {
+    var a = e.target.getAttribute('data-fin'); if (!a || !desinstFin) return;
+    if (a === 'google') ouvrirDehors(ORIGAMI_RETIRER + (desinstFin.email ? '&email=' + encodeURIComponent(desinstFin.email) : ''));
+    else if (a === 'classeur') ouvrirDehors(desinstFin.url || ('https://drive.google.com/drive/search?q=' + encodeURIComponent('Boîte mail') + (desinstFin.email ? '&authuser=' + encodeURIComponent(desinstFin.email) : '')));
+    else if (a === 'fermer') { desinstFin = null; dessinerComptes(); }
+  });
+
+  /* ---------- Désinstaller la Boîte mail d'un compte (26.11.2026) ----------
+     1. Le moteur du compte arrête ses déclencheurs, efface ses réglages et ses jetons, ferme sa porte, et essaie de jeter son classeur.
+     2. S'il n'a pas pu jeter le classeur (le droit Drive de la boîte ne le permet souvent pas), la page Origami connectée à Google le fait
+        (?fenetre=boite-retirer), ou le geste à la main (ouvrir le classeur, Fichier › Placer dans la corbeille). La corbeille garde 30 jours.
+     3. Le compte est retiré de cette appli (copie des mails gardée sur ce Mac, écran gardé, notifications). */
+  var ORIGAMI_RETIRER = 'https://sevanegu-pixel.github.io/origami/accueil/?fenetre=boite-retirer';
+
+  /* ---------- Classeur et connecteur Claude d'un compte (27.11.2026, Sévane : « gérer les connecteurs depuis l'appli », « un lien vers
+     le classeur ») ----------
+     « Ouvrir le classeur » : le moteur dit où est son classeur (infosBoite, moteur 37) ; plus ancien, la recherche « Boîte mail » du Drive.
+     « Connecteur Claude » : le moteur crée la clé de Claude et l'envoie lui-même à la page du connecteur (brancherClaude, moteur 37) ;
+     le connecteur remplace tout seul l'ancienne copie du même compte. L'adresse de la page est gardée sur ce Mac pour les boîtes suivantes,
+     et une boîte reliée de nouveau (refaite par « Continuer avec Google ») est rebranchée toute seule. */
+  var CLE_PAGE_CLAUDE = 'boite-mail-claude-page', claudeVu = null;
+  /* « Mettre à jour la boîte » (27.11.2026, Sévane : qu'une nouvelle version arrive sans tout refaire). Google ne laisse pas une copie
+     changer son propre code ; la page Origami, connectée à Google, le fait (« Continuer avec Google » : elle retrouve la boîte installée
+     et remplace seulement son code, même adresse, liaisons gardées). L'appli demande au moteur où il en est (infosBoite : moteur 37 et
+     plus) et propose le bouton quand il est plus ancien que DERNIER_MOTEUR (la version publiée sur la boîte compagnie et le modèle). */
+  var DERNIER_MOTEUR = 39, versions = {};
+  // Numéro du moteur d'une boîte (0 : trop ancien pour le dire, ou muet), demandé une fois puis gardé.
+  var numerosMoteur = {}; // à part de « versions » (qui porte aussi la sonde de « Mettre à jour la boîte »)
+  function versionMoteur(c) {
+    var v = versions[c.id]; if (v && v.n >= 39) return Promise.resolve(v.n); // plus ancien : redemandé (la boîte a pu être mise à jour)
+    if (numerosMoteur[c.id]) return Promise.resolve(numerosMoteur[c.id]);
+    return porte(c, 'infosBoite', []).then(function (r) { var n = Number(r && r.moteur) || 37; if (n >= 39) numerosMoteur[c.id] = n; return n; }, function () { return 0; });
+  }
+  function htmlMaj(c) {
+    var v = versions[c.id];
+    if (!v) { versions[c.id] = { attente: true }; porte(c, 'infosBoite', []).then(function (r) { versions[c.id] = { n: Number(r && r.moteur) || 37, corbeille: !!(r && r.classeur && r.classeur.corbeille) }; },
+      function (e) { var m = String(e && e.message || e); versions[c.id] = ancienMoteur(m) ? { n: 0 } : { muet: m }; })
+      .then(function () {
+        // Seule une boîte installée par la page Origami peut être remise à jour par elle (sinon la page en crée une deuxième). Elle porte
+        // « origami.premier » : sans secret, il répond « Ce lien ne vaut pas… » (rien n'est changé) ; une copie faite à la main ne le connaît pas.
+        var v2 = versions[c.id]; if (!v2 || v2.muet || (v2.n && v2.n >= DERNIER_MOTEUR)) return;
+        return porte(c, 'origami.premier', []).then(function () { v2.main = true; }, function (e) { v2.parOrigami = /ne vaut pas pour cette Boîte mail|déjà reliée avec ce lien/.test(String(e && e.message || e)); v2.main = !v2.parOrigami; });
+      })
+      .then(function () { if (vue === 'comptes') dessinerComptes(); }); return ''; }
+    if (v.attente) return '';
+    if (v.muet) return '<span class="avert" style="flex-basis:100%;font-size:13px">Cette boîte ne répond pas : ' + esc(v.muet.replace(/[.\s]+$/, '')) + '.</span>';
+    if (v.corbeille) return '<span class="avert" style="flex-basis:100%;font-size:13px">Son classeur est dans la corbeille de Drive : restaurez-le, sinon la boîte s\'arrêtera.</span>';
+    if (v.n && v.n >= DERNIER_MOTEUR) return '<span class="doux" style="align-self:center;font-size:13px">Boîte à jour</span>';
+    if (!v.parOrigami) return v.main ? '<span class="doux" style="flex-basis:100%;font-size:13px">Moteur plus ancien. Cette boîte a été copiée à la main : elle ne peut pas se mettre à jour d\'ici. Elle marche telle quelle ; pour une boîte qui se met à jour, réinstallez-la par « Ajouter un compte › Continuer avec Google » (ses contacts et modèles ne suivent pas).</span>' : '';
+    return '<button type="button" class="cp-maj prim" title="Par Origami, connecté à Google : seul le code de la boîte change, même adresse.">Mettre à jour la boîte</button>';
+  }
+  function mettreAJour(c) {
+    ouvrirDehors(ORIGAMI_GOOGLE + (c.email ? '&email=' + encodeURIComponent(c.email) : ''));
+    delete versions[c.id];
+    dire('Origami s\'ouvre dans le navigateur : connectez-vous avec ' + (c.email || 'ce compte') + '. Il remplace seulement le code de la boîte ; elle revient ici toute seule.');
+  }
+  function pageClaude() { try { return localStorage.getItem(CLE_PAGE_CLAUDE) || ''; } catch (e) { return ''; } }
+  function pageClaudeOk(p) { return /^https:\/\/boite-mail-relais\.boite-mail-relais\.workers\.dev\/boites\/[A-Za-z0-9_-]{32,128}$/.test(String(p || '')); }
+  function ancienMoteur(m) { return /Fonction inconnue/.test(String(m || '')); }
+  function htmlClaude(c) {
+    if (!claudeVu || claudeVu.id !== c.id) return '';
+    var v = claudeVu, p = pageClaude();
+    return '<div class="desinst"><b>Connecteur Claude</b>' +
+      '<p class="doux">Claude pourra lire et tenir cette boîte (il demande toujours votre accord avant d\'envoyer). Si une ancienne copie de cette boîte était reliée, elle est remplacée.</p>' +
+      '<label class="doux" style="display:block;margin:6px 0 4px">Adresse de la page de votre connecteur' + (p ? ' (gardée sur ce Mac)' : '') + '</label>' +
+      '<input type="text" data-claude="page" value="' + esc(p) + '" placeholder="https://boite-mail-relais…/boites/…" autocomplete="off" spellcheck="false">' +
+      '<p class="doux" style="margin:4px 0 0">Vous la trouvez en ouvrant la page de votre connecteur : c\'est l\'adresse dans la barre du navigateur.</p>' +
+      (v.message ? '<p class="' + (v.erreur ? 'avert' : 'doux') + '" role="status" style="margin:8px 0 0">' + esc(v.message) + '</p>' : '') +
+      '<div class="actions" style="margin-top:8px"><button type="button" class="prim" data-claude="relier"' + (v.encours ? ' disabled' : '') + '>' + (v.encours ? 'Liaison…' : 'Relier cette boîte à Claude') + '</button>' +
+      '<button type="button" data-claude="fermer">Fermer</button></div></div>';
+  }
+  /* ---------- Relier un autre appareil (30.11.2026, Sévane : « comme Connecter un autre appareil d'Origami », sans redemander le PIN) ----------
+     Ce Mac, déjà relié, demande au moteur un code neuf (relierAutreAppareil, moteur 43) : un nouvel appareil dans la liste des appareils
+     de la boîte, noté au journal. Le code se colle sur l'autre appareil (« Ajouter un compte › Relier avec ce code ») ou s'ouvre comme
+     lien boitemail://relier. Il n'est montré qu'ici, jamais gardé ni envoyé ailleurs. */
+  var autreVu = null;
+  function htmlAutre(c) {
+    if (!autreVu || autreVu.id !== c.id) return '';
+    var v = autreVu;
+    if (v.code) return '<div class="desinst"><b>Code pour l\'autre appareil</b>' +
+      '<p class="doux">Sur l\'autre appareil, ouvrez l\'appli Boîte mail, puis « Ajouter un compte » et collez ce code dans « Relier avec ce code ». Il ouvre la boîte ' + esc(v.email || nomCourt(c)) + ' sans code PIN : ne le donnez à personne d\'autre. Pour le couper, déconnectez « ' + esc(v.nom) + ' » dans la liste des appareils de la boîte.</p>' +
+      '<textarea data-autre="code" readonly spellcheck="false" style="width:100%;box-sizing:border-box;min-height:76px;font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere">' + esc(v.code) + '</textarea>' +
+      (v.message ? '<p class="doux" role="status" style="margin:6px 0 0">' + esc(v.message) + '</p>' : '') +
+      '<div class="actions" style="margin-top:8px"><button type="button" class="prim" data-autre="copier">Copier le code</button><button type="button" data-autre="fermer">Fermer</button></div></div>';
+    return '<div class="desinst"><b>Relier un autre appareil</b>' +
+      '<p class="doux">Crée un code pour ouvrir cette boîte sur un autre ordinateur ou un téléphone, sans repasser par le classeur.</p>' +
+      '<label class="doux" style="display:block;margin:6px 0 4px">Nom de l\'autre appareil (facultatif)</label>' +
+      '<input type="text" data-autre="nom" maxlength="40" placeholder="Par exemple : Téléphone, Mac du bureau" autocomplete="off">' +
+      (v.message ? '<p class="' + (v.erreur ? 'avert' : 'doux') + '" role="status" style="margin:8px 0 0">' + esc(v.message) + '</p>' : '') +
+      '<div class="actions" style="margin-top:8px"><button type="button" class="prim" data-autre="creer"' + (v.encours ? ' disabled' : '') + '>' + (v.encours ? 'Création…' : 'Créer le code') + '</button>' +
+      '<button type="button" data-autre="fermer">Fermer</button></div></div>';
+  }
+  function creerCodeAutre(c, nom) {
+    autreVu = { id: c.id, encours: true }; dessinerComptes();
+    porte(c, 'relierAutreAppareil', [nom]).then(function (r) {
+      if (!r || !r.ok || !r.code) throw new Error((r && r.message) || 'pas de code rendu');
+      autreVu = { id: c.id, code: 'boitemail://relier?c=' + r.code, email: r.email || c.email, nom: r.nom || nom };
+    }, function (e) { throw e; }).then(null, function (e) {
+      var m = String(e && e.message || e);
+      autreVu = { id: c.id, erreur: true, message: /inconnue|non autoris|pas permise/i.test(m) ? 'Cette boîte a un moteur trop ancien : il faut d\'abord la mettre à jour (moteur 43 ou plus).' : 'Pas pu créer le code : ' + m.replace(/[.\s]+$/, '') + '.' };
+    }).then(function () { if (vue === 'comptes') dessinerComptes(); });
+  }
+  function copierCodeAutre(l) {
+    var t = l.querySelector('[data-autre="code"]'); if (!t) return;
+    var fini = function () { if (autreVu) autreVu.message = 'Code copié.'; dessinerComptes(); };
+    var aLaMain = function () { t.select(); try { document.execCommand('copy'); } catch (e) { /* rien */ } fini(); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(fini, aLaMain); else aLaMain(); } catch (e) { /* le code reste affiché */ }
+  }
+  function relierClaude(c, page, seul) {
+    page = String(page || '').replace(/\s+/g, '').replace(/\/+$/, '');
+    if (page && !pageClaudeOk(page)) { if (!seul) { claudeVu = { id: c.id, erreur: true, message: 'Ce n\'est pas l\'adresse de la page d\'un connecteur : elle commence par https://boite-mail-relais.boite-mail-relais.workers.dev/boites/.' }; dessinerComptes(); } return Promise.resolve(false); }
+    if (!seul) { claudeVu = { id: c.id, encours: true }; dessinerComptes(); }
+    return porte(c, 'brancherClaude', [page]).then(function (r) {
+      if (page) { try { localStorage.setItem(CLE_PAGE_CLAUDE, page); } catch (e) { /* sans mémoire */ } }
+      var m = (c.email || nomCourt(c)) + ' : ' + String((r && r.message) || 'reliée au connecteur Claude.');
+      if (seul) dire(m); else { claudeVu = { id: c.id, message: m }; dessinerComptes(); }
+      return true;
+    }, function (e) {
+      var m = String(e && e.message || e);
+      if (ancienMoteur(m)) m = 'Le moteur de cette boîte est plus ancien (avant le 27.11) : reliez-la par son classeur, menu « Boîte mail » › « Connecteur Claude : créer le code », puis collez le code dans la page du connecteur.';
+      else if (/SANS_PAGE/.test(m)) m = 'Collez d\'abord l\'adresse de la page de votre connecteur.';
+      if (seul) { if (!ancienMoteur(String(e && e.message || e))) dire('Connecteur Claude : ' + m); }
+      else { claudeVu = { id: c.id, erreur: true, message: m }; dessinerComptes(); }
+      return false;
+    });
+  }
+  function ouvrirClasseur(c) {
+    var compte = c.email ? 'authuser=' + encodeURIComponent(c.email) : '';
+    var chercher = function () { ouvrirDehors('https://drive.google.com/drive/search?q=' + encodeURIComponent('Boîte mail') + (compte ? '&' + compte : '')); };
+    dire('Recherche du classeur…');
+    porte(c, 'infosBoite', []).then(function (r) {
+      var u = r && r.classeur && String(r.classeur.url || '');
+      if (!/^https:\/\/docs\.google\.com\//.test(u)) { chercher(); return; }
+      if (r.classeur.corbeille) dire('Ce classeur est dans la corbeille de Google Drive : la boîte ne marchera plus s\'il y reste. Restaurez-le (Drive › Corbeille › Restaurer) ou réinstallez la boîte.');
+      ouvrirDehors(u + (compte ? (u.indexOf('?') < 0 ? '?' : '&') + compte : ''));
+    }, function (e) {
+      var m = String(e && e.message || e);
+      if (ancienMoteur(m)) { chercher(); return; }
+      dire('La boîte ne répond pas (' + m.replace(/[.\s]+$/, '') + ') : recherche du classeur dans Drive.'); chercher();
+    });
+  }
+  var desinst = null, desinstFin = null;
+  function oublierCompte(c) {
+    var id = c.id;
+    comptes = comptes.filter(function (x) { return x.id !== id; });
+    copieEcrire('boite|' + id, null); gardeOublierCompte(id); ecranOublier(id); notifOublier(id); delete reperes[id]; garderToutes();
+    if (cadres[id]) { cadres[id].remove(); delete cadres[id]; delete sources[id]; }
+    delete demarre[id]; delete affiches[id]; delete aDire[id]; delete recus[id]; delete infos[id]; delete apercus[id]; garderInfos();
+    garderComptes(); dessinerComptes(); dessinerNav();
+  }
+  function htmlDesinst(c) {
+    if (!desinst || desinst.id !== c.id) return '';
+    var qui = esc(c.email || nomCourt(c));
+    if (desinst.etape === 'oublier') return '<div class="desinst"><p><b>Origami a été retiré du compte ' + qui + '.</b> Retirer aussi cette boîte de l\'appli Boîte mail ?</p>' +
+      '<div class="actions"><button type="button" class="danger" data-desinst="oublier">Retirer de cette appli</button><button type="button" data-desinst="annuler">Garder</button></div></div>';
+    if (desinst.etape === 'encours') return '<div class="desinst" role="status">Désinstallation de la Boîte mail de ' + qui + '…</div>';
+    if (desinst.etape === 'ancien') return '<div class="desinst"><p>Le moteur de cette boîte ne sait pas encore se désinstaller' + (desinst.detail ? ' (' + esc(desinst.detail) + ')' : '') + '. ' +
+      'Il reste deux gestes : « Retirer seulement » ici, puis mettre son classeur à la corbeille (par Google ou à la main).</p>' +
+      '<div class="actions"><button type="button" data-desinst="seulement">Retirer seulement</button><button type="button" data-desinst="annuler">Annuler</button></div></div>';
+    return '<div class="desinst"><p><b>Désinstaller la Boîte mail de ' + qui + ' ?</b></p>' +
+      '<p>Son moteur s\'arrête (envois programmés, campagnes, relances), ses réglages et ses codes sont effacés, et son classeur (modèles, campagnes, carnet d\'adresses) part à la corbeille du Drive, où il reste 30 jours. Puis elle est retirée de cette appli. Les mails de Gmail ne sont pas touchés.</p>' +
+      '<label><input type="checkbox" data-desinst="case"> Je veux désinstaller la Boîte mail de ce compte.</label>' +
+      '<div class="actions"><button type="button" class="danger" data-desinst="go" disabled>Désinstaller</button><button type="button" data-desinst="annuler">Annuler</button></div></div>';
+  }
+  function htmlDesinstFin() {
+    if (!desinstFin) return '';
+    var f = desinstFin, h = '<div id="desinst-fin" role="status">' + (f.ancien ? '<p><b>' + esc(f.email || f.nom) + ' est retirée de cette appli.</b> Son moteur, plus ancien, n\'a pas pu être arrêté d\'ici : il s\'arrête quand son classeur part à la corbeille puis est vidé.</p>' : '<p><b>Boîte mail désinstallée de ' + esc(f.email || f.nom) + '.</b> ' +
+      (f.declencheurs ? 'Moteur arrêté (' + f.declencheurs + ' tâche' + (f.declencheurs > 1 ? 's' : '') + ' en attente supprimée' + (f.declencheurs > 1 ? 's' : '') + '), ' : 'Moteur arrêté, ') + 'réglages et codes effacés, boîte retirée de cette appli.</p>');
+    if (f.jete) h += '<p>Son classeur est à la corbeille du Drive (30 jours pour changer d\'avis).</p>';
+    else h += '<p><b>Dernier geste :</b> mettre son classeur' + (f.classeur ? ' « ' + esc(f.classeur) + ' »' : '') + ' à la corbeille. Google ne laisse pas la boîte le faire elle-même. ' +
+      'Le plus simple : « Avec Google », la page Origami s\'en charge et arrête aussi sa publication. Sinon, ouvrez le classeur, puis Fichier › Placer dans la corbeille.</p>' +
+      '<div class="actions"><button type="button" data-fin="google">Avec Google</button><button type="button" data-fin="classeur">Ouvrir le classeur</button><button type="button" data-fin="fermer">Terminé</button></div>';
+    if (f.jete) h += '<div class="actions"><button type="button" data-fin="fermer">Terminé</button></div>';
+    return h + '</div>';
+  }
+  function desinstaller(c) {
+    desinst = { id: c.id, etape: 'encours' }; dessinerComptes();
+    var fin = function (r) {
+      desinst = null;
+      desinstFin = { email: (r && r.compte) || c.email || '', nom: nomCourt(c), declencheurs: (r && r.declencheurs) || 0, jete: !!(r && r.jete), url: r && r.classeur ? r.classeur.url : '', classeur: r && r.classeur ? r.classeur.nom : '' };
+      oublierCompte(c);
+    };
+    porte(c, 'desinstallerBoite', ['DESINSTALLER']).then(fin, function (er) {
+      var m = String(er && er.message || er);
+      if (/DESINSTALLE/.test(m)) return fin(null); // déjà fait (autre appareil)
+      if (/Fonction inconnue|desinstallerBoite/.test(m)) { desinst = { id: c.id, etape: 'ancien', detail: 'moteur à mettre à jour' }; dessinerComptes(); return; }
+      if (/référence/.test(m)) { desinst = null; dessinerComptes(); dire(m.replace(/^Error:\s*/, '')); return; }
+      desinst = { id: c.id, etape: 'ancien', detail: m.replace(/^Error:\s*/, '').slice(0, 120) }; dessinerComptes();
+    });
+  }
+
+  /* ---------- Liens boitemail://relier?c=… ---------- */
+  /* ---------- Liens boitemail://ecrire?…, boitemail://conversation?… et boitemail://brouillon?… (18.11.2026) ----------
+     Une autre appli (Origami : Spectacle, Prospection, Agenda) ouvre la Boîte mail sur un geste précis. Champs, tous facultatifs :
+     ecrire : boite (adresse du compte), a, cc, objet, spectacle, lieu, mode (nouveau | relancer), conversation (id du fil Gmail),
+              modele (nom), pieces (noms des documents séparés par « | »), appel (ligne de la candidature) ;
+     conversation : boite, id ; brouillon : boite, conversation (id du fil du brouillon). boite = adresse du compte, ou « diffusion »
+     (la boîte qui porte les spectacles). Jamais de texte de mail ni de jeton dans l'adresse ; ce que la boîte ne connaît pas est ignoré. */
+  function champsLien(u) {
+    var r = {}, q = String(u).split('#')[0].split('?')[1] || '';
+    q.split('&').forEach(function (p) { if (!p) return; var i = p.indexOf('='), k = i < 0 ? p : p.slice(0, i), v = i < 0 ? '' : p.slice(i + 1);
+      try { r[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' ')).slice(0, 1200); } catch (e) { /* champ illisible : ignoré */ } });
+    return r;
+  }
+  // « boite=diffusion » : la boîte qui porte les spectacles (chaque écran dit combien il en a ; gardé d'une ouverture à l'autre)
+  var spectacles = {}; try { spectacles = JSON.parse(localStorage.getItem('boite-mail-spectacles') || '{}') || {}; } catch (e) { spectacles = {}; }
+  function compteDuLien(adresse) {
+    var e = String(adresse || '').trim().toLowerCase();
+    if (e === 'diffusion') {
+      var d = comptes.filter(function (x) { return spectacles[x.id] > 0; }).sort(function (x, y) { return spectacles[y.id] - spectacles[x.id]; })[0];
+      return d || comptes.filter(function (x) { return x.id === vue; })[0] || comptes[0] || null;
+    }
+    var c = e ? comptes.filter(function (x) { return String(x.email || '').toLowerCase() === e; })[0] : null;
+    // Adresse demandée mais pas reliée (26.11) : ne JAMAIS retomber sur une autre boîte (on écrirait depuis le mauvais compte).
+    if (!c && e) { dire('La boîte ' + e + ' n\'est pas reliée à cette appli. Ajoutez-la (menu ＋ Ajouter un compte), puis recommencez.'); return false; }
+    return c || comptes.filter(function (x) { return x.id === vue; })[0] || comptes[0] || null;
+  }
+  function demandeDehors(u) {
+    // boitemail://ouvrir : seulement mettre l'appli devant (bouton « Ouvrir » d'une autre appli), sans rien changer ni rien dire
+    if (/^boitemail:\/\/ouvrir\b/i.test(String(u))) { try { if (T && T.window && T.window.getCurrentWindow) { var w0 = T.window.getCurrentWindow(); w0.show(); if (w0.unminimize) w0.unminimize(); w0.setFocus(); } } catch (e) { /* déjà visible */ } return true; }
+    // boitemail://oublier?email=<adresse> (26.11, Origami après « Retirer Origami de ce compte ») : propose de retirer ce compte de l'appli.
+    if (/^boitemail:\/\/oublier\b/i.test(String(u))) {
+      if (FEN) return true;
+      var em = String(champsLien(u).email || '').trim().toLowerCase(), co = em ? comptes.filter(function (x) { return String(x.email || '').toLowerCase() === em; })[0] : null;
+      if (!co) { dire(em ? 'La boîte ' + em + ' n\'est pas dans cette appli : rien à retirer.' : 'Adresse manquante : rien retiré.'); return true; }
+      desinst = { id: co.id, etape: 'oublier' }; montrer('comptes');
+      try { var cart = $('comptes').querySelector('.compte[data-id="' + co.id + '"]'); if (cart) cart.scrollIntoView({ block: 'center' }); } catch (e) { /* rien */ }
+      return true;
+    }
+    if (/^boitemail:\/\/joindre\b/i.test(String(u))) { // le PDF attendu par une fenêtre d'écriture (jeton « attente ») : déposé pour elle
+      var j = champsLien(u); if (!/^[0-9A-Za-z_-]{6,40}$/.test(j.attente || '')) return true;
+      var dep = { jeton: j.attente, t: Date.now(), encore: j.encore === '1', echec: j.echec === '1', raison: String(j.raison || '').slice(0, 200), fichier: /^[0-9A-Za-z_-]{10,80}$/.test(j.fichier || '') ? j.fichier : '', nom: String(j.nom || '').slice(0, 150) };
+      if (!dep.echec && !dep.fichier) { dep.echec = true; dep.raison = 'fichier illisible'; }
+      try { var lj = lireJoindre(); lj.push(dep); localStorage.setItem(CLE_JOINDRE, JSON.stringify(lj.slice(-30))); } catch (e) { dire('Mémoire de l\'appli pleine : la pièce jointe n\'a pas pu être passée.'); }
+      return true;
+    }
+    var m = /^boitemail:\/\/(ecrire|conversation|brouillon)\b/i.exec(String(u)); if (!m) return false;
+    var p = champsLien(u), c = compteDuLien(p.boite);
+    if (c === false) { try { if (T && T.window && T.window.getCurrentWindow) { var w1 = T.window.getCurrentWindow(); w1.show(); if (w1.unminimize) w1.unminimize(); w1.setFocus(); } } catch (e) { /* déjà visible */ } montrer('ajouter'); return true; }
+    var texte = String(p.texte || '').slice(0, 1000), attente = /^[0-9A-Za-z_-]{6,40}$/.test(p.attente || '') ? p.attente : '';
+    /* 28.11 (Sévane : depuis la Compta, « seulement la fenêtre écrire, pas le reste, et quand on envoie, la fenêtre se ferme ») :
+       boitemail://brouillon?…&fenetre=seule ouvre le brouillon (pièces jointes comprises) dans la fenêtre d'écriture seule. Il faut
+       l'écran du moteur 39 (message « brouillonSeul ») : une boîte plus ancienne l'ouvre dans la grande fenêtre, comme avant. */
+    var idSeul = m[1].toLowerCase() === 'brouillon' && p.fenetre === 'seule' && c && fenetresPossibles() ? String(p.conversation || p.id || '') : '';
+    if (idSeul && /^[0-9A-Za-z_-]{6,40}$/.test(idSeul) && !demandeDehors.repli) {
+      var cS = c;
+      versionMoteur(cS).then(function (n) {
+        if (n >= 39) return ouvrirFenetreEcrire(cS.id, null, { brouillon: idSeul });
+        demandeDehors.repli = true; try { demandeDehors(String(u).replace(/([?&])fenetre=seule(&|$)/, '$1').replace(/[?&]$/, '')); } finally { demandeDehors.repli = false; }
+      });
+      return true;
+    }
+    if (m[1].toLowerCase() === 'ecrire' && p.fenetre === 'seule' && c && fenetresPossibles()) { // seulement la fenêtre d'écriture : la grande fenêtre ne bouge pas
+      ouvrirFenetreEcrire(c.id, null, { a: p.a || '', cc: p.cc || '', cci: p.cci || '', objet: p.objet || '', texte: texte, attente: attente });
+      return true;
+    }
+    try { if (T && T.window && T.window.getCurrentWindow) { var w = T.window.getCurrentWindow(); w.show(); if (w.unminimize) w.unminimize(); w.setFocus(); } } catch (e) { /* déjà visible */ }
+    if (!c) { dire('Reliez d\'abord une boîte mail à cette appli.'); return true; }
+    if (vue !== c.id) montrer(c.id);
+    if (m[1].toLowerCase() !== 'ecrire') { // conversation, ou brouillon (ouvert par sa conversation : champ « conversation », sinon « id »)
+      if (m[1].toLowerCase() === 'brouillon' && p.conversation) p.id = p.conversation;
+      if (!/^[0-9A-Za-z_-]{6,40}$/.test(p.id || '')) { dire('Conversation introuvable (identifiant illisible).'); return true; }
+      direBientot(c.id, { boiteMail: m[1].toLowerCase() === 'brouillon' ? 'ouvrirBrouillon' : 'ouvrirFil', id: p.id });
+    } else {
+      direBientot(c.id, { boiteMail: 'demandeEcrire', texte: texte, a: p.a || '', cc: p.cc || '', objet: p.objet || '', spectacle: p.spectacle || '', lieu: p.lieu || '',
+        mode: p.mode === 'relancer' ? 'relancer' : 'nouveau', conversation: /^[0-9A-Za-z_-]{6,40}$/.test(p.conversation || '') ? p.conversation : '',
+        modele: p.modele || '', pieces: String(p.pieces || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 20), appel: /^\d{1,6}$/.test(p.appel || '') ? Number(p.appel) : 0 });
+    }
+    return true;
+  }
+  window.__demandeDehors = demandeDehors; // pour les essais
+  window.__cale = cale; window.__montrer = montrer; // pour les essais
+  function liens(urls) { (urls || []).forEach(function (u) { if (/^boitemail:\/\/relier/i.test(String(u))) relier(String(u)); else demandeDehors(u); }); }
+  if (!FEN) try {
+    if (T && T.core) T.core.invoke('plugin:deep-link|get_current').then(liens, function () { /* aucun */ });
+    if (T && T.event) T.event.listen('deep-link://new-url', function (ev) { liens(ev.payload); });
+  } catch (e) { /* pas dans l'appli */ }
+  // Essai dans un navigateur : #relier=<code>
+  if (!FEN && /^#(ecrire|conversation|brouillon)\?/.test(location.hash)) { (function (l) { history.replaceState(null, '', location.pathname); setTimeout(function () { demandeDehors(l); }, 0); })('boitemail://' + location.hash.slice(1)); }
+  if (!FEN && /^#relier=/.test(location.hash)) { relier(location.hash.slice(8)); history.replaceState(null, '', location.pathname); }
+
+  if (FEN) { if (fenDonnees && comptes.some(function (c) { return c.id === fenDonnees.compte; })) montrer(fenDonnees.compte); else fermerCetteFenetre(); }
+  else montrer(vue || (comptes.length > 1 ? 'toutes' : (comptes[0] ? comptes[0].id : 'ajouter')));
+})();
+</script>
+</body>
+</html>
