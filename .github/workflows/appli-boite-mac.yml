@@ -1,5 +1,7 @@
 # Fabrique l'appli Boîte mail pour Mac (coquille Tauri du dossier appli-boite/) et la publie comme « version » GitHub à télécharger.
 # La coquille ne contient aucune boîte : chaque compte relié montre l'écran de son propre moteur, avec son jeton d'appareil.
+# PIÈGE : ne rien pousser d'autre sur la branche tant que la version n'est pas publiée. GitHub refuse (403 « Resource not accessible by
+# integration ») de publier un commit qui n'est plus en tête d'une branche quand ses fichiers .github/workflows diffèrent de ceux de main.
 name: Appli Boîte mail Mac
 
 on:

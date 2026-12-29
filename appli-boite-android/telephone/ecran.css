@@ -21,7 +21,7 @@ html.telephone #msg-grille { padding: 0; margin: 0; gap: 0; }
 html.telephone .msg-colonne { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 0 88px !important; margin: 0 !important; background: transparent !important; }
 
 /* Recherche : une pastille ronde avec le bouton ☰ des dossiers dedans */
-html.telephone .msg-colonne > .barre { position: relative; display: flex; align-items: center; gap: 0; margin: 8px 10px 4px; padding: 0; background: var(--carte2); border-radius: 28px; }
+html.telephone .msg-colonne > .barre { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 0; margin: 8px 10px 4px; padding: 0; background: var(--carte2); border-radius: 28px; }
 html.telephone #msg-ouvrir-dossiers { display: inline-flex !important; align-items: center; justify-content: center; flex: 0 0 auto; width: 46px; height: 46px; padding: 0; border: 0; background: transparent; font-size: 0; color: var(--texte); box-shadow: none; }
 html.telephone #msg-ouvrir-dossiers::before { content: "☰"; font-size: 20px; line-height: 1; }
 html.telephone #msg-recherche { flex: 1 1 auto; min-width: 0; height: 46px; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 16px; padding: 0 14px 0 2px; border-radius: 28px; }
@@ -348,6 +348,10 @@ html.telephone #msg-grille:not(.detail) .msg-colonne { animation: tel-retour .18
 html.telephone .tel-pop { animation: tel-pop .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { html.telephone #msg-grille.detail #msg-fil, html.telephone #msg-grille:not(.detail) .msg-colonne, html.telephone .tel-pop, html.telephone #msg-fil article.tel-ouvre > :not(header) { animation: none; } }
 
+/* Réglages : un choix aux noms longs (« Mise en page ») passe sur deux lignes au lieu d'être coupé au bord de l'écran. */
+html.telephone #vue-parametres .segment { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
+html.telephone #vue-parametres .segment button { flex: 1 1 auto; }
+
 /* Rond du compte, dans la barre de recherche à droite. */
 html.telephone .msg-colonne > .barre .tel-compte { flex: 0 0 auto; width: 32px; height: 32px; margin: 0 8px 0 4px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; color: #fff; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
 html.telephone .msg-colonne > .barre .tel-compte img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -588,6 +592,8 @@ html.telephone #gm-onglets-mobile > button { flex: 1 1 0; height: 36px; border: 
 html.telephone #gm-onglets-mobile > button.actif { background: var(--carte, #fff) !important; color: var(--texte) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
 html.telephone #galerie-modeles .tete-liste { margin: 0 !important; padding: 0 !important; }
 html.telephone #galerie-modeles .tete-liste h2 { display: none; }
+/* « Résultats » (moteur 48) : seul dans la tête de la liste, il prenait toute la largeur, bord à bord. */
+html.telephone #galerie-modeles .tete-liste #p48-resultats { flex: 0 0 auto; margin: 0 18px 4px auto; }
 html.telephone #gm-nouveau, html.telephone #gm-nouveau-pied { position: fixed; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: auto !important; height: 56px; padding: 0 22px !important; border-radius: 18px !important; font-size: 15px; font-weight: 600; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); }
 html.telephone #galerie-modeles .liste-elements { margin: 0 !important; }
 html.telephone #galerie-modeles .liste-elements .element { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; margin: 0 !important; padding: 10px 16px !important; border: 0 !important; border-bottom: 1px solid var(--ligne) !important; border-radius: 0 !important; background: transparent !important; text-align: left; }

@@ -1,6 +1,8 @@
 # Fabrique l'appli Boîte mail pour Android (fichier .apk) à partir du code de l'appli Mac (dossier appli-boite/), sans le modifier :
 # appli-boite-android/preparer.mjs le copie dans un dossier de fabrication et y pose ce qui est propre au téléphone
 # (affichage téléphone, veille des nouveaux mails en arrière-plan, une mémoire par boîte). Publiée comme « version » GitHub.
+# PIÈGE : ne rien pousser d'autre sur la branche tant que la version n'est pas publiée. GitHub refuse (403 « Resource not accessible by
+# integration ») de publier un commit qui n'est plus en tête d'une branche quand ses fichiers .github/workflows diffèrent de ceux de main.
 name: Appli Boîte mail Android
 
 on:
