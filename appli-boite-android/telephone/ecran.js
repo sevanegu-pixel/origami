@@ -69,6 +69,11 @@
   function demarrer() {
     if (!pret()) return setTimeout(demarrer, 300);
     var pages = [], dedans = false, demande = 0;
+    /* 29.12.2026 : l'ancienne liste vue par Sévane le 27.12 (la deuxième page à la place de la première, 30 mails manquants au-dessus).
+       chargerFils dessine d'abord la page qu'il connaît, puis demande à Gmail « la page en cours ». Quand cette page était courte
+       (Gmail freiné, des mails manquants), le dessin appelait lui-même la page suivante : la page en cours n'était plus la même, et la
+       deuxième page était rangée sous le nom de la première, sur l'appareil aussi. Tout changement de page attend donc la fin de chargerFils. */
+    var enLecture = 0, suiteDue = false, debutDu = false;
     function cle() { return String(bx.dossier || '') + '|' + String(bx.libelle || '') + '|' + String(bx.recherche || '') + '|' + (bx.contactsSeuls ? 1 : 0); }
     function pareil(a, b) { return Number(a.debut) === Number(b.debut) && String(a.jeton || '') === String(b.jeton || ''); }
     function anciens() {
@@ -77,19 +82,27 @@
       var k = (bx.pile || []).length, out = [];
       if (bx.dossier === 'programmes' && !bx.libelle) { pages.length = 0; return out; }
       for (var i = 0; i < k; i++) {
-        var e = bx.pile[i], p = pages[i];
-        if (!(p && p.cle === cle() && pareil(p, e))) {
-          var c = null;
-          try { c = typeof cleListe === 'function' ? bx.cache[cleListe(e.jeton, e.debut)] : null; } catch (x) { c = null; }
-          p = pages[i] = c && c.fils && !c.attente ? { cle: cle(), debut: e.debut, jeton: e.jeton, fils: c.fils.slice() } : null;
-        }
+        var e = bx.pile[i], p = pages[i], c = null, la = !!(p && p.cle === cle() && pareil(p, e));
+        try { c = typeof cleListe === 'function' ? bx.cache[cleListe(e.jeton, e.debut)] : null; } catch (x) { c = null; }
+        if (!(c && c.fils && !c.attente && !autrePage(c, e.debut))) c = null;
+        // Relue dans Gmail depuis qu'elle a été montrée ici : son nouveau contenu remplace l'ancien.
+        if (!la || (c && c !== p.de)) p = pages[i] = c ? { cle: cle(), debut: e.debut, jeton: e.jeton, fils: c.fils.slice(), de: c } : (la ? p : null);
         if (p) out.push(p);
       }
       pages.length = k;
       return out;
     }
+    // Une page gardée qui n'est pas celle qu'on croit (rangée à tort avant le 29.12) : son rang, ou celui de la suivante, ne correspond pas.
+    function autrePage(r, debut) { debut = Number(debut) || 0; return Number(r.debut || 0) !== debut || (!!r.suite && Number(r.suite) !== debut + 30); }
+    function ecarterAutrePage() {
+      var cle = cleListe(), rang = (bx.pile || []).length, fausse = function (r) { return !!r && Array.isArray(r.fils) && autrePage(r, bx.debut); };
+      try { if (fausse(bx.cache[cle])) { delete bx.cache[cle]; delete window.__copieBoite().rep.listes[cle]; } } catch (e) { /* sans copie */ }
+      try { var G = window.__grandeCopie(), k = [bx.dossier, bx.libelle, bx.contactsSeuls ? 1 : 0].join('|') + '|#' + rang; if (!bx.recherche && G.pages[k] && fausse(G.pages[k].r)) delete G.pages[k]; } catch (e) { /* sans grande copie */ }
+      try { if (!rang && copieMails && copieMails.cle === cle && fausse(copieMails.r)) copieMails = null; } catch (e) { /* rien */ }
+    }
     var retour = 0;
     function depuisLeDebut() {
+      if (enLecture) { debutDu = true; return; }
       if (Date.now() - retour < 4000) return;          // jamais en boucle
       retour = Date.now(); pages.length = 0; demande = 0;
       bx.pile = []; bx.debut = 0; bx.jeton = '';
@@ -108,12 +121,16 @@
           var kk = (bx.pile || []).length;
           if (kk && demande !== kk && (window.scrollY || 0) < 400) { pages.length = 0; bx.pile = []; bx.debut = 0; bx.jeton = ''; }
         } catch (e) { /* comme avant */ }
-        var x = chargerAvantTel.apply(this, arguments);
-        try {
-          var c = bx.cache[cleListe()];
-          if (!(bx.pile || []).length && !bx.jeton && c && c.copie && Number(c.debut) > 0) { delete bx.cache[cleListe()]; bx.fils = []; document.getElementById('msg-liste').innerHTML = '<p class="doux" style="padding:14px">Lecture de Gmail…</p>'; }
-        } catch (e) { /* comme avant */ }
-        return x;
+        try { ecarterAutrePage(); } catch (e) { /* comme avant */ }
+        enLecture++;
+        try { return chargerAvantTel.apply(this, arguments); }
+        finally {
+          enLecture--;
+          if (!enLecture) {
+            if (debutDu) { debutDu = suiteDue = false; if ((bx.pile || []).length && anciens().length < bx.pile.length) depuisLeDebut(); }
+            else if (suiteDue) { suiteDue = false; try { suite(); } catch (e) { /* au prochain passage */ } }
+          }
+        }
       };
     }
     var dessinerAvant = dessinerFils, sansDessin = false, l = document.getElementById('msg-liste');
@@ -127,12 +144,29 @@
       vieux.forEach(function (p) { p.fils.forEach(function (f) { if (!vus[f.id]) { vus[f.id] = 1; tout.push(f); } }); });
       cur.forEach(function (f) { if (!vus[f.id]) { vus[f.id] = 1; tout.push(f); } });
       var k = (bx.pile || []).length;
-      pages[k] = { cle: cle(), debut: bx.debut, jeton: bx.jeton, fils: cur };
+      pages[k] = { cle: cle(), debut: bx.debut, jeton: bx.jeton, fils: cur, de: bx.cache[cleListe()] };
       if (demande && k >= demande) demande = 0;
       dedans = true; bx.fils = tout;
       try { return dessinerAvant.apply(this, arguments); }
       finally { bx.fils = cur; dedans = false; suite(); }
     };
+    // Première page courte : la suite est déjà affichée dessous quand la vraie première page arrive de Gmail. L'écran ne redessinait alors
+    // rien (« l'utilisateur est déjà ailleurs ») : le mail tout juste arrivé n'apparaissait qu'une minute plus tard.
+    if (typeof noterCopieMails === 'function') {
+      var noterAvantTel = noterCopieMails, redessin = 0;
+      noterCopieMails = function (cleLue) {
+        var x = noterAvantTel.apply(this, arguments);
+        try {
+          if ((bx.pile || []).length && cleLue !== cleListe() && bx.pile.some(function (e) { return cleListe(e.jeton, e.debut) === cleLue; })) {
+            clearTimeout(redessin);
+            redessin = setTimeout(function () {
+              if ((bx.pile || []).length && l.offsetParent && (window.scrollY || 0) < 400 && !l.querySelector('.conv.tel-glisse')) dessinerFils();
+            }, 0);
+          }
+        } catch (e) { /* au prochain passage */ }
+        return x;
+      };
+    }
     if (typeof actionBoite === 'function') {
       var actionAvant = actionBoite;
       actionBoite = function (action, param, ids) {
@@ -225,6 +259,7 @@
       }
     });
     function suite() {
+      if (enLecture) { suiteDue = true; return; }
       var s = document.getElementById('msg-suiv'), encore = !!(bx.suite && bx.fils && bx.fils.length);
       var lit = !!(demande && bx.charge);
       pied.classList.toggle('charge', lit);
@@ -1144,7 +1179,7 @@
    Même chemin que l'écran (chargerFils, chargerDossiers) ; si on avait descendu plusieurs pages, on repart de la première. */
 (function () {
   if (window.__telActualiser) return; window.__telActualiser = true;
-  var dernier = Date.now(), tic = Date.now();
+  var dernier = Date.now(), tic = Date.now(), trous = 0;
   function id(x) { return document.getElementById(x); }
   function pret() { return typeof chargerFils === 'function' && typeof bx === 'object' && bx && id('msg-liste'); }
   function listeVisible() { var l = id('msg-liste'), g = id('msg-grille'); return !!(l && l.offsetParent !== null && !(g && g.classList.contains('detail'))); }
@@ -1159,6 +1194,12 @@
     // Toujours la vraie première page : la réserve de cette liste est écartée quand on repart du début après avoir défilé.
     try { if (fort && bx.cache) { var c0 = bx.cache[cleListe()]; if (c0 && !c0.attente) c0.__le = 0; } } catch (e) { /* comme avant */ }
     dernier = Date.now();
+    // Page arrivée avec des trous (Gmail freiné : des mails n'ont pas pu être lus) : relue au passage suivant même si rien de neuf
+    // n'est arrivé, trois fois au plus ; sinon elle était resservie telle quelle, et les mails manquants le restaient.
+    try {
+      var ct = cleListe(), p1 = bx.cache[ct], courte = p1 && !p1.attente && p1.suite && p1.fils.length < 30 && !bx.contactsSeuls && bx.dossier !== 'brouillons';
+      if (!courte) trous = 0; else if (trous < 3) { trous++; delete window.__copieBoite().rep.listes[ct]; }
+    } catch (e) { /* comme avant */ }
     // Demandée à la main : la liste est vraiment relue dans Gmail, même si elle vient d'être préchargée.
     if (fort) { try { var cl = cleListe(); if (bx.cache && bx.cache[cl] && !bx.cache[cl].attente) bx.cache[cl].__le = 0; } catch (e) { /* comme avant */ } }
     try { chargerFils(); } catch (e) { return false; }

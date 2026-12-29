@@ -657,3 +657,6 @@ html.telephone #modale .modale-boite > header:has(.tel-mf-bouton) { gap: 2px; pa
 
 /* Relecture discrète de la liste : pas de trait bleu qui clignote en haut (Sévane, 2.12.2026). */
 html.telephone #msg-liste.rafraichit { box-shadow: none !important; }
+
+/* 29.12 : « Brouillon » en rouge clair quand l'écran est sombre (le rouge du moteur s'y lit mal). */
+html.telephone[data-theme="sombre"] .conv-brouillon { color: #f28b82; }

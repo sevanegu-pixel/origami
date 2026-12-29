@@ -1,7 +1,7 @@
 # Boîte mail pour Android
 
 L'appli Android est fabriquée à partir du code de l'appli Mac (`appli-boite/`), **sans le modifier** : le workflow
-`.github/workflows/appli-boite-android.yml` prend `appli-boite/` (branche `claude/boite-mac-34-179820867231856` = appli Mac 34 par défaut depuis le 29.12, sinon `main`),
+`.github/workflows/appli-boite-android.yml` prend `appli-boite/` du même commit (depuis le 29.12, les deux applis sont sur la même branche), ou d'une autre branche nommée au lancement à la main,
 puis `preparer.mjs` le copie dans un dossier de fabrication et y pose ce qui est propre au téléphone. Si un texte attendu du code Mac
 a changé, la fabrication s'arrête en le nommant (« RETOUCHE IMPOSSIBLE ») : adapter `preparer.mjs`.
 

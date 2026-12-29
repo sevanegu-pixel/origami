@@ -93,8 +93,9 @@ html.telephone #page-toutes .conv .tel-av { flex: none; width: 40px; height: 40p
 html.telephone #page-toutes .conv.cochee { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 html.telephone #page-toutes .conv.cochee .tel-av { background: var(--accent) !important; font-size: 0; }
 html.telephone #page-toutes .conv.cochee .tel-av::before { content: "✓"; font-size: 20px; }
-html.telephone #page-toutes .conv .haut { display: block; padding-right: 62px; }
-html.telephone #page-toutes .conv .qui { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.telephone #page-toutes .conv .haut { display: flex; align-items: baseline; gap: 6px; padding-right: 62px; }
+html.telephone #page-toutes .conv .qui { flex: 0 1 auto; min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.telephone #page-toutes .conv .brou { font-size: 13px; line-height: 1.3; }
 html.telephone #page-toutes .conv .quand { position: absolute; top: 13px; right: 14px; font-size: 12px; font-weight: 400; color: var(--doux); }
 html.telephone #page-toutes .conv .objet { font-size: 14px; line-height: 1.35; margin: 0; padding-right: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.telephone #page-toutes .conv .extrait { font-size: 14px; line-height: 1.35; margin: 0; padding-right: var(--tel-cpt, 96px); color: var(--doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

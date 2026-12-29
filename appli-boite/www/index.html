@@ -98,6 +98,8 @@
   .conv .haut { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
   .conv .qui { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .conv .cpt { font-size: 12px; color: var(--doux); white-space: nowrap; }
+  .conv .brou { flex: none; color: #c5221f; font-weight: 600; font-size: 12.5px; } /* 29.12 : un brouillon n'a plus l'air d'un mail envoyé (comme dans une boîte depuis le moteur 51) */
+  @media (prefers-color-scheme: dark) { .conv .brou { color: #f28b82; } }
   .conv .objet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #liste-toutes { zoom: var(--txt, 1); }
   .conv .extrait { color: var(--doux); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -726,7 +728,7 @@
     try {
       var o = JSON.parse(texte || 'null'), m = o && o.mails; if (!m) return r;
       var dossierDe = function (cle) { var p = String(cle || '').split('|'); return p.length === 5 && !p[1] && !p[2] && !p[4] ? (p[0] === 'principale' ? 'reception' : p[0]) : ''; }; // ni libellé, ni recherche, ni page suivante
-      var poser = function (cle, x, le) { var d = dossierDe(cle); if (!d || !x || !Array.isArray(x.fils)) return; if (!r[d] || (le || 0) > r[d].le) r[d] = { fils: x.fils.slice(0, 40), le: le || 0 }; };
+      var poser = function (cle, x, le) { var d = dossierDe(cle); if (!d || !x || !Array.isArray(x.fils) || Number(x.debut) > 0 || Number(x.suite) > 30) return; if (!r[d] || (le || 0) > r[d].le) r[d] = { fils: x.fils.slice(0, 40), le: le || 0 }; };
       poser(m.cle, m.r, m.le);
       var l = (m.boite && m.boite.listes) || {};
       Object.keys(l).forEach(function (k) { poser(k, l[k] && l[k].r, l[k] && l[k].le); });
@@ -757,7 +759,7 @@
       var qui = (f.contacts || []).map(function (x) { return x.nom || x.cle; }).join(', ') || f.de || '—';
       return '<div class="conv' + (f.nonLu ? ' non-lu' : '') + (attendu && attendu.id === id && attendu.fil === f.id ? ' attendue' : '') + '" data-fil="' + esc(f.id) + '" role="button" tabindex="0">' +
         '<span class="bord" style="background:' + esc(c.couleur) + '"></span>' +
-        '<div style="min-width:0"><div class="haut"><span class="qui">' + esc(qui) + '</span></div>' +
+        '<div style="min-width:0"><div class="haut">' + marqueBrouillon(f, dos) + '<span class="qui">' + esc(qui) + '</span></div>' +
         '<div class="objet">' + esc(f.objet) + (f.nb > 1 ? ' <span class="doux">(' + f.nb + ')</span>' : '') + '</div>' +
         '<div class="extrait">' + esc(sansInvisibles(f.extrait)) + '</div></div>' +
         '<span class="quand">' + esc(quand(f.date)) + '</span></div>';
@@ -1001,7 +1003,7 @@
     return porte(c, 'nouveauxMails', [r.h || '']).then(function (x) {
       notifEtat[c.id] = 'ok';
       o = lireNotif(); var q = o[c.id] || {}; var avait = q.h; q.h = String(x && x.historyId || q.h || ''); o[c.id] = q; garderNotif(o);
-      if (avait && q.h && q.h !== avait) direBoite(c.id, { boiteMail: 'quoiDeNeuf' }); // la liste se relit tout de suite
+      if (avait && q.h && q.h !== avait) { direBoite(c.id, { boiteMail: 'quoiDeNeuf' }); toutesBientot(c.id); } // la liste se relit tout de suite
       if (!notifActive(c.id) || !avait || !x || !x.mails || !x.mails.length) return;
       var vus = q.vus || [], neufs = x.mails.filter(function (m) { return vus.indexOf(m.id) < 0; });
       q.vus = vus.concat(neufs.map(function (m) { return m.id; })).slice(-60); o[c.id] = q; garderNotif(o);
@@ -1185,16 +1187,43 @@
     return v.then(function (version) { return porte(c, 'changementsDepuis', [{ version: String(version || '0'), historyId: '' }]); })
       .then(function (x) { reperes[c.id] = { version: String((x && x.version) || '0'), historyId: String((x && x.historyId) || ''), le: Date.now() }; return reperes[c.id].historyId; });
   }
-  function chargerToutes(forcer) {
+  /* 29.12 : « Toutes les boîtes » à l'écran se relit dès que quelque chose a changé dans une boîte (vu toutes les 20 s), au lieu d'attendre
+     le tour de 2 minutes. Seule la boîte qui a changé est relue. Jamais pendant une recherche, ni pendant qu'on coche ou qu'on range des mails. */
+  function toutesBientot(id) {
+    if (id && reperes[id]) reperes[id].le = 0;
+    clearTimeout(toutesBientot.t);
+    if (vue !== 'toutes') return;
+    toutesBientot.t = setTimeout(function () {
+      if (!actionEnCours && !Object.keys(cochesToutes).length && !($('mots-toutes').value || '').trim()) return chargerToutes(false, true);
+      toutesBientot.t = setTimeout(function () { toutesBientot(''); }, 5000); // occupé : dès que ce sera fini
+    }, 300);
+  }
+  // La liste redessinée pendant qu'on la lit : ce qu'on regarde reste où il est, un mail arrivé au-dessus ne pousse pas la lecture.
+  function dessinerSansBouger() {
+    var z = $('liste-toutes'), s = z, avant = []; while (s && !(s.scrollTop > 60)) s = s.parentElement; // ce qui a défilé (rien quand on est en haut)
+    if (!s) return dessinerToutes();
+    var bord = Math.max(0, s.getBoundingClientRect().top);
+    Array.prototype.some.call(z.children, function (x) { var r = x.getBoundingClientRect(); if (x.dataset.fil && r.bottom > bord) avant.push([x.dataset.compte, x.dataset.fil, r.top]); return avant.length > 8; });
+    dessinerToutes();
+    avant.some(function (a) { // la première ligne encore là
+      var n = Array.prototype.filter.call(z.children, function (x) { return x.dataset.compte === a[0] && x.dataset.fil === a[1]; })[0]; if (!n) return false;
+      for (var i = 0; i < 4; i++) { var d = n.getBoundingClientRect().top - a[2]; if (Math.abs(d) < 1) break; s.scrollTop += d; } // en plusieurs fois : la taille du texte (zoom) change l'échelle
+      return true;
+    });
+  }
+  /* Chaque lecture a son numéro : une réponse partie avant un changement de dossier, une recherche ou un rangement n'est plus montrée,
+     et une réponse lente ne remplace jamais une plus récente. */
+  var tourToutes = 0, tourMin = 0, tourLu = {};
+  function chargerToutes(forcer, discret) {
     if (!toutesLues) { // premier passage : la copie de l'ordinateur d'abord
       toutesLues = true;
       return copieLire('toutes', function (t) {
         try { var o = JSON.parse(t || '{}'); if (o && o.toutes && typeof o.toutes === 'object') toutes = o.toutes; if (o && o.reperes && typeof o.reperes === 'object') { reperes = o.reperes; Object.keys(reperes).forEach(function (k) { reperes[k].le = 0; }); } } catch (e) { /* copie illisible : relue dans Gmail */ }
-        chargerToutes(forcer);
+        chargerToutes(forcer, discret);
       });
     }
-    forcer = forcer === true;
-    $('etat-toutes').textContent = 'Mise à jour…';
+    forcer = forcer === true; discret = discret === true;
+    var tour = ++tourToutes; if (!discret) { tourMin = tour; $('etat-toutes').textContent = 'Mise à jour…'; }
     var dos = choix.libelle ? 'reception' : (choix.dossier || 'reception'), nomDos = (DOSSIERS.filter(function (x) { return x[0] === dos; })[0] || DOSSIERS[0])[1];
     // Fenêtre étroite : le volet des dossiers est caché, le choix du dossier se fait ici.
     $('dos-toutes').innerHTML = DOSSIERS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === dos ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('');
@@ -1202,13 +1231,14 @@
     var req = { dossier: dos === 'reception' ? 'principale' : dos, libelle: '', recherche: mots, debut: 0, jeton: '', contactsSeuls: false, sansRemises: true };
     var titre = document.querySelector('#page-toutes h2'); if (titre) titre.textContent = 'Toutes les boîtes · ' + nomDos + (mots ? ' · « ' + mots + ' »' : '');
     var fini = 0, erreurs = [], garde = mots ? null : (toutes[dos] = toutes[dos] || {});
-    if (garde) { comptes.forEach(function (c) { if (garde[c.id] && !tout[c.id]) tout[c.id] = garde[c.id].fils || []; }); dessinerToutes(); }
-    var un = function () { fini++; dessinerToutes(); if (fini === comptes.length) $('etat-toutes').textContent = erreurs.length ? 'Pas à jour : ' + erreurs.join(' · ') : nomDos + ' de ' + comptes.length + ' comptes, du plus récent au plus ancien.'; };
+    var manquait = false;
+    if (garde) { comptes.forEach(function (c) { if (garde[c.id] && !tout[c.id]) { tout[c.id] = garde[c.id].fils || []; manquait = true; } }); if (!discret || manquait) dessinerSansBouger(); }
+    var un = function (lue) { fini++; if (tour < tourMin) return; if (!discret || lue) dessinerSansBouger(); if (fini === comptes.length) $('etat-toutes').textContent = erreurs.length ? 'Pas à jour : ' + erreurs.join(' · ') : nomDos + ' de ' + comptes.length + ' comptes, du plus récent au plus ancien.'; };
     comptes.forEach(function (c) {
-      var lire = function (h) { return porte(c, 'listeFils', [req]).then(function (r) { tout[c.id] = (r && r.fils) || []; if (garde && h) { garde[c.id] = { fils: tout[c.id].slice(0, 60), h: h }; garderToutes(); } }); };
+      var lire = function (h) { return porte(c, 'listeFils', [req]).then(function (r) { if (tour < tourMin || tour < (tourLu[c.id] || 0)) return false; tourLu[c.id] = tour; tout[c.id] = (r && r.fils) || []; if (garde && h) { garde[c.id] = { fils: tout[c.id].slice(0, 60), h: h, v: 35 }; garderToutes(); } return true; }); };
       if (forcer && reperes[c.id]) reperes[c.id].le = 0;
-      (mots ? lire('') : repereDe(c).then(function (h) { if (!forcer && h && garde[c.id] && garde[c.id].h === h) { tout[c.id] = garde[c.id].fils || []; return; } return lire(h); }, function () { return lire(''); }))
-        .then(null, function (e) { erreurs.push(nomCourt(c) + ' : ' + (e && e.message || e)); }).then(un);
+      (mots ? lire('') : repereDe(c).then(function (h) { if (!forcer && h && garde[c.id] && garde[c.id].h === h && garde[c.id].v === 35) { if (tour >= tourMin && tour >= (tourLu[c.id] || 0)) tout[c.id] = garde[c.id].fils || []; return false; } return lire(h); }, function () { return lire(''); }))
+        .then(null, function (e) { erreurs.push(nomCourt(c) + ' : ' + (e && e.message || e)); return false; }).then(un);
     });
   }
   /* Dates comme dans la liste de chaque boîte : « 07h59 » aujourd'hui, « 20 oct. » cette année, « 20.10.25 » avant. */
@@ -1221,8 +1251,11 @@
   }
   // Les pieds de page portent des caractères invisibles : sans eux, l'extrait ne commence plus par un blanc.
   function sansInvisibles(s) { return String(s == null ? '' : s).replace(/[\u200B-\u200F\u2060-\u2064\uFEFF\u00AD]/g, '').replace(/\s+/g, ' ').trim(); }
+  /* 29.12 (demande de Sévane) : une conversation qui a un brouillon le dit, en rouge, avant le nom ; sans cela « Moi → … » avait l'air d'un
+     mail envoyé. Le moteur (51 et suivants) dit lesquelles ; dans le dossier Brouillons, toutes en ont un. */
+  function marqueBrouillon(f, dos) { return (f && f.brouillon) || dos === 'brouillons' ? '<span class="brou">Brouillon</span>' : ''; }
   function dessinerToutes() {
-    var lignes = [];
+    var lignes = [], dosT = choix.libelle ? 'reception' : (choix.dossier || 'reception');
     comptes.forEach(function (c) { (tout[c.id] || []).forEach(function (f) { lignes.push({ c: c, f: f, t: Date.parse(String(f.date || '')) || 0 }); }); });
     lignes.sort(function (a, b) { return b.t - a.t; });
     var la = {}; lignes.forEach(function (l) { la[l.c.id + '|' + l.f.id] = 1; });
@@ -1233,7 +1266,7 @@
       return '<div class="conv' + (f.nonLu ? ' non-lu' : '') + (lecteur && lecteur.id === l.c.id && lecteur.fil === f.id ? ' ouverte' : '') + (cochesToutes[l.c.id + '|' + f.id] ? ' cochee' : '') + '" data-compte="' + esc(l.c.id) + '" data-fil="' + esc(f.id) + '" role="button" tabindex="0">' +
         '<span class="bord" style="background:' + esc(l.c.couleur) + '"></span>' +
         '<input type="checkbox" class="coche" aria-label="Cocher ce mail"' + (cochesToutes[l.c.id + '|' + f.id] ? ' checked' : '') + '>' +
-        '<div style="min-width:0"><div class="haut"><span class="qui">' + esc(qui) + '</span><span class="cpt">' + esc(nomCourt(l.c)) + '</span></div>' +
+        '<div style="min-width:0"><div class="haut">' + marqueBrouillon(f, dosT) + '<span class="qui">' + esc(qui) + '</span><span class="cpt">' + esc(nomCourt(l.c)) + '</span></div>' +
         '<div class="objet">' + esc(f.objet) + (f.nb > 1 ? ' <span class="doux">(' + f.nb + ')</span>' : '') + '</div>' +
         '<div class="extrait">' + esc(sansInvisibles(f.extrait)) + '</div></div>' +
         '<span class="quand">' + esc(quand(f.date)) + '</span></div>';

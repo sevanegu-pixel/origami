@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "Branche où prendre le code de l'appli Mac (appli-boite/)"
+        description: "Autre branche où prendre le code de l'appli Mac (vide : le dossier appli-boite/ de cette branche)"
         required: false
-        default: "claude/boite-mac-34-179820867231856"
+        default: ""
   push:
     paths:
       - "appli-boite-android/**"
@@ -22,15 +22,21 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      SOURCE: ${{ github.event.inputs.source || 'claude/boite-mac-34-179820867231856' }}
+      SOURCE: ${{ github.event.inputs.source }}
     steps:
       - uses: actions/checkout@v4
 
-      # Le code de l'appli Mac : la branche demandée, sinon main.
+      # Le code de l'appli Mac : celui de ce même commit (dossier appli-boite/), ou la branche demandée, sinon main.
       - name: Code de l'appli Mac
         run: |
           mkdir -p source
-          if git fetch --depth 1 origin "$SOURCE" && git cat-file -e FETCH_HEAD:appli-boite/www/index.html; then
+          if [ -z "$SOURCE" ] && [ -f appli-boite/www/index.html ]; then
+            echo "Code pris dans ce même commit"
+            git rev-parse HEAD | tee source/commit.txt
+            cp -R appli-boite source/
+            exit 0
+          fi
+          if [ -n "$SOURCE" ] && git fetch --depth 1 origin "$SOURCE" && git cat-file -e FETCH_HEAD:appli-boite/www/index.html; then
             echo "Code pris sur $SOURCE"
           else
             git fetch --depth 1 origin main
