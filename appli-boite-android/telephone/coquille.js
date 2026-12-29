@@ -100,8 +100,20 @@
         return { id: String(c.id), nom: nomCourt(c), url: String(c.url || ''), jeton: String(c.jeton || ''), actif: notifActive(c.id) };
       }) });
     };
+    /* Appli Mac 34 (25.12) : la fenêtre demande toutes les 20 s à chaque boîte ce qui est arrivé, et la liste se relit aussitôt
+       (« quoiDeNeuf »). Le téléphone en profite quand l'appli est ouverte ; les notifications restent à la veille d'Android
+       (même appli fermée), pour ne jamais annoncer deux fois le même mail. La veille est reconfigurée au plus toutes les 5 minutes. */
+    var notifTourMac = notifTour, telConfigureLe = 0;
+    notifMontrer = (function (vrai) {
+      return function (titre, texte) { return telEssai ? vrai(titre, texte) : Promise.resolve(false); };
+    })(notifMontrer);
+    var telEssai = false;
+    $('menu-roue').addEventListener('click', function (e) { if (e.target.closest('[data-notif-essai]')) { telEssai = true; setTimeout(function () { telEssai = false; }, 0); } }, true);
     notifTour = function () {
       if (FEN || !T || !T.core) return;
+      if (document.visibilityState === 'visible') { try { notifTourMac(); } catch (e) { /* tour suivant */ } }
+      if (Date.now() - telConfigureLe < 300000) return;
+      telConfigureLe = Date.now();
       var permis = telDemande ? Promise.resolve() : notifPermission();
       telDemande = true;
       permis.then(telConfigurer).then(function () { return T.core.invoke('plugin:boite-android|sonder'); }).then(function () {
@@ -109,7 +121,7 @@
       }, function (e) { if (window.console) console.warn('Veille des nouveaux mails : ' + (e && e.message || e)); });
     };
     $('menu-roue').addEventListener('change', function (e) { if (e.target.closest('[data-notif]')) telConfigurer(); });
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(notifTour, 1500); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { telConfigureLe = 0; setTimeout(notifTour, 1500); } });
   }
   /* 3. Bouton « retour » d'Android (appelé par le module Kotlin) : le menu de la roue se ferme, sinon l'écran visible
         revient à son écran précédent ; s'il n'en a plus, Android met l'appli de côté (rien n'est fermé ni perdu). */

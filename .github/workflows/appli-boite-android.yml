@@ -9,7 +9,7 @@ on:
       source:
         description: "Branche où prendre le code de l'appli Mac (appli-boite/)"
         required: false
-        default: "claude/project-thread-lsq98w"
+        default: "claude/boite-mac-34-179820867231856"
   push:
     paths:
       - "appli-boite-android/**"
@@ -22,7 +22,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      SOURCE: ${{ github.event.inputs.source || 'claude/project-thread-lsq98w' }}
+      SOURCE: ${{ github.event.inputs.source || 'claude/boite-mac-34-179820867231856' }}
     steps:
       - uses: actions/checkout@v4
 

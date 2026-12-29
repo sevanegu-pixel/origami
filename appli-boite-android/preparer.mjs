@@ -56,6 +56,13 @@ remplacer(HTML, "    if (!(T && T.webviewWindow && T.webviewWindow.WebviewWindow
   "    if (ANDROID || !(T && T.webviewWindow && T.webviewWindow.WebviewWindow)) { ouvrirDehors(u.replace('&dans=boite-mac', '')); return; }", 'Continuer avec Google : navigateur du téléphone');
 remplacer(HTML, "  function fermerFenetreGoogle() {\n", "  function fermerFenetreGoogle() {\n    if (ANDROID) return;\n", 'pas de fenêtre Google à fermer');
 remplacer(HTML, "  function fenetresPossibles() { return T ?", "  function fenetresPossibles() { if (ANDROID) return false; return T ?", 'pas de fenêtres séparées');
+// Appli Mac 34 : textes du réglage des notifications dits pour le téléphone (veille d'Android toutes les 15 min, appli fermée).
+remplacer(HTML, "<b id=\"notif-essai-dit\">Vérifié toutes les 20 s</b>",
+  "<b id=\"notif-essai-dit\">' + (ANDROID ? 'Appli ouverte : toutes les 20 s · fermée : toutes les 15 min' : 'Vérifié toutes les 20 s') + '</b>", 'notifications : rythme du téléphone');
+remplacer(HTML, "notifMontrer('Boîte mail', 'Les notifications des nouveaux mails arrivent bien sur ce Mac.')",
+  "notifMontrer('Boîte mail', ANDROID ? 'Les notifications des nouveaux mails arrivent bien sur ce téléphone.' : 'Les notifications des nouveaux mails arrivent bien sur ce Mac.')", 'notifications : essai sur le téléphone');
+remplacer(HTML, "'Envoyée : si rien ne s\\u2019affiche, Réglages Système › Notifications › Boîte mail' : 'Refusée par le Mac : Réglages Système › Notifications › Boîte mail'",
+  "(ANDROID ? 'Envoyée : si rien ne s\\u2019affiche, Paramètres du téléphone › Notifications › Boîte mail' : 'Envoyée : si rien ne s\\u2019affiche, Réglages Système › Notifications › Boîte mail') : (ANDROID ? 'Refusée par le téléphone : Paramètres › Notifications › Boîte mail' : 'Refusée par le Mac : Réglages Système › Notifications › Boîte mail')", 'notifications : réglages du téléphone');
 remplacer(HTML, "      f.src = 'boite://' + c.id.toLowerCase() + '/index.html?fenetre=boite&cadre=1';",
   "      f.src = adresseEcran(c) + '?fenetre=boite&cadre=1';", 'adresse de l\'écran gardé');
 remplacer(HTML, "    setTimeout(function () { rafraichirEcran(c); }, locaux[id] ? 8000 : 15000);",
