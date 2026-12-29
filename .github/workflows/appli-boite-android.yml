@@ -13,6 +13,7 @@ on:
   push:
     paths:
       - "appli-boite-android/**"
+      - "appli-boite/www/**" # l'APK est tirée de l'appli Mac : elle se refait avec elle
       - ".github/workflows/appli-boite-android.yml"
 
 permissions:
