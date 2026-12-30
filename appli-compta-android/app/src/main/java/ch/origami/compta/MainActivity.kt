@@ -37,9 +37,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.view.Gravity
+import android.webkit.ServiceWorkerController
+import android.webkit.WebSettings
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -50,18 +53,31 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import java.io.IOException
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 /**
  * Compta pour Android : la même Compta que l'appli web installée sur le téléphone (page sevanegu-pixel.github.io/origami/,
  * qui ouvre l'appli Google « accès PIN » et garde le jeton de l'appareil). Rien n'est changé dans la Compta elle-même.
  * Propre au téléphone : rien sous l'heure ni sous les boutons d'Android, ni sous le clavier ; bouton retour qui revient à
  * l'écran d'avant (la Compta pose la question si un formulaire est modifié) ; liens ouverts dans l'appli qui convient.
+ * Depuis la 17, la Compta gardée par la page (accueil/compta-locale.js) s'ouvre aussi ici, tout de suite et même sans réseau.
  */
 class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACCUEIL = "https://sevanegu-pixel.github.io/origami/index.html"
         const val HOTE = "sevanegu-pixel.github.io"
+        const val PATIENCE = 1_000L            // réseau qui ne répond pas en 1 s : la page vient du téléphone…
+        const val FRAICHE = 3 * 86_400_000L    // … sauf si elle y est depuis plus de 3 jours : on laisse alors 5 s au réseau (SECOURS)
+        const val SECOURS = 5_000L             // page toujours pas là 5 s après avoir été demandée : on essaie l'autre chemin
     }
 
     private lateinit var vue: WebView
@@ -70,7 +86,6 @@ class MainActivity : ComponentActivity() {
     private var choix: ValueCallback<Array<Uri>>? = null
     private var photo: Uri? = null
     private var photoFichier: File? = null
-    private var mort = false
     private var apresCamera: ((Boolean) -> Unit)? = null
     @Volatile private var etatCamera = ""
     @Volatile private var scannerOuvert = false
@@ -79,6 +94,11 @@ class MainActivity : ComponentActivity() {
     private var zoneAttente: View? = null
     private val animations = mutableListOf<android.animation.Animator>()
     private val minuterie = Handler(Looper.getMainLooper())
+    private val debut = SystemClock.elapsedRealtime()
+    @Volatile private var scriptsPoses = false
+    private var pageLa = false             // la page github.io est arrivée, avec ses scripts (coquille.js)
+    private var depuisTelephone = false    // elle a été ouverte depuis le téléphone, sans rien demander au réseau
+    private var secoursEssaye = false
 
     // Permission « appareil photo » d'Android, demandée la première fois qu'elle sert (scanner, photo d'un justificatif).
     private val permissionCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -132,6 +152,8 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val patience = if (System.currentTimeMillis() - pageLe() in 0..FRAICHE) PATIENCE else SECOURS
+        val sonde = if (pageLe() > 0) FutureTask { reseauRepond(patience) }.also { Thread(it).start() } else null
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         // Une bande en haut (place de l'heure et de la batterie), la Compta, une bande en bas (place des boutons d'Android ou du clavier).
@@ -269,23 +291,24 @@ class MainActivity : ComponentActivity() {
                     ouvrirAilleurs(u)
                     return true
                 }
-                if (web) return false
+                if (web || u.scheme == "about" || u.scheme == "blob") return false   // about: = le cadre de la Compta gardée
                 ouvrirAilleurs(u)   // tel:, sms:, mailto:… dans un cadre
                 return true
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
-                if (request.isForMainFrame) cacherVoile()   // pas de réseau : montrer le message au lieu d'attendre
+                if (request.isForMainFrame && depuisTelephone && !secoursEssaye) { autreChemin(); return }   // elle n'est plus sur le téléphone
+                // Pas de réseau : montrer le message au lieu d'attendre (la page, ou la Compta demandée à Google).
+                if (request.isForMainFrame || (request.method == "GET" && request.url.host == "script.google.com")) cacherVoile()
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                mort = true
                 recreate()   // la page a planté (mémoire) : on la rouvre au lieu de fermer l'appli
                 return true
             }
         }
 
-        // Téléchargement d'une adresse web (pas une adresse blob:, que cadre.js confie à enregistrer) : ouvert dans l'appli qui convient.
+        // Téléchargement d'une adresse web (pas une adresse blob:, que cadre.js confie à l'appli) : ouvert dans l'appli qui convient.
         vue.setDownloadListener { url, _, _, _, _ ->
             val u = Uri.parse(url)
             if (u.scheme == "https" || u.scheme == "http") ouvrirAilleurs(u)
@@ -350,7 +373,53 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        if (savedInstanceState == null || vue.restoreState(savedInstanceState) == null) vue.loadUrl(ACCUEIL)
+        ouvrirAccueil(sonde, patience)
+    }
+
+    /**
+     * La page se garde elle-même sur le téléphone (son « service worker », sw.js), mais ne s'en sert que quand le réseau dit non :
+     * avec un réseau très lent ou qui ne répond pas (train, sous-sol), elle attendrait des minutes. L'appli regarde donc d'abord
+     * si le réseau répond tout de suite, pendant qu'elle se prépare. Oui : la page vient du réseau, toujours à jour. Non : elle
+     * vient du téléphone. (La Compta elle-même et ses chiffres sont gardés par accueil/compta-locale.js.)
+     */
+    private fun ouvrirAccueil(sonde: FutureTask<Boolean>?, patience: Long) {
+        if (sonde == null) { charger(false); return }   // rien de gardé (première ouverture)
+        val reste = maxOf(1L, patience - (SystemClock.elapsedRealtime() - debut))
+        Thread {
+            val repond = try { sonde.get(reste, TimeUnit.MILLISECONDS) } catch (e: Exception) { false }
+            minuterie.post { if (!isDestroyed) charger(!repond) }
+        }.start()
+    }
+
+    /** Date de la dernière ouverture par le réseau dont tout ce qu'il faut est gardé sur le téléphone ; 0 : rien de gardé. */
+    private fun pageLe(): Long = getSharedPreferences("demarrage", MODE_PRIVATE).getLong("page_le", 0L)
+
+    private fun reseauRepond(patience: Long): Boolean = try {
+        val c = URL(ACCUEIL).openConnection() as HttpURLConnection
+        c.requestMethod = "HEAD"
+        c.connectTimeout = patience.toInt()
+        c.readTimeout = patience.toInt()
+        try { c.responseCode == 200 } finally { c.disconnect() }
+    } catch (e: Exception) { false }
+
+    private fun charger(telephone: Boolean) {
+        Log.i("Compta", (if (telephone) "le réseau ne répond pas : page du téléphone" else "page du réseau") + " demandée après " + (SystemClock.elapsedRealtime() - debut) + " ms")
+        depuisTelephone = telephone
+        reseauPourLaPage(!telephone)
+        vue.loadUrl(ACCUEIL)
+        if (!secoursEssaye && pageLe() > 0) minuterie.postDelayed({ if (!pageLa) autreChemin() }, SECOURS)
+    }
+
+    private fun autreChemin() {
+        if (secoursEssaye) return
+        secoursEssaye = true
+        vue.stopLoading()
+        charger(!depuisTelephone)
+    }
+
+    /** non : ce que la page demande (elle-même, ses scripts) n'est cherché que sur le téléphone. */
+    private fun reseauPourLaPage(oui: Boolean) {
+        ServiceWorkerController.getInstance().serviceWorkerWebSettings.cacheMode = if (oui) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ONLY
     }
 
     private fun lancerChoix(params: WebChromeClient.FileChooserParams, image: Boolean): Boolean {
@@ -384,39 +453,59 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    /** Un fichier qui arrive de la page par morceaux (cadre.js) : écrit au fur et à mesure, montré seulement une fois entier. */
+    private class Arrivee(val nom: String, val genre: String, val taille: Long, val uri: Uri, val sortie: OutputStream, val fichier: File?) {
+        var recu = 0L
+    }
+
+    private val arrivees = ConcurrentHashMap<String, Arrivee>()
+
     /** Android 10+ : dossier « Téléchargements » du téléphone. Avant : dossier Téléchargements propre à l'appli. */
-    private fun ecrireTelechargement(nom: String, type: String, octets: ByteArray): Uri? {
+    private fun ouvrirTelechargement(nom: String, genre: String, taille: Long): Arrivee? {
         if (Build.VERSION.SDK_INT >= 29) {
             val v = ContentValues()
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, nom)
-            v.put(MediaStore.MediaColumns.MIME_TYPE, type)
+            v.put(MediaStore.MediaColumns.MIME_TYPE, genre)
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             v.put(MediaStore.MediaColumns.IS_PENDING, 1)
-            val r = contentResolver
-            val u = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return null
-            r.openOutputStream(u)?.use { it.write(octets) } ?: return null
-            v.clear()
-            v.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            r.update(u, v, null, null)
-            return u
+            val u = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return null
+            val sortie = try { contentResolver.openOutputStream(u) } catch (e: Exception) { null }
+            if (sortie == null) { contentResolver.delete(u, null, null); return null }
+            return Arrivee(nom, genre, taille, u, sortie, null)
         }
         val dossier = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: File(filesDir, "telechargements"), "").apply { mkdirs() }
         val f = File(dossier, nom)
-        f.writeBytes(octets)
-        return FileProvider.getUriForFile(this, "$packageName.photos", f)
+        return Arrivee(nom, genre, taille, FileProvider.getUriForFile(this, "$packageName.photos", f), f.outputStream(), f)
     }
+
+    private fun terminer(a: Arrivee): Boolean = try {
+        a.sortie.close()
+        if (a.recu != a.taille) throw IOException("reçu ${a.recu} sur ${a.taille}")
+        if (a.fichier == null) contentResolver.update(a.uri, ContentValues().also { it.put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        true
+    } catch (e: Exception) { effacer(a); false }
+
+    private fun effacer(a: Arrivee) {
+        try { a.sortie.close() } catch (_: Exception) {}
+        try { if (a.fichier != null) a.fichier.delete() else contentResolver.delete(a.uri, null, null) } catch (_: Exception) {}
+    }
+
+    private fun dire(texte: String) { runOnUiThread { Toast.makeText(this, texte, Toast.LENGTH_LONG).show() } }
 
     private fun poserScripts() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         try {
-            val cadre = assets.open("cadre.js").bufferedReader().use { it.readText() }
-            val coquille = assets.open("coquille.js").bufferedReader().use { it.readText() }
-            val camera = assets.open("camera.js").bufferedReader().use { it.readText() }
+            fun lire(nom: String) = assets.open(nom).bufferedReader().use { it.readText() }
+            val cadre = lire("cadre.js")
+            val camera = lire("camera.js")
+            // La Compta gardée vit dans un cadre fermé, sans adresse : coquille.js y met cadre.js lui-même.
+            val coquille = lire("coquille.js").replace("\"__CADRE__\"", JSONObject.quote(cadre))
             WebViewCompat.addDocumentStartJavaScript(vue, camera, setOf("https://*.googleusercontent.com", "https://$HOTE"))
             WebViewCompat.addDocumentStartJavaScript(vue, cadre, setOf("https://*.googleusercontent.com"))
             WebViewCompat.addDocumentStartJavaScript(vue, coquille, setOf("https://$HOTE"))
+            scriptsPoses = true
         } catch (e: Exception) {
-            // sans ces retouches, la Compta marche quand même
+            // sans ces retouches, la Compta marche quand même (servie par Google à chaque ouverture)
         }
     }
 
@@ -461,23 +550,75 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { mettreCouleurs(ch, cb) }
         }
 
-        /** « Télécharger le PDF » de la Compta (cadre.js) : le fichier est enregistré dans Téléchargements, puis proposé à l'ouverture. */
+        /**
+         * La page demande si l'appli sait ouvrir la Compta gardée sur le téléphone (accueil/compta-locale.js). Oui, si ses retouches
+         * sont posées : sans elles, ce cadre n'aurait ni téléchargement, ni Boîte mail, ni scanner.
+         */
         @JavascriptInterface
-        fun enregistrer(nom: String, type: String, b64: String) {
+        fun comptaLocale(): Boolean = scriptsPoses
+
+        /** La page est arrivée, avec ses scripts (coquille.js). */
+        @JavascriptInterface
+        fun pageChargee() {
+            runOnUiThread {
+                if (pageLa) return@runOnUiThread
+                pageLa = true
+                Log.i("Compta", "page chargée après " + (SystemClock.elapsedRealtime() - debut) + " ms" + (if (depuisTelephone) ", depuis le téléphone" else ""))
+                if (depuisTelephone) minuterie.postDelayed({ reseauPourLaPage(true) }, 5_000)   // le temps qu'elle passe à une autre Compta (accueil/)
+            }
+        }
+
+        /** Tout ce qu'il faut à la page pour s'ouvrir sans réseau est sur le téléphone (coquille.js). */
+        @JavascriptInterface
+        fun pageGardee() {
+            runOnUiThread { if (!depuisTelephone || pageLe() == 0L) getSharedPreferences("demarrage", MODE_PRIVATE).edit().putLong("page_le", System.currentTimeMillis()).apply() }
+        }
+
+        /**
+         * Fichier fabriqué par la Compta (PDF, pièce, ZIP ; cadre.js), enregistré dans Téléchargements : début, morceaux, fin.
+         * Rend le numéro du fichier, ou « » s'il ne peut pas être enregistré (la personne en est avertie).
+         */
+        @JavascriptInterface
+        fun fichierDebut(nom: String, type: String, taille: Double): String {
             val propre = nom.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").trim().take(120).ifEmpty { "document.pdf" }
             val genre = if (Regex("""^[a-z]+/[a-z0-9.+-]+$""").matches(type)) type else "application/octet-stream"
-            val octets = try { Base64.decode(b64, Base64.DEFAULT) } catch (e: Exception) { null }
-            if (octets == null || octets.isEmpty() || octets.size > 40_000_000) {
-                runOnUiThread { Toast.makeText(this@MainActivity, "Le fichier n'a pas pu être enregistré.", Toast.LENGTH_LONG).show() }
-                return
-            }
-            val uri = try { ecrireTelechargement(propre, genre, octets) } catch (e: Exception) { null }
+            val octets = taille.toLong()
+            val libre = try { Environment.getExternalStorageDirectory().usableSpace } catch (e: Exception) { Long.MAX_VALUE }
+            if (octets > 0 && libre in 1 until octets) { dire("Pas assez de place sur le téléphone pour « $propre »."); return "" }
+            val a = if (octets > 0) try { ouvrirTelechargement(propre, genre, octets) } catch (e: Exception) { null } else null
+            if (a == null) { dire("Le fichier n'a pas pu être enregistré."); return "" }
+            val id = UUID.randomUUID().toString()
+            arrivees[id] = a
+            return id
+        }
+
+        @JavascriptInterface
+        fun fichierMorceau(id: String, b64: String): Boolean {
+            val a = arrivees[id] ?: return false
+            return try {
+                val octets = Base64.decode(b64, Base64.DEFAULT)
+                if (octets.isEmpty() || a.recu + octets.size > a.taille) throw IOException("morceau inattendu")
+                a.sortie.write(octets)
+                a.recu += octets.size
+                true
+            } catch (e: Exception) { fichierAnnuler(id); false }
+        }
+
+        @JavascriptInterface
+        fun fichierAnnuler(id: String) {
+            arrivees.remove(id)?.let { effacer(it); dire("« ${it.nom} » n'a pas pu être enregistré.") }
+        }
+
+        @JavascriptInterface
+        fun fichierFin(id: String) {
+            val a = arrivees.remove(id) ?: return
+            if (!terminer(a)) { dire("« ${a.nom} » n'a pas pu être enregistré."); return }
+            dire("« ${a.nom} » est dans Téléchargements.")
+            if (a.genre == "application/zip") return   // « Tout télécharger » : il arrive pendant qu'on travaille, parfois en plusieurs fichiers
             runOnUiThread {
-                if (uri == null) { Toast.makeText(this@MainActivity, "Le fichier n'a pas pu être enregistré.", Toast.LENGTH_LONG).show(); return@runOnUiThread }
-                Toast.makeText(this@MainActivity, "« $propre » est dans Téléchargements.", Toast.LENGTH_LONG).show()
-                val voir = Intent(Intent.ACTION_VIEW).setDataAndType(uri, genre)
+                val voir = Intent(Intent.ACTION_VIEW).setDataAndType(a.uri, a.genre)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { startActivity(Intent.createChooser(voir, propre).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
+                try { startActivity(Intent.createChooser(voir, a.nom).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
             }
         }
 
@@ -549,16 +690,13 @@ class MainActivity : ComponentActivity() {
     private fun cacherVoile() {
         val v = voile ?: return
         voile = null
+        Log.i("Compta", "écran d'attente retiré après " + (SystemClock.elapsedRealtime() - debut) + " ms")
         v.animate().alpha(0f).setDuration(200).withEndAction { v.visibility = View.GONE; animations.forEach { it.cancel() }; animations.clear() }.start()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        if (!mort) try { vue.saveState(outState) } catch (e: Exception) {}
     }
 
     override fun onDestroy() {
         minuterie.removeCallbacksAndMessages(null)
+        arrivees.keys.toList().forEach { id -> arrivees.remove(id)?.let { effacer(it) } }
         animations.forEach { it.cancel() }
         try { vue.destroy() } catch (e: Exception) {}
         super.onDestroy()

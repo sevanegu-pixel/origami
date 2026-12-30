@@ -1,4 +1,5 @@
-// Posé par l'appli Android dans les cadres Google de la Compta (jamais dans la Compta web ni dans Origami).
+// Posé par l'appli Android dans la Compta : ses cadres Google (par Android), ou la Compta gardée sur le téléphone (17 ; un cadre
+// fermé de la page, où coquille.js le met). Jamais dans la Compta web ni dans Origami.
 // 1) Champs à remplir plus petits (le texte y était plus gros que partout ailleurs).
 // 2) Clavier ouvert : la barre des onglets du bas et le bouton « + » s'effacent, pour ne pas rester devant la saisie.
 // 3) Couleurs de la barre du haut et de celle du bas données à Android, pour que l'heure et les boutons d'Android soient posés
@@ -35,20 +36,34 @@
       if (haut && haut + "|" + bas !== dernier) { dernier = haut + "|" + bas; try { window.ComptaTel.couleurs(haut, bas); } catch (e) {} }
     }
   }
-  // 4) « Télécharger le PDF » : la Compta fabrique le fichier dans la page (adresse blob:) et clique sur un lien « download ».
-  //    Android ne sait pas enregistrer ces adresses : le fichier est lu ici et confié à l'appli, qui l'enregistre dans Téléchargements.
+  // 4) « Télécharger le PDF », pièces, ZIP : la Compta fabrique le fichier dans la page (adresse blob:) et clique sur un lien
+  //    « download ». Android ne sait pas enregistrer ces adresses : le fichier est lu ici et confié à l'appli, qui l'enregistre dans
+  //    Téléchargements. 17 : par morceaux de 1,5 Mo, pour que les ZIP de « Tout télécharger » (100 Mo) passent.
+  var MORCEAU = 1536 * 1024;
+  function enregistrer(nom, b) {
+    var T = window.ComptaTel, id = "", debut = 0;
+    try { id = T.fichierDebut(nom, b.type || "application/octet-stream", b.size); } catch (e) {}
+    if (!id) return;   // l'appli a déjà dit pourquoi (plus de place…)
+    function suite() {
+      if (debut >= b.size) { try { T.fichierFin(id); } catch (e) {} return; }
+      var l = new FileReader();
+      l.onload = function () {
+        var s = String(l.result || ""), ok = false;
+        try { ok = T.fichierMorceau(id, s.slice(s.indexOf(",") + 1)); } catch (e) {}
+        if (ok) { debut += MORCEAU; suite(); }
+      };
+      l.onerror = function () { try { T.fichierAnnuler(id); } catch (e) {} };
+      l.readAsDataURL(b.slice(debut, debut + MORCEAU));
+    }
+    suite();
+  }
   function confier(a) {
     var href = a && a.href || "";
-    if (!/^blob:/.test(href) || !a.hasAttribute("download") || !window.ComptaTel || !window.ComptaTel.enregistrer) return false;
+    if (!/^blob:/.test(href) || !a.hasAttribute("download") || !window.ComptaTel || !window.ComptaTel.fichierDebut) return false;
     var nom = a.getAttribute("download") || "document.pdf";
-    fetch(href).then(function (r) { return r.blob(); }).then(function (b) {
-      var lecteur = new FileReader();
-      lecteur.onload = function () {
-        var s = String(lecteur.result || ""), i = s.indexOf(",");
-        try { window.ComptaTel.enregistrer(nom, b.type || "application/octet-stream", i >= 0 ? s.slice(i + 1) : ""); } catch (e) {}
-      };
-      lecteur.readAsDataURL(b);
-    }).catch(function () {});
+    fetch(href).then(function (r) { return r.blob(); }).then(function (b) { enregistrer(nom, b); }).catch(function () {
+      try { window.ComptaTel.avis("Le fichier n'a pas pu être enregistré."); } catch (e) {}
+    });
     return true;
   }
   function brancher() {

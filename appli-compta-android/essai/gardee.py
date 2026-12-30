@@ -1,0 +1,460 @@
+# Essai de la version 17 sur le téléphone virtuel : la Compta gardée sur le téléphone (ouverture, réseau coupé, réseau muet, bouton
+# retour, téléchargements, scanner, liens), avec la version d'essai de l'appli (WebView ouverte au débogage), la vraie page github.io
+# et une petite Compta FICTIVE (mini_compta.html). Google est coupé sur ce téléphone avant tout le reste : le jeton d'essai ne part
+# jamais chez lui. Usage : python3 gardee.py app-debug.apk [Compta-Android.apk [ancienne.apk]] ; code de sortie 1 si un essai échoue.
+import hashlib, json, os, re, subprocess, sys, time, urllib.request
+import websocket
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+PAQUET, HOTE = "ch.origami.compta", "sevanegu-pixel.github.io"
+PREFS = "/data/data/" + PAQUET + "/shared_prefs/demarrage.xml"
+APK = sys.argv[1]
+NOUVELLE = sys.argv[2] if len(sys.argv) > 2 else ""
+ANCIENNE = sys.argv[3] if len(sys.argv) > 3 else ""
+JETON = "e5" * 48   # la forme d'un jeton, sans en être un
+VERSION = hashlib.md5(b"compta d'essai").hexdigest()
+bilan = []
+
+
+def adb(*a, delai=90):
+    r = subprocess.run(["adb", *a], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=delai)
+    return r.stdout.decode("utf8", "replace").replace("\r", "")
+
+
+def sh(commande, delai=90):
+    return adb("shell", commande, delai=delai)
+
+
+def attendre(f, max_s, quoi):
+    fin = time.time() + max_s
+    while True:
+        v = f()
+        if v:
+            return v
+        if time.time() > fin:
+            raise AssertionError("délai dépassé : " + quoi)
+        time.sleep(0.25)
+
+
+def journal():
+    return sh("logcat -d -v time -s Compta:I ComptaCamera:I")
+
+
+def temps(phrase):
+    m = re.search(phrase + r" (\d+) ms", journal())
+    return int(m.group(1)) if m else 0
+
+
+def capture(nom):
+    with open("gardee-" + nom + ".png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=subprocess.PIPE, timeout=60).stdout)
+
+
+def devant():
+    m = re.search(r"(?:topResumedActivity|mResumedActivity|ResumedActivity)[=:]\s*ActivityRecord\{\S+ \S+ (\S+)", sh("dumpsys activity activities"))
+    return m.group(1) if m else ""
+
+
+def demarrer():
+    sh("logcat -c")
+    sh("am start -W -n " + PAQUET + "/.MainActivity")
+
+
+def arreter():
+    sh("am force-stop " + PAQUET)
+    time.sleep(1)
+
+
+class Page:
+    """La page de l'appli, par les outils de développement de la WebView : « haut » = la page github.io, « compta » = le cadre gardé."""
+
+    def __init__(self):
+        pid = attendre(lambda: sh("pidof " + PAQUET).strip(), 30, "appli pas lancée")
+        adb("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid)
+
+        def cible():
+            try:
+                l = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5))
+            except Exception:
+                return None
+            return next((c for c in l if HOTE in c.get("url", "") and c.get("webSocketDebuggerUrl")), None)
+        self.ws = websocket.create_connection(attendre(cible, 40, "page github.io absente")["webSocketDebuggerUrl"], timeout=90, suppress_origin=True)
+        self.n, self.contextes = 0, {}
+        self.dire("Runtime.enable")
+        self.dire("Page.enable")
+
+    def fermer(self):
+        try:
+            self.ws.close()
+        except Exception:
+            pass
+
+    def evenement(self, m):
+        p = m.get("params") or {}
+        if m.get("method") == "Runtime.executionContextCreated":
+            x = p["context"].get("auxData") or {}
+            if x.get("isDefault"):
+                self.contextes[x.get("frameId")] = p["context"]["id"]
+        elif m.get("method") == "Runtime.executionContextDestroyed":
+            self.contextes = {f: c for f, c in self.contextes.items() if c != p.get("executionContextId")}
+        elif m.get("method") == "Runtime.executionContextsCleared":
+            self.contextes = {}
+
+    def dire(self, methode, params=None):
+        self.n += 1
+        ici = self.n
+        self.ws.send(json.dumps({"id": ici, "method": methode, "params": params or {}}))
+        while True:
+            m = json.loads(self.ws.recv())
+            if m.get("id") == ici:
+                if "error" in m:
+                    raise RuntimeError(methode + " : " + json.dumps(m["error"]))
+                return m.get("result") or {}
+            self.evenement(m)
+
+    def cadre(self, lequel):
+        arbre = self.dire("Page.getFrameTree")["frameTree"]
+        if lequel == "haut":
+            return arbre["frame"]["id"]
+        return next((c["frame"]["id"] for c in arbre.get("childFrames", []) if c["frame"].get("url", "").startswith("about:srcdoc")), None)
+
+    def dans(self, lequel, expression):
+        contexte = self.contextes.get(self.cadre(lequel))
+        if contexte is None:
+            raise RuntimeError("cadre absent : " + lequel)
+        r = self.dire("Runtime.evaluate", {"expression": expression, "contextId": contexte, "awaitPromise": True, "returnByValue": True})
+        if "exceptionDetails" in r:
+            raise RuntimeError((r["exceptionDetails"].get("exception") or {}).get("description") or r["exceptionDetails"].get("text"))
+        return r["result"].get("value")
+
+    def attendre(self, lequel, expression, max_s=20):
+        def f():
+            try:
+                return self.dans(lequel, expression)
+            except RuntimeError:
+                return None
+        return attendre(f, max_s, expression[:90])
+
+    def toucher(self, element):
+        """Un vrai toucher (geste reconnu par la WebView), au milieu de l'élément du cadre gardé."""
+        x, y = self.dans("compta", "(() => { const e = document.getElementById(%s); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()" % json.dumps(element))
+        self.dire("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        self.dire("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+
+page = None
+
+
+def ouvrir():
+    """Démarrage à froid, puis la page et la Compta gardée."""
+    global page
+    if page:
+        page.fermer()
+    arreter()
+    demarrer()
+    page = Page()
+    page.attendre("compta", "typeof ESSAI === 'object' && !document.getElementById('charge')", 30)
+    attendre(lambda: temps("écran d'attente retiré après"), 15, "l'écran d'attente reste")
+    return "page chargée à %d ms, écran d'attente retiré à %d ms" % (temps("page chargée après"), temps("écran d'attente retiré après"))
+
+
+def etape(nom, f):
+    try:
+        r = f()
+        bilan.append("✔ " + nom + (" → " + str(r) if r else ""))
+    except Exception as e:
+        bilan.append("✘ " + nom + " — " + str(e).split("\n")[0][:400])
+        try:
+            capture("echec-%d" % len(bilan))
+            print(journal()[-3000:])
+        except Exception:
+            pass
+    print(bilan[-1], flush=True)
+
+
+def motif(n):
+    base = [(j * 31) & 255 for j in range(512)]
+    blocs = [bytes((b + k) & 255 for b in base) for k in range(256)]
+    return b"".join(blocs[k & 255] for k in range((n >> 9) + 1))[:n]
+
+
+def par_dessus():
+    assert "Success" in adb("install", "-r", ANCIENNE, delai=180), "l'ancienne version ne s'installe pas"
+    demarrer()
+    time.sleep(25)
+    r = adb("install", "-r", NOUVELLE, delai=180)
+    assert "Success" in r, "refusée : " + r[-300:]
+    demarrer()
+    attendre(lambda: temps("page chargée après"), 40, "la page n'arrive pas")
+    attendre(lambda: temps("écran d'attente retiré après"), 45, "l'écran d'attente reste")
+    time.sleep(3)
+    capture("0-installee-par-dessus")
+    v = re.search(r"versionName=(\S+)", sh("dumpsys package " + PAQUET)).group(1)
+    return "version %s, Compta affichée (code PIN) après %d ms" % (v, temps("écran d'attente retiré après"))
+
+
+def couper_google():
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    sh("cp /system/etc/hosts /data/local/tmp/hosts && for h in script.google.com script.googleusercontent.com; do echo 127.0.0.1 $h >> /data/local/tmp/hosts; echo ::1 $h >> /data/local/tmp/hosts; done; "
+       "chcon u:object_r:system_file:s0 /data/local/tmp/hosts; chmod 644 /data/local/tmp/hosts; mount -o bind /data/local/tmp/hosts /system/etc/hosts")
+    r = sh("ping -c 1 -W 2 script.google.com; ping6 -c 1 -W 2 script.google.com")
+    adresses = set(re.findall(r"\(([0-9a-f]*[.:][0-9a-f.:]*)\)", r))
+    if not adresses or adresses - {"127.0.0.1", "::1"}:
+        print("Google n'est pas coupé : essai arrêté\n" + r)
+        sys.exit(1)
+
+
+def premiere():
+    global page
+    demarrer()
+    page = Page()
+    page.attendre("haut", "!!window.OrigamiComptaLocale", 40)
+    assert page.dans("haut", "OrigamiComptaLocale.active()") is True, "la page refuse encore l'appli"
+    t = attendre(lambda: temps("écran d'attente retiré après"), 35, "l'écran d'attente reste")
+    attendre(lambda: "page_le" in sh("cat " + PREFS), 30, "la page n'est pas gardée sur le téléphone")
+    assert t < 20000, "écran d'attente retiré seulement après %d ms" % t
+    return "Google coupé : message montré après %d ms (30 000 avec la 16) ; page gardée sur le téléphone" % t
+
+
+def garder():
+    html = open(os.path.join(ICI, "mini_compta.html"), encoding="utf8").read()
+    page.dans("haut", """(() => { const vrai = window.fetch, exec = document.getElementById("app").src.split("?")[0] || "";
+      window.fetch = (u, o) => /^https:\\/\\/script\\.google\\.com\\//.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ ok: true, data: { v: %s, url: "", apparence: null, html: %s } }))) : vrai(u, o);
+      localStorage.setItem("origami_jeton", %s); OrigamiComptaLocale.verifier({ cid: "compagnie", exec: exec, jeton: %s }); })()""" % (json.dumps(VERSION), json.dumps(html), json.dumps(JETON), json.dumps(JETON)))
+    page.attendre("haut", "OrigamiComptaLocale.etat('compagnie').gardee === true", 15)
+
+
+def gardee():
+    r = ouvrir()
+    assert page.attendre("compta", "window.__comptaTel === 1 && !!document.getElementById('compta-tel') && typeof ComptaTel.fichierDebut === 'function'", 8), "retouches absentes"
+    assert page.dans("haut", "document.getElementById('app').hasAttribute('srcdoc')") is True
+    time.sleep(1)
+    capture("1-ouverture")
+    return r + " ; " + page.dans("haut", "navigator.userAgent.match(/Chrome\\/[0-9.]+/)[0]")
+
+
+def echanges():
+    r = page.dans("compta", "new Promise(ok => google.script.run.withSuccessHandler(() => ok('une réponse ?')).withFailureHandler(e => ok(e.message)).app_appel('x', 'app_essai', []))")
+    assert "network" in r, r
+    return "réponse de la page : " + r[:60]
+
+
+def fichiers():
+    return sh("ls -l /sdcard/Download")
+
+
+def telechargement(bouton, n, nom, max_s):
+    sh("rm -f /sdcard/Download/*")
+    page.toucher(bouton)
+    t = time.time()
+
+    def arrive():
+        m = re.search(r"\s(\d+)\s+\d{4}-\d\d-\d\d \d\d:\d\d\s+(\S.*)$", fichiers(), re.M)
+        return m if m and int(m.group(1)) == n and not m.group(2).startswith(".pending") else None
+    m = attendre(arrive, max_s, "fichier absent ou incomplet : " + fichiers()[-300:])
+    t = time.time() - t
+    assert m.group(2) == nom, "nom : " + m.group(2)
+    empreinte = sh("sha256sum /sdcard/Download/*").split(" ")[0]
+    assert empreinte == hashlib.sha256(motif(n)).hexdigest(), "contenu différent"
+    return t
+
+
+def petit():
+    telechargement("petit", 12345, "Essai « petit » n° 1.pdf", 20)
+    qui = attendre(lambda: (lambda d: d if d and PAQUET not in d else None)(devant()), 10, "« ouvrir avec » pas proposé")
+    capture("2-petit-fichier")
+    sh("input keyevent 4")
+    attendre(lambda: PAQUET in devant(), 10, "pas revenu à la Compta")
+    return "contenu identique, puis « ouvrir avec » (" + qui.split("/")[-1] + ")"
+
+
+def gros():
+    moi = page.dans("compta", "ESSAI.id")
+    t = telechargement("gros", 100 * 1048576 + 12345, "Essai pièces.zip", 180)
+    assert PAQUET in devant(), "l'appli n'est plus devant : " + devant()
+    assert page.dans("compta", "ESSAI.id") == moi, "la Compta s'est rechargée"
+    capture("3-zip-100-mo")
+    sh("rm -f /sdcard/Download/*")
+    return "100 Mo, contenu identique, en %.0f s ; la Compta reste ouverte" % t
+
+
+def retour():
+    moi = page.dans("compta", "ESSAI.id")
+    for n in (2, 3):
+        page.toucher("suivant")
+        page.attendre("compta", "ESSAI.ecran === %d" % n, 5)
+    for n in (2, 1):
+        sh("input keyevent 4")
+        page.attendre("compta", "ESSAI.ecran === %d" % n, 5)
+        time.sleep(1.5)
+        assert page.dans("compta", "ESSAI.id") == moi, "la Compta s'est rechargée au retour"
+    assert PAQUET in devant()
+    sh("input keyevent 4")
+    attendre(lambda: PAQUET not in devant(), 10, "au premier écran, l'appli devrait passer en arrière-plan")
+    assert sh("pidof " + PAQUET).strip(), "l'appli s'est fermée"
+    sh("am start -n " + PAQUET + "/.MainActivity")
+    attendre(lambda: PAQUET in devant(), 10, "pas rouverte")
+    assert page.dans("compta", "ESSAI.id") == moi, "la Compta s'est rechargée"
+    return "3 → 2 → 1 → arrière-plan, sans rechargement"
+
+
+def liens():
+    vus = []
+    for quoi in ("tel", "lien"):
+        page.toucher(quoi)
+        vus.append(attendre(lambda: (lambda d: d if d and PAQUET not in d else None)(devant()), 15, quoi + " : rien ne s'ouvre"))
+        sh("input keyevent 4")
+        time.sleep(1)
+        sh("am start -n " + PAQUET + "/.MainActivity")
+        attendre(lambda: PAQUET in devant(), 10, "pas revenu à la Compta")
+    assert page.dans("compta", "ESSAI.ecran") == 1
+    return ", ".join(vus)
+
+
+def choix_fichier():
+    page.toucher("fichier")
+    qui = attendre(lambda: (lambda d: d if d and PAQUET not in d else None)(devant()), 15, "le choix du fichier ne s'ouvre pas")
+    time.sleep(1)
+    capture("4-choix-fichier")
+    sh("input keyevent 4")
+    attendre(lambda: PAQUET in devant(), 10, "pas revenu à la Compta")
+    page.toucher("suivant")
+    page.attendre("compta", "ESSAI.ecran === 2", 5)
+    sh("input keyevent 4")
+    page.attendre("compta", "ESSAI.ecran === 1", 5)
+    return qui
+
+
+def clavier():
+    sh("settings put secure show_ime_with_hard_keyboard 1")
+    page.toucher("texte")
+    page.attendre("compta", "document.documentElement.classList.contains('tel-clavier') && getComputedStyle(document.getElementById('nav')).display === 'none'", 25)
+    capture("5-clavier")
+    sh("input keyevent 4")
+    page.attendre("compta", "!document.documentElement.classList.contains('tel-clavier')", 10)
+    assert page.dans("compta", "ESSAI.ecran") == 1
+
+
+def scanner():
+    moi = page.dans("compta", "ESSAI.id")
+    page.toucher("scan")
+    page.attendre("haut", "!!document.querySelector('.osc')", 20)
+    page.attendre("haut", "!!(document.querySelector('.osc video') && document.querySelector('.osc video').srcObject)", 30)
+    time.sleep(3)
+    capture("6-scanner")
+    for _ in range(4):
+        sh("input keyevent 4")
+        time.sleep(1.5)
+        if page.dans("haut", "!document.querySelector('.osc')"):
+            break
+    r = page.attendre("compta", "ESSAI.scan !== 'demandé' && ESSAI.scan", 10)
+    assert r == "annulé", r
+    assert page.dans("compta", "ESSAI.id") == moi and PAQUET in devant(), "le retour du scanner a quitté la Compta"
+    return "caméra ouverte dans la page, fermée par le bouton retour"
+
+
+def tuee():
+    global page
+    page.toucher("suivant")
+    sh("input keyevent 3")
+    time.sleep(2)
+    page.fermer()
+    page = None
+    attendre(lambda: (sh("am kill " + PAQUET), not sh("pidof " + PAQUET).strip())[1], 30, "Android ne l'a pas arrêtée")
+    demarrer()
+    page = Page()
+    page.attendre("compta", "typeof ESSAI === 'object' && ESSAI.ecran === 1", 30)
+    return "rouverte en %d ms" % attendre(lambda: temps("écran d'attente retiré après"), 15, "l'écran d'attente reste")
+
+
+def reseau(oui):
+    e = "enable" if oui else "disable"
+    sh("svc wifi " + e + "; svc data " + e)
+    attendre(lambda: ("Active default network: none" in sh("dumpsys connectivity")) != oui, 60, "réseau " + e)
+
+
+def sans_reseau():
+    reseau(False)
+    time.sleep(2)
+    r = ouvrir()
+    assert page.dans("compta", "navigator.onLine") is False, "la Compta se croit en ligne"
+    capture("7-sans-reseau")
+    return r
+
+
+def revient():
+    page.dans("compta", "ESSAI.online = 0")
+    reseau(True)
+    page.attendre("compta", "ESSAI.online > 0 && navigator.onLine === true", 60)
+    return "la Compta le voit tout de suite"
+
+
+def muet(oui):
+    for t in ("iptables", "ip6tables"):
+        for p in ("tcp", "udp"):
+            sh("%s -w %s OUTPUT -p %s --dport 443 -j DROP" % (t, "-I" if oui else "-D", p))
+
+
+def reseau_muet():
+    muet(True)
+    try:
+        r = ouvrir()
+        assert "page du téléphone demandée" in journal(), journal()[-400:]
+        assert temps("page chargée après") < 6000, r
+        capture("8-reseau-muet")
+        return r
+    finally:
+        muet(False)
+
+
+def reseau_muet_vieille():
+    """Page de plus de 3 jours : l'appli laisse 5 s au réseau, pour prendre la nouvelle, avant de se servir du téléphone."""
+    arreter()
+    # (réécrit sur place : un fichier neuf, comme en fait sed -i, ne serait plus lisible par l'appli)
+    sh("sed 's/\\(name=\"page_le\" value=\"\\)[0-9]*/\\11600000000000/' " + PREFS + " > /data/local/tmp/p; cat /data/local/tmp/p > " + PREFS)
+    assert "1600000000000" in sh("cat " + PREFS), "date pas changée"
+    muet(True)
+    try:
+        r = ouvrir()
+        assert "page du téléphone demandée" in journal(), journal()[-400:]
+        assert 5000 <= temps("page chargée après") < 11000, r
+        return r
+    finally:
+        muet(False)
+
+
+def sans_plantage():
+    r = "\n".join(l for l in adb("logcat", "-d", "-b", "crash").split("\n") if PAQUET in l)
+    assert not r, r[:400]
+
+
+if ANCIENNE and NOUVELLE:
+    etape("la nouvelle version s'installe par-dessus l'ancienne et ouvre la vraie Compta (écran du code PIN)", par_dessus)
+    adb("uninstall", PAQUET)
+couper_google()
+print(adb("install", "-r", APK, delai=180).strip())
+sh("pm grant " + PAQUET + " android.permission.CAMERA")
+etape("première ouverture : la page accepte de garder la Compta, et se garde elle-même", premiere)
+etape("le programme (fictif) est gardé par la page", garder)
+etape("ouverture suivante : la Compta gardée, avec les retouches de l'appli", gardee)
+etape("la Compta gardée échange avec la page (Google coupé : la réponse le dit)", echanges)
+etape("téléchargement d'un petit fichier", petit)
+etape("téléchargement d'un ZIP de 100 Mo", gros)
+etape("bouton retour d'Android", retour)
+etape("liens : téléphone et page web, ouverts dans l'appli qui convient", liens)
+etape("choix d'un fichier ou d'une photo", choix_fichier)
+etape("clavier : la barre du bas s'efface", clavier)
+etape("scanner avec la caméra, puis bouton retour", scanner)
+etape("appli arrêtée par Android en arrière-plan, puis rouverte", tuee)
+etape("ouverture SANS réseau", sans_reseau)
+etape("le réseau revient", revient)
+etape("ouverture avec un réseau qui ne répond pas", reseau_muet)
+etape("même chose avec une page gardée depuis longtemps", reseau_muet_vieille)
+etape("aucun plantage", sans_plantage)
+rate = [l for l in bilan if l.startswith("✘")]
+bilan.append("%d réussi(s), %d échoué(s)" % (len(bilan) - len(rate), len(rate)))
+open("bilan-gardee.txt", "w", encoding="utf8").write("\n".join(bilan) + "\n")
+print("\n" + "\n".join(bilan))
+sys.exit(1 if rate else 0)

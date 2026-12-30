@@ -7,6 +7,61 @@
   // la page chargée (la page Compta seule, index.html, attend la Compta : c'est cadre.js qui le dit).
   if (/\/accueil\//.test(location.pathname)) window.addEventListener("load", function () { setTimeout(function () { try { window.ComptaTel.pret(); } catch (e) {} }, 800); });
 
+  // ---- Compta gardée sur le téléphone (17) ----
+  // La page (accueil/compta-locale.js) garde le programme de la Compta et l'ouvre tout de suite dans un cadre fermé (« srcdoc »),
+  // sans attendre Google. Ce cadre n'a pas d'adresse : Android ne sait pas y poser cadre.js, il est donc mis ici, en tête du
+  // programme, au moment où la page l'ouvre. (« __CADRE__ » : le texte de cadre.js, mis par l'appli.)
+  var CADRE = "__CADRE__";
+  var PARTIE = "addEventListener('pagehide',function(){try{top.postMessage({origami:'locale-partie'},'" + location.origin + "')}catch(e){}})";
+  function dire(nom) { try { window.ComptaTel[nom](); } catch (e) {} }
+  var P = window.HTMLIFrameElement && HTMLIFrameElement.prototype, S = P && Object.getOwnPropertyDescriptor(P, "srcdoc");
+  if (S && S.set) Object.defineProperty(P, "srcdoc", { configurable: true, enumerable: S.enumerable, get: S.get, set: function (h) {
+    if (typeof h === "string" && h.indexOf("var COMPTA_LOCALE=") >= 0) {
+      h = h.replace("<head>", function (t) { return t + "<script>" + CADRE + "\n" + PARTIE + "</" + "script>"; });
+      this.__comptaGardee = 1;
+      pageChargee();
+    }
+    S.set.call(this, h);
+  } });
+  // Bouton retour d'Android : quand l'historique recule dans un cadre fermé, le navigateur redit « load » sur ce cadre alors que la
+  // Compta n'a pas bougé (vu au banc). La page croirait le cadre parti ailleurs et rouvrirait la Compta par Google, en perdant
+  // l'écran et la saisie. Ce « load »-là s'arrête ici ; un vrai départ s'annonce d'abord (« locale-partie ») et passe.
+  // __comptaGardee : 1 = le programme s'ouvre, 2 = il est là, 3 = le cadre l'a quitté.
+  document.addEventListener("load", function (e) {
+    var f = e.target;
+    if (!f || !f.__comptaGardee) return;
+    if (f.__comptaGardee === 1) f.__comptaGardee = 2; else if (f.__comptaGardee === 2) e.stopImmediatePropagation();
+  }, true);
+  // La page est là, avec ses scripts : sans cette nouvelle en quelques secondes, l'appli essaie l'autre chemin (réseau ou
+  // téléphone, voir MainActivity.ouvrirAccueil).
+  var chargee = false;
+  function pageChargee() {
+    if (chargee || window !== window.top) return;
+    chargee = true;
+    dire("pageChargee");
+    setTimeout(garderPourPlusTard, 5000);
+  }
+  document.addEventListener("DOMContentLoaded", pageChargee);
+  // Ce qu'il faut pour ouvrir sans réseau (la page, ses scripts, le scanner) : la page garde ce qui passe par elle (sw.js), mais
+  // pas à sa toute première ouverture. Ce qui manque est redemandé une fois, en arrière-plan. Les versions d'avant d'un même
+  // fichier s'en vont ensuite : sans réseau, sw.js prend la première trouvée, quelle que soit sa version.
+  function garderPourPlusTard() {
+    var sw = navigator.serviceWorker;
+    if (!sw || !window.caches || navigator.onLine === false) return;
+    if (!sw.controller) { sw.addEventListener("controllerchange", garderPourPlusTard, { once: true }); return; }   // première ouverture, téléphone lent
+    var l = [location.origin + "/origami/index.html", SCANNER];
+    if (/\/accueil\//.test(location.pathname)) l.push(location.href.split("#")[0]);
+    Array.prototype.forEach.call(document.querySelectorAll("script[src]"), function (x) { if (x.src.indexOf(location.origin) === 0 && l.indexOf(x.src) < 0) l.push(x.src); });
+    function chemin(u) { return u.split("?")[0]; }
+    Promise.all(l.map(function (u) {
+      return caches.match(u).then(function (m) { return m || fetch(u).then(function (r) { if (!r.ok) throw new Error("réponse " + r.status); }); });
+    })).then(function () { return caches.keys(); }).then(function (noms) {
+      return Promise.all(noms.map(function (n) { return caches.open(n).then(function (c) { return c.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return l.indexOf(k.url) < 0 && l.some(function (u) { return chemin(u) === chemin(k.url); }) ? c.delete(k) : null; }));
+      }); }); }));
+    }).then(function () { dire("pageGardee"); }).catch(function () {});
+  }
+
   // ---- « Ouvrir dans Boîte mail » (28.11) ----
   // Même échange que la page Origami du Mac : la Compta demande (« boite-demande ») si un brouillon peut s'ouvrir dans l'appli
   // Boîte mail ; si l'appli Boîte mail Android est installée, on dit oui, et le brouillon préparé (PDF joint) s'y ouvre par une
@@ -16,8 +71,12 @@
   var ADRESSE = /^[^\s@"<>]{1,64}@[^\s@"<>]{1,120}$/;
   function installee() { try { return !!(window.ComptaTel && window.ComptaTel.boiteInstallee()); } catch (e) { return false; } }
   // La Compta est dans un cadre de cette page : celui de la page d'accueil (#app), ou, depuis le 28.11 (plusieurs Comptas),
-  // un de ceux de l'appli Compta seule (accueil/?fenetre=compta, même adresse github.io).
+  // un de ceux de l'appli Compta seule (accueil/?fenetre=compta, même adresse github.io). Gardée sur le téléphone (17), son cadre
+  // n'a pas d'origine (« null ») : c'est la page qui la reconnaît, et la réponse part à « * » (à ce cadre-là seulement).
+  function gardee(ev) { try { return !!(window.OrigamiComptaLocale && window.OrigamiComptaLocale.vientDe(ev)); } catch (e) { return false; } }
+  function adresseReponse(ev) { return ev.origin === "null" ? "*" : ev.origin; }
   function deLaCompta(ev) {
+    if (gardee(ev)) return true;
     if (!/^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/.test(ev.origin)) return false;
     var w = ev.source;
     try { for (var i = 0; w && i < 8; i++) { if (w.parent === window) return true; if (w === w.parent) break; w = w.parent; } } catch (e) {}
@@ -38,7 +97,7 @@
     if (window.OrigamiScanner) return Promise.resolve(window.OrigamiScanner);
     if (!chargement) chargement = new Promise(function (ok, ko) {
       var s = document.createElement("script");
-      s.src = SCANNER + "?v=" + Date.now().toString(36).slice(0, -4);
+      s.src = SCANNER;   // 17 : toujours la même adresse, pour que la page la garde (scanner sans réseau)
       s.onload = function () { window.OrigamiScanner ? ok(window.OrigamiScanner) : ko(new Error("scanner absent")); };
       s.onerror = function () { chargement = null; ko(new Error("Le scanner n'a pas pu se charger (réseau ?).")); };
       (document.head || document.documentElement).appendChild(s);
@@ -53,7 +112,7 @@
   }
   function scanner(ev, d) {
     var id = String(d.id || "").slice(0, 60);
-    var source = ev.source, origine = ev.origin;
+    var source = ev.source, origine = adresseReponse(ev);
     window.__scanSource = source; window.__scanOrigine = origine;
     function dire(m) { m.id = id; try { source.postMessage(m, origine); (window.__scanDit = window.__scanDit || []).push(m.origami); } catch (e) { (window.__scanDit = window.__scanDit || []).push("ERREUR " + e); } }
     dire({ origami: "scanner-recu" });
@@ -79,8 +138,16 @@
 
   window.addEventListener("message", function (ev) {
     var d = ev.data;
-    if (!d || typeof d !== "object" || !deLaCompta(ev)) return;
-    function dire(m) { try { ev.source.postMessage(m, ev.origin); } catch (e) {} }
+    if (!d || typeof d !== "object") return;
+    if (d.origami === "locale-partie") {
+      ev.stopImmediatePropagation();
+      Array.prototype.forEach.call(document.querySelectorAll("iframe"), function (f) { if (f.__comptaGardee && f.contentWindow === ev.source) f.__comptaGardee = 3; });
+      return;
+    }
+    if (!deLaCompta(ev)) return;
+    function dire(m) { try { ev.source.postMessage(m, adresseReponse(ev)); } catch (e) {} }
+    // La Compta gardée a démarré : c'est cadre.js qui efface l'écran d'attente ; au cas où il n'y serait pas, on le fait d'ici.
+    if (d.origami === "locale-prete") { if (d.ok) setTimeout(function () { try { window.ComptaTel.pret(); } catch (e) {} }, 1500); return; }
     if (d.origami === "scanner-ouvrir") { ev.stopImmediatePropagation(); scanner(ev, d); return; }
     // Réponse de l'appli seulement : la page (accueil/) répondrait « pas de Boîte mail » (elle ne la connaît que sur le Mac).
     if (d.origami === "boite-demande") { ev.stopImmediatePropagation(); dire({ origami: "boite", dispo: installee(), directe: false, liens: false }); return; }

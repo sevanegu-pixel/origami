@@ -6,8 +6,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Numéro de fabrication GitHub : chaque version a un numéro plus grand, Android l'installe par-dessus l'ancienne.
-val numero = (System.getenv("NUMERO") ?: "1").toInt()
+// Numéro de la version (fichier VERSION) : toujours plus grand que le précédent, Android l'installe alors par-dessus l'ancienne.
+val numero = rootProject.file("VERSION").readText().trim().toInt()
 
 android {
     namespace = "ch.origami.compta"

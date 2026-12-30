@@ -1,6 +1,8 @@
 # Fabrique l'appli Compta pour Android (fichier .apk) : une petite appli Android qui ouvre la même page que l'appli web
 # installée sur le téléphone (sevanegu-pixel.github.io/origami/, Compta « accès PIN »). La Compta elle-même ne change pas.
-# Publiée comme « version » GitHub : appli-compta-android-N, fichier Compta-Android.apk.
+# À chaque poussée : fabrication, puis essais sur des téléphones virtuels. La version n'est publiée (« version » GitHub
+# appli-compta-android-N, fichier Compta-Android.apk, N = fichier VERSION) que si tous les essais passent et si N n'est pas déjà
+# publié : pour essayer sans publier, laisser dans VERSION le numéro de la dernière version publiée.
 name: Appli Compta Android
 
 on:
@@ -11,13 +13,32 @@ on:
       - ".github/workflows/appli-compta-android.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   android:
     runs-on: ubuntu-latest
+    outputs:
+      numero: ${{ steps.numero.outputs.numero }}
+      publier: ${{ steps.numero.outputs.publier }}
+      avant: ${{ steps.numero.outputs.avant }}
+      cle: ${{ steps.cle.outputs.fixe }}
     steps:
       - uses: actions/checkout@v4
+
+      # N, s'il faut la publier, et la dernière version publiée (l'essai installe la nouvelle par-dessus).
+      - name: Numéro de la version
+        id: numero
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(tr -d '[:space:]' < appli-compta-android/VERSION)
+          echo "$n" | grep -Eq '^[1-9][0-9]*$'
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" -q '.[].tag_name' | sed -n 's/^appli-compta-android-\([0-9][0-9]*\)$/\1/p' | sort -n > publiees.txt
+          avant=$(tail -1 publiees.txt)
+          if grep -qx "$n" publiees.txt; then publier=non; else publier=oui; test "$n" -gt "${avant:-0}"; fi
+          echo "version $n, dernière publiée : ${avant:-aucune}, à publier : $publier"
+          { echo "numero=$n"; echo "publier=$publier"; echo "avant=$avant"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -31,6 +52,7 @@ jobs:
       # Clé de signature : TOUJOURS la même (recalculée depuis le secret ANDROID_GRAINE, comme pour la Boîte mail),
       # sinon Android refuse d'installer une nouvelle version par-dessus l'ancienne. Sans le secret : clé d'essai jetable.
       - name: Signature
+        id: cle
         working-directory: appli-compta-android
         env:
           ANDROID_GRAINE: ${{ secrets.ANDROID_GRAINE }}
@@ -39,20 +61,18 @@ jobs:
             pip install --quiet cryptography
             MDP=$(python3 cle.py "$RUNNER_TEMP/compta.p12")
             ALIAS=boite
-            echo "CLE_FIXE=oui" >> "$GITHUB_ENV"
+            echo "fixe=oui" >> "$GITHUB_OUTPUT"
           else
             MDP=$(openssl rand -hex 16)
             ALIAS=compta
             keytool -genkeypair -keystore "$RUNNER_TEMP/compta.p12" -storetype pkcs12 -alias compta -keyalg RSA -keysize 3072 -validity 18000 \
               -storepass "$MDP" -keypass "$MDP" -dname "CN=Compta, O=Origami, C=CH" > /dev/null
-            echo "CLE_FIXE=non" >> "$GITHUB_ENV"
+            echo "fixe=non" >> "$GITHUB_OUTPUT"
           fi
           printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' "$ALIAS" "$MDP" "$RUNNER_TEMP/compta.p12" > keystore.properties
 
       - name: Fabrication
         working-directory: appli-compta-android
-        env:
-          NUMERO: ${{ github.run_number }}
         run: gradle --no-daemon assembleRelease assembleDebug
 
       - name: Fichier à télécharger
@@ -61,6 +81,7 @@ jobs:
           test -f "$f" || { find appli-compta-android/app/build/outputs -name "*.apk"; exit 1; }
           cp "$f" Compta-Android.apk
           ls -l Compta-Android.apk
+          sha256sum Compta-Android.apk
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs Compta-Android.apk | head -5
 
       - uses: actions/upload-artifact@v4
@@ -68,27 +89,71 @@ jobs:
           name: Compta-Android
           path: Compta-Android.apk
 
-      # Version d'essai (jamais publiée) : la même appli, WebView ouverte au débogage, pour essayer la caméra du scanner.
+      # Version d'essai (jamais publiée) : la même appli, WebView ouverte au débogage, pour les essais.
       - uses: actions/upload-artifact@v4
         with:
           name: Compta-Android-essai
           path: appli-compta-android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Version à télécharger
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: appli-compta-android-${{ github.run_number }}
-          name: Appli Compta pour Android (${{ github.run_number }})
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          files: Compta-Android.apk
-          body: |
-            Appli Compta pour téléphone Android. Ouvrir ce lien sur le téléphone, télécharger « Compta-Android.apk », l'ouvrir,
-            puis autoriser une fois l'installation d'applis depuis le navigateur. Clé de signature fixe : ${{ env.CLE_FIXE }}.
+  # Essai de la Compta gardée sur le téléphone (17), avec une petite Compta fictive : ouverture sans réseau ou avec un réseau qui ne
+  # répond pas, bouton retour, téléchargements (100 Mo), scanner, liens ; et installation par-dessus la dernière version publiée.
+  gardee:
+    needs: android
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
 
-  # Essai sur un téléphone virtuel (Android 14) : l'APK est installé et lancé, la Compta doit s'afficher (écran du code PIN) ;
-  # le bouton retour ne doit pas fermer l'appli. Le journal et les captures sont joints à la version.
-  essai:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Compta-Android
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Compta-Android-essai
+
+      - name: Dernière version publiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "appli-compta-android-${{ needs.android.outputs.avant }}" --repo "$GITHUB_REPOSITORY" --pattern Compta-Android.apk --output ancienne.apk
+
+      - name: Outils d'essai
+        run: pip install --quiet websocket-client pillow
+
+      - name: Accélération du téléphone virtuel
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Essais
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: python3 -u appli-compta-android/essai/gardee.py app-debug.apk Compta-Android.apk ancienne.apk
+
+      - name: Captures dans le journal
+        if: always()
+        run: python3 appli-compta-android/essai/captures.py gardee-*.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-gardee-${{ matrix.api }}
+          path: |
+            gardee-*.png
+            bilan-gardee.txt
+
+  # Essai de l'ouverture par Google (la toute première, ou quand la Compta n'est pas gardée), avec la vraie page : l'APK est installé
+  # et lancé, la Compta doit s'afficher (écran du code PIN) ; le bouton retour ne doit pas fermer l'appli ; la caméra du scanner.
+  google:
     needs: android
     runs-on: ubuntu-latest
     steps:
@@ -164,6 +229,10 @@ jobs:
             adb logcat -d > journal-camera.txt
             grep -E "ComptaCamera|AndroidRuntime|FATAL" journal-camera.txt | tail -40 || true
 
+      - name: Captures dans le journal
+        if: always()
+        run: python3 appli-compta-android/essai/captures.py essai-1-demarrage.png essai-2-rouverte.png essai-3-compta-ouverte.png essai-4-scanner.png
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -173,13 +242,39 @@ jobs:
             journal-camera.txt
             journal-chargement.txt
             essai-*.png
+            essai-*.zip
 
-      - name: Captures jointes à la version
-        if: always()
+  publication:
+    needs: [android, gardee, google]
+    if: needs.android.outputs.publier == 'oui'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Clé de signature
+        run: test "${{ needs.android.outputs.cle }}" = oui
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Compta-Android
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: essai-telephone
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: essai-gardee-34
+
+      - name: Version à télécharger
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: appli-compta-android-${{ github.run_number }}
+          tag_name: appli-compta-android-${{ needs.android.outputs.numero }}
+          name: Appli Compta pour Android (${{ needs.android.outputs.numero }})
+          target_commitish: ${{ github.sha }}
+          prerelease: true
           files: |
+            Compta-Android.apk
             essai-1-demarrage.png
             essai-2-rouverte.png
             essai-4-scanner.png
@@ -187,3 +282,8 @@ jobs:
             essai-6-chargement-images.zip
             essai-7-demarrage.png
             essai-8-demarrage-images.zip
+            bilan-gardee.txt
+          body: |
+            Appli Compta pour téléphone Android. Ouvrir ce lien sur le téléphone, télécharger « Compta-Android.apk », l'ouvrir,
+            puis autoriser une fois l'installation d'applis depuis le navigateur. Elle s'installe par-dessus la version d'avant.
+            Clé de signature fixe : ${{ needs.android.outputs.cle }}.

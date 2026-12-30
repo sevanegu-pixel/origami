@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Savoir si le téléphone a du réseau (Android ne pose pas de question) : la Compta le voit alors tout de suite (« Hors connexion »,
+         reprise des téléchargements au retour du réseau, « seulement en Wi-Fi »). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Scanner de la Compta et photo des justificatifs : demandée la première fois qu'elle sert. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
