@@ -139,8 +139,7 @@
   window.addEventListener("message", function (ev) {
     var d = ev.data;
     if (!d || typeof d !== "object") return;
-    if (d.origami === "locale-partie") {
-      ev.stopImmediatePropagation();
+    if (d.origami === "locale-partie") {   // (laissé aussi à la page, si elle s'en sert un jour)
       Array.prototype.forEach.call(document.querySelectorAll("iframe"), function (f) { if (f.__comptaGardee && f.contentWindow === ev.source) f.__comptaGardee = 3; });
       return;
     }

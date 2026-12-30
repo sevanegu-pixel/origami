@@ -187,7 +187,7 @@ def par_dessus():
     demarrer()
     attendre(lambda: temps("page chargée après"), 40, "la page n'arrive pas")
     attendre(lambda: temps("écran d'attente retiré après"), 45, "l'écran d'attente reste")
-    time.sleep(3)
+    attendre(lambda: "Code PIN" in (sh("uiautomator dump /sdcard/ecran.xml") + sh("cat /sdcard/ecran.xml")), 45, "l'écran du code PIN n'est pas là")
     capture("0-installee-par-dessus")
     v = re.search(r"versionName=(\S+)", sh("dumpsys package " + PAQUET)).group(1)
     return "version %s, Compta affichée (code PIN) après %d ms" % (v, temps("écran d'attente retiré après"))
@@ -206,16 +206,25 @@ def couper_google():
         sys.exit(1)
 
 
+def panne():
+    """Rien de gardé et pas de connexion : l'appli le dit, et réessaie quand on touche l'écran."""
+    demarrer()
+    t = attendre(lambda: temps("pas de connexion, dit après"), 40, "rien n'est dit")
+    time.sleep(1)
+    capture("0-pas-de-connexion")
+    sh("logcat -c")
+    sh("input tap 540 1500")
+    attendre(lambda: temps("page du réseau demandée après"), 20, "toucher l'écran ne réessaie pas")
+    attendre(lambda: temps("pas de connexion, dit après"), 40, "rien n'est dit au second essai")
+    return "dit après %d ms (écran d'attente de 30 000 avec la 16)" % t
+
+
 def premiere():
     global page
-    demarrer()
     page = Page()
     page.attendre("haut", "!!window.OrigamiComptaLocale", 40)
     assert page.dans("haut", "OrigamiComptaLocale.active()") is True, "la page refuse encore l'appli"
-    t = attendre(lambda: temps("écran d'attente retiré après"), 35, "l'écran d'attente reste")
     attendre(lambda: "page_le" in sh("cat " + PREFS), 30, "la page n'est pas gardée sur le téléphone")
-    assert t < 20000, "écran d'attente retiré seulement après %d ms" % t
-    return "Google coupé : message montré après %d ms (30 000 avec la 16) ; page gardée sur le téléphone" % t
 
 
 def garder():
@@ -224,6 +233,7 @@ def garder():
       window.fetch = (u, o) => /^https:\\/\\/script\\.google\\.com\\//.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ ok: true, data: { v: %s, url: "", apparence: null, html: %s } }))) : vrai(u, o);
       localStorage.setItem("origami_jeton", %s); OrigamiComptaLocale.verifier({ cid: "compagnie", exec: exec, jeton: %s }); })()""" % (json.dumps(VERSION), json.dumps(html), json.dumps(JETON), json.dumps(JETON)))
     page.attendre("haut", "OrigamiComptaLocale.etat('compagnie').gardee === true", 15)
+    time.sleep(12)   # la WebView n'écrit sa mémoire sur le téléphone qu'au bout de quelques secondes, et l'essai suivant l'arrête net
 
 
 def gardee():
@@ -430,12 +440,14 @@ def sans_plantage():
     assert not r, r[:400]
 
 
+sh("wm size 1080x2280; wm density 420")
 if ANCIENNE and NOUVELLE:
     etape("la nouvelle version s'installe par-dessus l'ancienne et ouvre la vraie Compta (écran du code PIN)", par_dessus)
     adb("uninstall", PAQUET)
 couper_google()
 print(adb("install", "-r", APK, delai=180).strip())
 sh("pm grant " + PAQUET + " android.permission.CAMERA")
+etape("rien de gardé et pas de connexion : l'appli le dit, et réessaie au toucher", panne)
 etape("première ouverture : la page accepte de garder la Compta, et se garde elle-même", premiere)
 etape("le programme (fictif) est gardé par la page", garder)
 etape("ouverture suivante : la Compta gardée, avec les retouches de l'appli", gardee)

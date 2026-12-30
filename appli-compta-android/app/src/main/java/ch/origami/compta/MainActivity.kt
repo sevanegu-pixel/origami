@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
     @Volatile private var scannerOuvert = false
     private var fenetreReglages: AlertDialog? = null
     private var voile: View? = null
+    private var direPanne: (() -> Unit)? = null
+    private var enPanne = false
     private var zoneAttente: View? = null
     private val animations = mutableListOf<android.animation.Animator>()
     private val minuterie = Handler(Looper.getMainLooper())
@@ -255,7 +257,18 @@ class MainActivity : ComponentActivity() {
             cadre.addView(attente, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             voile = attente
         }
-        minuterie.postDelayed({ cacherVoile() }, 30_000)   // au pire, la page se montre telle qu'elle est
+        minuterie.postDelayed({ if (!enPanne) cacherVoile() }, 30_000)   // au pire, la page se montre telle qu'elle est
+        // Rien n'a pu s'ouvrir (pas de réseau, et la Compta n'est pas encore gardée) : le dire ici, au lieu d'une page d'erreur illisible.
+        direPanne = {
+            animations.forEach { it.cancel() }
+            animations.clear()
+            bloc.scaleX = 1f
+            bloc.scaleY = 1f
+            piste.visibility = View.INVISIBLE
+            mot.gravity = Gravity.CENTER_HORIZONTAL
+            mot.text = "Pas de connexion à internet.\nTouche l'écran pour réessayer."
+            attente.setOnClickListener { recreate() }
+        }
         setContentView(cadre)
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)   // version d'essai seulement
 
@@ -298,8 +311,8 @@ class MainActivity : ComponentActivity() {
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                 if (request.isForMainFrame && depuisTelephone && !secoursEssaye) { autreChemin(); return }   // elle n'est plus sur le téléphone
-                // Pas de réseau : montrer le message au lieu d'attendre (la page, ou la Compta demandée à Google).
-                if (request.isForMainFrame || (request.method == "GET" && request.url.host == "script.google.com")) cacherVoile()
+                // Pas de réseau : le dire au lieu d'attendre (la page, ou la Compta demandée à Google).
+                if (request.isForMainFrame || (request.method == "GET" && request.url.host == "script.google.com")) pasDeConnexion()
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -685,6 +698,13 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+    }
+
+    private fun pasDeConnexion() {
+        if (voile == null || enPanne) return
+        enPanne = true
+        Log.i("Compta", "pas de connexion, dit après " + (SystemClock.elapsedRealtime() - debut) + " ms")
+        direPanne?.invoke()
     }
 
     private fun cacherVoile() {
