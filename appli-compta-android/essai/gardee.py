@@ -181,7 +181,8 @@ def ouvrir():
     page = Page()
     page.attendre("compta", "typeof ESSAI === 'object' && !document.getElementById('charge')", 30)
     attendre(lambda: temps("écran d'attente retiré après"), 15, "l'écran d'attente reste")
-    return "page chargée à %d ms, écran d'attente retiré à %d ms" % (temps("page chargée après"), temps("écran d'attente retiré après"))
+    dessin = temps("page dessinée en")
+    return "page chargée à %d ms, écran d'attente retiré à %d ms (%s)" % (temps("page chargée après"), temps("écran d'attente retiré après"), "page dessinée en %d ms" % dessin if dessin else "la WebView n'a pas dit que la page était dessinée")
 
 
 def etape(nom, f):

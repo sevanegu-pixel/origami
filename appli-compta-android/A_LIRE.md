@@ -55,13 +55,18 @@ suivantes non ; une nouvelle version de la Compta arrive à l'ouverture d'après
   en tête du programme au moment où la page l'ouvre (l'appli lui en donne le texte à la place de `__CADRE__`), et reconnaît ses messages
   par `OrigamiComptaLocale.vientDe` (Boîte mail, scanner). `ComptaTel` est présent dans tous les cadres, y compris celui-là.
 - **Bouton retour** : quand l'historique recule dans un cadre fermé, Chromium redit « load » sur ce cadre alors que la Compta n'a pas
-  bougé. `compta-locale.js` la croit partie et la rouvre par Google (écran et saisie perdus). `coquille.js` arrête ce « load »-là ; un
-  vrai départ s'annonce avant (« locale-partie »).
+  bougé. `compta-locale.js` la croit partie et la rouvre par Google (écran et saisie perdus). `coquille.js` arrête ce « load »-là. Un
+  vrai départ du cadre s'annonce avant (« locale-partie », avec un code tiré au hasard : à ce moment-là le navigateur ne dit plus de
+  quel cadre vient le message) ; dès l'annonce, ce que dit ce cadre n'est plus écouté, et la page rouvre la Compta comme avant.
 - **Ouverture** (`MainActivity.ouvrirAccueil`) : `sw.js` demande toujours le réseau d'abord et ne se sert de la page gardée que si le
   réseau dit non ; avec un réseau qui ne répond pas, il attendrait sans fin. L'appli envoie donc une petite demande (HEAD) pendant qu'elle
   se prépare : réponse en 1 s → page du réseau, toujours à jour ; sinon → page du téléphone (`LOAD_CACHE_ONLY` pour le « service
   worker », remis à la normale 5 s après). Page gardée depuis plus de 3 jours : 5 s au lieu d'1. Page toujours pas là 5 s après avoir
   été demandée : l'autre chemin, une fois.
+- **Rien de gardé et pas de réseau** : l'écran d'attente dit « Pas de connexion à internet. Touche l'écran pour réessayer. » (avant : 30 s
+  d'attente, puis une page d'erreur noire sur noir).
+- **Écran d'attente** : il ne s'efface qu'une fois la page dessinée (`postVisualStateCallback`, au plus tard 3 s après « prête ») ; sinon
+  un éclair noir, la Compta gardée étant prête avant que la WebView ait dessiné sa première image.
 - **Page gardée** : à sa toute première ouverture, la page ne se garde pas elle-même. `coquille.js` complète 5 s après (page, scripts,
   scanner), retire les anciennes versions d'un même fichier (sans réseau, `sw.js` prendrait la première trouvée), puis le dit à l'appli
   (`ComptaTel.pageGardee`, date « page_le » des préférences « demarrage »).
@@ -76,8 +81,9 @@ suivantes non ; une nouvelle version de la Compta arrive à l'ouverture d'après
 
 `essai/gardee.py` (téléphones virtuels, Android 14 et 16) : la vraie page github.io avec une petite Compta **fictive**
 (`essai/mini_compta.html` ; ce dépôt est public, l'écran de la Compta n'y va jamais) et Google coupé sur le téléphone (fichier hosts).
-Ouverture gardée, réseau coupé, réseau muet (iptables), retour, téléchargements (contenu comparé, 100 Mo), scanner, liens, clavier,
-appli arrêtée par Android, installation par-dessus la dernière version publiée. Le travail « google » garde les essais d'avant (vraie
+Ouverture gardée (filmée : aucune image noire), réseau coupé, réseau muet (iptables), retour, téléchargements (contenu comparé, 100 Mo),
+scanner, liens, clavier, appli arrêtée par Android, installation par-dessus la dernière version publiée. La WebView n'écrit sa mémoire
+(`localStorage`) sur le téléphone qu'après quelques secondes : l'essai attend avant d'arrêter l'appli. Le travail « google » garde les essais d'avant (vraie
 page, vrai écran du code PIN, caméra). `essai/captures.py` écrit les captures dans le journal du travail, et les relit.
 
 La branche `claude/project-thread-lzgpwm` (versions 1 à 16) a encore l'ancienne fabrication : y pousser publierait une version au

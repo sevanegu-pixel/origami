@@ -703,10 +703,14 @@ class MainActivity : ComponentActivity() {
     /** Laisse à la WebView le temps de dessiner la page telle qu'elle est maintenant (sinon un éclair noir, vu sur le téléphone virtuel). */
     private fun quandDessinee(suite: () -> Unit) {
         if (voile == null) return
+        val depuis = SystemClock.elapsedRealtime()
         vue.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
-            override fun onComplete(requestId: Long) { vue.postOnAnimation { vue.postOnAnimation { suite() } } }
+            override fun onComplete(requestId: Long) {
+                if (voile != null) Log.i("Compta", "page dessinée en " + (SystemClock.elapsedRealtime() - depuis) + " ms")
+                vue.postOnAnimation { vue.postOnAnimation { suite() } }
+            }
         })
-        minuterie.postDelayed({ suite() }, 1_500)   // au cas où elle ne le dirait pas
+        minuterie.postDelayed({ suite() }, 3_000)   // au cas où elle ne le dirait pas
     }
 
     private fun pasDeConnexion() {
