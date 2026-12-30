@@ -252,6 +252,10 @@ def premiere():
     page.attendre("haut", "!!window.OrigamiComptaLocale", 40)
     assert page.dans("haut", "OrigamiComptaLocale.active()") is True, "la page refuse encore l'appli"
     attendre(lambda: "page_le" in sh("cat " + PREFS), 30, "la page n'est pas gardée sur le téléphone")
+    # La page est la vraie, celle que github.io sert à ce moment-là : le journal dit laquelle a été essayée.
+    accueil = urllib.request.urlopen("https://sevanegu-pixel.github.io/origami/accueil/index.html", timeout=30).read().decode("utf8")
+    version = re.search(r'origami-version" content="([^"]+)', accueil)
+    return "page en ligne %s, script de la Compta gardée %s" % (version.group(1) if version else "?", page.dans("haut", "OrigamiComptaLocale.VERSION"))
 
 
 def garder():
