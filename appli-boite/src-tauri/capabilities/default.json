@@ -44,6 +44,8 @@
     "allow-ecran-oublier",
     "allow-imprimer",
     "allow-fenetre-privee",
-    "allow-notifier"
+    "allow-notifier",
+    "allow-correcteur-lire",
+    "allow-correcteur-regler"
   ]
 }

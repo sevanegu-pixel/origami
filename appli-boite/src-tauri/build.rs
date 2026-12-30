@@ -13,6 +13,8 @@ fn main() {
         "pont_google",
         "pont_annuler",
         "notifier",
+        "correcteur_lire",
+        "correcteur_regler",
     ])))
     .expect("préparation de l'appli");
 }

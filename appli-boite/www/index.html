@@ -655,7 +655,7 @@
   function ouvrirMenuRoue() {
     var m = $('menu-roue'), r = $('roue').getBoundingClientRect();
     if (m.classList.contains('visible')) return m.classList.remove('visible');
-    m.innerHTML = '<button type="button" role="menuitem" data-vue="ajouter">＋ Ajouter un compte</button>' + (comptes.length ? '<button type="button" role="menuitem" data-vue="comptes">Comptes reliés</button>' : '') +
+    m.innerHTML = '<button type="button" role="menuitem" data-vue="ajouter">＋ Ajouter un compte</button>' + (comptes.length ? '<button type="button" role="menuitem" data-vue="comptes">Comptes reliés</button><button type="button" role="menuitem" data-reglages="">Réglages de la boîte' + (comptes.length > 1 ? ' « ' + esc(nomCourt(comptes.filter(function (x) { return x.id === vue; })[0] || comptes[0])) + ' »' : '') + '</button><button type="button" role="menuitem" data-reglages="correcteur">Correcteur d\'orthographe</button>' : '') +
       '<div class="taille"><span class="nom">Taille de l\'affichage</span><button type="button" data-taille="-1" aria-label="Plus petit" title="Plus petit">−</button><b id="taille-valeur">' + Math.round(taille * 100) + ' %</b><button type="button" data-taille="1" aria-label="Plus grand" title="Plus grand">+</button></div>' +
       '<div class="taille" style="border-top:0;margin-top:0;padding-top:2px"><span class="nom">Texte des mails</span><button type="button" data-texte="-1" aria-label="Texte plus petit" title="Plus petit">−</button><b id="texte-valeur">' + Math.round(texte * 100) + ' %</b><button type="button" data-texte="1" aria-label="Texte plus grand" title="Plus grand">+</button></div>' +
       (T ? htmlTele() : '') + htmlGarde() + htmlNotif() +
@@ -678,7 +678,7 @@
     g.disabled = true; g.textContent = 'Effacement…';
     gardeEffacer(g.getAttribute('data-garde') === 'fil' ? ['fil', 'liste', 'meta'] : ['piece'], majGarde);
   });
-  $('menu-roue').addEventListener('click', function (e) { if (e.target.closest('[data-tele="dossier"]')) { $('menu-roue').classList.remove('visible'); return choisirDossierTele(); } var t = e.target.closest('[data-taille]'); if (t) return poserTaille(taille + 0.05 * Number(t.getAttribute('data-taille'))); var x = e.target.closest('[data-texte]'); if (x) return poserTexte(texte + 0.05 * Number(x.getAttribute('data-texte'))); var b = e.target.closest('[data-vue]'); if (b) { $('menu-roue').classList.remove('visible'); montrer(b.getAttribute('data-vue')); } });
+  $('menu-roue').addEventListener('click', function (e) { if (e.target.closest('[data-tele="dossier"]')) { $('menu-roue').classList.remove('visible'); return choisirDossierTele(); } var t = e.target.closest('[data-taille]'); if (t) return poserTaille(taille + 0.05 * Number(t.getAttribute('data-taille'))); var x = e.target.closest('[data-texte]'); if (x) return poserTexte(texte + 0.05 * Number(x.getAttribute('data-texte'))); var g = e.target.closest('[data-reglages]'); if (g) { $('menu-roue').classList.remove('visible'); return ouvrirReglages(g.getAttribute('data-reglages')); } var b = e.target.closest('[data-vue]'); if (b) { $('menu-roue').classList.remove('visible'); montrer(b.getAttribute('data-vue')); } });
   document.addEventListener('mousedown', function (e) { if (!e.target.closest('#menu-roue') && !e.target.closest('#roue')) $('menu-roue').classList.remove('visible'); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('menu-roue').classList.remove('visible'); });
   window.addEventListener('blur', function () { $('menu-roue').classList.remove('visible'); }); // clic dans le cadre d'une boîte
@@ -1061,6 +1061,43 @@
   function notifOublier(id) { var o = lireNotif(); delete o[id]; garderNotif(o); delete notifEtat[id]; }
   notifDemarrer();
   window.__notif = { tour: notifTour, cale: cale };
+  /* ---------- Correcteur (30.12, demande de Sévane) ----------
+     La boîte corrige elle-même (LanguageTool, moteur 52) ; l'appli garde les réglages du correcteur et les donne à toutes les boîtes, le
+     plus récent l'emporte. Sur le Mac, elle tient aussi les deux réglages du correcteur du système (souligner, corriger tout seul). */
+  var CLE_CORR = 'boite-mail-correcteur', CLE_CORR_MAC = 'boite-mail-correcteur-mac', macCorr = null, corrVers = {};
+  function lireCorr() { try { var o = JSON.parse(localStorage.getItem(CLE_CORR) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+  function direCorr(sauf) {
+    var r = lireCorr();
+    Object.keys(corrVers).forEach(function (k) { if (!cadres[k]) { delete corrVers[k]; return; } if (corrVers[k] !== sauf) try { corrVers[k].postMessage({ boiteMail: 'correcteur!', reglages: r, mac: macCorr }, '*'); } catch (e) { /* cadre fermé */ } });
+  }
+  function poserMacCorr(m) { macCorr = m && typeof m === 'object' ? { souligner: !!m.souligner, corriger: !!m.corriger } : null; }
+  if (T) appelMac('correcteur_lire').then(function (m) { poserMacCorr(m); direCorr(); }, function () { /* téléphone, ou appli plus ancienne */ });
+  window.addEventListener('storage', function (e) { // réglé dans une autre fenêtre de l'appli
+    if (e.key === CLE_CORR) direCorr();
+    if (e.key === CLE_CORR_MAC && macCorr) { try { poserMacCorr(JSON.parse(e.newValue)); } catch (x) { /* rien */ } direCorr(); }
+  });
+  function messageCorr(d, source) {
+    var id = compteDuCadre(source); if (!id) return;
+    corrVers[id] = source;
+    if (d.boiteMail === 'correcteur?') return direCorrA(source);
+    if (d.boiteMail === 'correcteur' && d.reglages && typeof d.reglages === 'object') {
+      var avant = lireCorr(); if (avant && Number(avant.t) >= Number(d.reglages.t || 0)) return;
+      var t = JSON.stringify(d.reglages); if (t.length > 60000) return;
+      try { localStorage.setItem(CLE_CORR, t); } catch (e) { /* plein : la boîte garde les siens */ }
+      return direCorr(source);
+    }
+    if (d.boiteMail === 'correcteurMac' && macCorr) {
+      var a = {}; if (typeof d.souligner === 'boolean') a.souligner = d.souligner; if (typeof d.corriger === 'boolean') a.corriger = d.corriger;
+      appelMac('correcteur_regler', a).then(function (m) { poserMacCorr(m); try { localStorage.setItem(CLE_CORR_MAC, JSON.stringify(macCorr)); } catch (e) { /* plein */ } direCorr(); }, function (e) { dire('Le correcteur du Mac n\'a pas pu être réglé : ' + String(e && e.message || e).slice(0, 120)); direCorr(); });
+    }
+  }
+  function direCorrA(source) { try { source.postMessage({ boiteMail: 'correcteur!', reglages: lireCorr(), mac: macCorr }, '*'); } catch (e) { /* cadre fermé */ } }
+  /* Réglages d'une boîte (mails, expéditeurs, réponse d'absence, correcteur…) : jusqu'ici, l'appli n'y menait pas. */
+  function ouvrirReglages(carte) {
+    var c = comptes.filter(function (x) { return x.id === vue; })[0] || comptes[0]; if (!c) return;
+    if (vue !== c.id) montrer(c.id);
+    vues[c.id] = 'parametres'; oublierDemandes(c.id); direBientot(c.id, { boiteMail: 'vue', vue: 'parametres', carte: carte || '' }); dessinerNav();
+  }
   function compteDuCadre(source) {
     return Object.keys(cadres).filter(function (k) { try { return source && cadres[k].contentWindow && estDans(source, cadres[k].contentWindow); } catch (e) { return false; } })[0] || '';
   }
@@ -1084,6 +1121,7 @@
       if (typeof d.texte === 'string' && d.texte.length < 40000000) copieEcrire('boite|' + qe, d.texte);
       return;
     }
+    if (/^correcteur(\?|Mac)?$/.test(String(d.boiteMail || ''))) return messageCorr(d, ev.source);
     if (d.boiteMail === 'garde?') { if (compteDuCadre(ev.source)) try { ev.source.postMessage({ boiteMail: 'garde!', ecrit: !FEN, remplir: gardeRemplir() }, '*'); } catch (x) { /* fermé */ } return; }
     if (d.boiteMail === 'garde') {
       var qg = compteDuCadre(ev.source), sg = ev.source, ng = d.n; if (!qg) return;

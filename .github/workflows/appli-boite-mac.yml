@@ -55,6 +55,10 @@ jobs:
           f=$(ls appli-boite/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)
           cp "$f" "Boite-mail-Mac.dmg"
 
+      # Jamais une appli qui ne s'ouvre pas : elle est lancée ici, sur un vrai Mac, avant d'être publiée (30.12).
+      - name: Elle s'ouvre
+        run: bash appli-boite/essai-mac/ouvrir.sh "appli-boite/src-tauri/target/universal-apple-darwin/release/bundle/macos/Boîte mail.app"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Boite-mail-Mac
@@ -71,3 +75,9 @@ jobs:
           body: |
             Appli Boîte mail pour Mac (essai), plusieurs comptes Google. Ouvrir le fichier .dmg, glisser « Boîte mail » dans Applications.
             Première ouverture : l'appli n'est pas signée par Apple ; Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+
+      # Seulement si le message du commit contient « [essai correcteur] » : une copie d'essai, jamais publiée, où le correcteur du Mac est essayé en vrai.
+      - name: Correcteur du Mac, copie d'essai
+        if: contains(github.event.head_commit.message, '[essai correcteur]')
+        continue-on-error: true
+        run: bash appli-boite/essai-mac/correcteur.sh

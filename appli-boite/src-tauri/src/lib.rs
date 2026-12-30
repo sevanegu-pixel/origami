@@ -284,8 +284,123 @@ fn notifier(app: tauri::AppHandle, titre: String, texte: String) -> Result<(), S
     app.notification().builder().title(titre).body(texte).show().map_err(|e| e.to_string())
 }
 
+// ---------- Correcteur d'orthographe du Mac (30.12.2026, Sévane : « elle ne corrige rien surtout ») ----------
+// La page de l'appli (WebKit) ne souligne les fautes que si la préférence de l'appli « WebContinuousSpellCheckingEnabled » est allumée ;
+// elle est lue une seule fois, à la première page, et vaut « non » tant que personne ne l'a écrite. On la déclare donc allumée au tout
+// début (registerDefaults : un choix déjà fait par la personne, clic droit ou Réglages, passe toujours devant).
+// La correction automatique suit le réglage du Mac (Réglages Système › Clavier) tant que « WebAutomaticSpellingCorrectionEnabled »
+// n'est pas écrite. Les deux se règlent dans la boîte, carte « Correcteur » : WebKit bascule tout de suite et garde lui-même le choix.
+#[derive(serde::Serialize)]
+struct Correcteur {
+    souligner: bool,
+    corriger: bool,
+}
+
+#[cfg(target_os = "macos")]
+mod correcteur_mac {
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2::{msg_send, sel};
+    use objc2_foundation::{NSDictionary, NSNumber, NSString, NSUserDefaults};
+
+    const SOULIGNER: &str = "WebContinuousSpellCheckingEnabled";
+    const CORRIGER: &str = "WebAutomaticSpellingCorrectionEnabled";
+
+    pub fn allumer_d_office() {
+        let cle = NSString::from_str(SOULIGNER);
+        let oui = NSNumber::new_bool(true);
+        let valeur: &AnyObject = &oui;
+        let choix: Retained<NSDictionary<NSString, AnyObject>> = NSDictionary::from_slices(&[&*cle], &[valeur]);
+        unsafe { NSUserDefaults::standardUserDefaults().registerDefaults(&choix) };
+    }
+
+    fn lu(cle: &str) -> bool {
+        NSUserDefaults::standardUserDefaults().boolForKey(&NSString::from_str(cle))
+    }
+
+    pub fn souligne() -> bool {
+        lu(SOULIGNER)
+    }
+
+    pub fn corrige() -> bool {
+        if NSUserDefaults::standardUserDefaults().objectForKey(&NSString::from_str(CORRIGER)).is_some() {
+            return lu(CORRIGER);
+        }
+        match AnyClass::get(c"NSSpellChecker") {
+            Some(classe) => unsafe { msg_send![classe, isAutomaticSpellingCorrectionEnabled] },
+            None => false,
+        }
+    }
+
+    /// Sur le fil principal. `vue` est la page (WKWebView) d'une fenêtre. La première bascule le choix, commun à toute l'appli ;
+    /// les autres fenêtres ouvertes l'apprennent par deux bascules, qui ne changent rien d'autre.
+    pub fn poser(vue: *mut AnyObject, souligner: Option<bool>, corriger: Option<bool>) {
+        let Some(vue) = (unsafe { vue.as_ref() }) else { return };
+        let rien: Option<&AnyObject> = None;
+        if let Some(v) = souligner {
+            if unsafe { msg_send![vue, respondsToSelector: sel!(toggleContinuousSpellChecking:)] } {
+                for _ in 0..(if souligne() == v { 2 } else { 1 }) {
+                    let _: () = unsafe { msg_send![vue, toggleContinuousSpellChecking: rien] };
+                }
+            }
+        }
+        if let Some(v) = corriger {
+            if unsafe { msg_send![vue, respondsToSelector: sel!(toggleAutomaticSpellingCorrection:)] } {
+                for _ in 0..(if corrige() == v { 2 } else { 1 }) {
+                    let _: () = unsafe { msg_send![vue, toggleAutomaticSpellingCorrection: rien] };
+                }
+            }
+        }
+    }
+
+    /// Le choix est écrit même si la page n'a pas pu basculer : il vaudra alors au prochain lancement.
+    pub fn garder(souligner: Option<bool>, corriger: Option<bool>) {
+        let prefs = NSUserDefaults::standardUserDefaults();
+        if let Some(v) = souligner {
+            if souligne() != v {
+                prefs.setBool_forKey(v, &NSString::from_str(SOULIGNER));
+            }
+        }
+        if let Some(v) = corriger {
+            if corrige() != v {
+                prefs.setBool_forKey(v, &NSString::from_str(CORRIGER));
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn lire_correcteur() -> Result<Correcteur, String> {
+    Ok(Correcteur { souligner: correcteur_mac::souligne(), corriger: correcteur_mac::corrige() })
+}
+#[cfg(not(target_os = "macos"))]
+fn lire_correcteur() -> Result<Correcteur, String> {
+    Err("pas sur un Mac".to_string())
+}
+
+#[tauri::command]
+fn correcteur_lire() -> Result<Correcteur, String> {
+    lire_correcteur()
+}
+
+#[tauri::command]
+fn correcteur_regler(app: tauri::AppHandle, souligner: Option<bool>, corriger: Option<bool>) -> Result<Correcteur, String> {
+    #[cfg(target_os = "macos")]
+    {
+        for fenetre in app.webview_windows().values() {
+            let _ = fenetre.with_webview(move |w| correcteur_mac::poser(w.inner().cast(), souligner, corriger));
+        }
+        let _ = app.run_on_main_thread(move || correcteur_mac::garder(souligner, corriger)); // après les bascules, dans le même ordre
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (&app, souligner, corriger);
+    lire_correcteur()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    correcteur_mac::allumer_d_office(); // avant la première page
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
@@ -308,7 +423,7 @@ pub fn run() {
                 Err(_) => reponse(404, "text/plain; charset=utf-8", b"pas encore garde".to_vec()),
             }
         })
-        .invoke_handler(tauri::generate_handler![dossier_telechargements, enregistrer_fichier, montrer_fichier, ouvrir_fichier, ecran_garder, ecran_oublier, imprimer, fenetre_privee, pont_google, pont_annuler, notifier])
+        .invoke_handler(tauri::generate_handler![dossier_telechargements, enregistrer_fichier, montrer_fichier, ouvrir_fichier, ecran_garder, ecran_oublier, imprimer, fenetre_privee, pont_google, pont_annuler, notifier, correcteur_lire, correcteur_regler])
         .run(tauri::generate_context!())
         .expect("Boîte mail n'a pas pu démarrer");
 }
