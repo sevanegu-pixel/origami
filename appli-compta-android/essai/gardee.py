@@ -163,6 +163,10 @@ page = None
 
 def filmer(nom, f):
     """Filme l'écran pendant f (une ouverture) : planche d'images, et temps passé sur un écran noir (l'écran d'attente est gris foncé)."""
+    if page:
+        page.fermer()
+    arreter()   # avant de filmer : l'appli qu'on arrête laisse un instant d'écran noir, qui n'est pas celui de l'ouverture
+    time.sleep(1)
     sh("rm -f /sdcard/film.mp4")
     film = subprocess.Popen(["adb", "shell", "screenrecord --size 540x1140 --bit-rate 6000000 --time-limit 9 /sdcard/film.mp4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
@@ -222,19 +226,27 @@ def motif(n):
     return b"".join(blocs[k & 255] for k in range((n >> 9) + 1))[:n]
 
 
-def par_dessus():
-    assert "Success" in adb("install", "-r", ANCIENNE, delai=180), "l'ancienne version ne s'installe pas"
-    demarrer()
-    time.sleep(25)
+def mise_a_jour():
     r = adb("install", "-r", NOUVELLE, delai=180)
     assert "Success" in r, "refusée : " + r[-300:]
     demarrer()
     attendre(lambda: temps("page chargée après"), 40, "la page n'arrive pas")
     attendre(lambda: temps("écran d'attente retiré après"), 45, "l'écran d'attente reste")
+    assert PAQUET in devant(), "l'appli n'est plus à l'écran"
+    return temps("écran d'attente retiré après")
+
+
+def par_dessus():
+    assert "Success" in adb("install", "-r", ANCIENNE, delai=180), "l'ancienne version ne s'installe pas"
+    demarrer()
+    time.sleep(25)
+    ms = [mise_a_jour()]
     attendre(lambda: "Code PIN" in (sh("uiautomator dump /sdcard/ecran.xml") + sh("cat /sdcard/ecran.xml")), 45, "l'écran du code PIN n'est pas là")
     capture("0-installee-par-dessus")
     v = re.search(r"versionName=(\S+)", sh("dumpsys package " + PAQUET)).group(1)
-    return "version %s, Compta affichée (code PIN) après %d ms" % (v, temps("écran d'attente retiré après"))
+    # Encore quatre fois : le 30.12, l'appli s'est fermée une fois juste après l'installation (Android 14), sans qu'on sache pourquoi.
+    ms += [mise_a_jour() for _ in range(4)]
+    return "version %s, Compta affichée (code PIN) après %s ms" % (v, ", ".join(map(str, ms)))
 
 
 def couper_google():
