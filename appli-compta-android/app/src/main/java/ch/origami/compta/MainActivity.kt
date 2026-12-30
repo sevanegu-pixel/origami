@@ -637,7 +637,7 @@ class MainActivity : ComponentActivity() {
 
         /** La Compta est là (cadre.js) : l'écran d'attente s'efface. */
         @JavascriptInterface
-        fun pret() { runOnUiThread { cacherVoile() } }
+        fun pret() { runOnUiThread { quandDessinee { cacherVoile() } } }
 
         /** Couleurs de l'écran de chargement de la Compta (cadre.js), gardées pour le prochain démarrage. */
         @JavascriptInterface
@@ -698,6 +698,14 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+    }
+
+    /** Laisse à la WebView le temps de dessiner la page telle qu'elle est maintenant (sinon un éclair noir, vu sur le téléphone virtuel). */
+    private fun quandDessinee(suite: () -> Unit) {
+        if (voile == null) return
+        vue.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) { vue.postOnAnimation { vue.postOnAnimation { suite() } } }
+        })
     }
 
     private fun pasDeConnexion() {

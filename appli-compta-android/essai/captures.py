@@ -21,7 +21,7 @@ else:
         except Exception as e:
             print("illisible :", f, e)
             continue
-        im.thumbnail((480, 1100))
+        im.thumbnail((1400, 1100) if im.width > im.height else (480, 1100))
         s = io.BytesIO()
         im.save(s, "JPEG", quality=70)
         t = base64.b64encode(s.getvalue()).decode()

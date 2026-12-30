@@ -145,6 +145,32 @@ class Page:
 page = None
 
 
+def filmer(nom, f):
+    """Filme l'écran pendant f (une ouverture) : planche d'images, et temps passé sur un écran noir (l'écran d'attente est gris foncé)."""
+    sh("rm -f /sdcard/film.mp4")
+    film = subprocess.Popen(["adb", "shell", "screenrecord --size 540x1140 --bit-rate 6000000 --time-limit 9 /sdcard/film.mp4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    r = f()
+    film.wait(timeout=40)
+    adb("pull", "/sdcard/film.mp4", "film.mp4")
+    import imageio_ffmpeg
+    from PIL import Image
+    l, h, ips = 108, 228, 20
+    brut = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", "film.mp4", "-vf", "fps=%d,scale=%d:%d" % (ips, l, h), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, timeout=90).stdout
+    images = [Image.frombytes("RGB", (l, h), brut[i:i + l * h * 3]) for i in range(0, len(brut) - l * h * 3 + 1, l * h * 3)]
+    points = [[max(im.getpixel((x, y))) for x in (20, 54, 88) for y in (40, 160, 200)] for im in images]
+    depart = next((i for i, p in enumerate(points) if all(17 <= v <= 27 for v in p)), None)   # l'écran d'attente apparaît
+    noires = [i for i, p in enumerate(points) if depart is not None and i > depart and all(v < 12 for v in p)]
+    utiles = [im for i, im in enumerate(images) if i == 0 or im.tobytes() != images[i - 1].tobytes()][:48]
+    planche = Image.new("RGB", (12 * (l + 4), 4 * (h + 4)), "red")
+    for i, im in enumerate(utiles):
+        planche.paste(im, ((i % 12) * (l + 4), (i // 12) * (h + 4)))
+    planche.save("planche-" + nom + ".png")
+    assert len(images) > 20 and depart is not None, "film sans l'écran d'attente (%d images)" % len(images)
+    assert not noires, "%s ; écran noir pendant %d ms" % (r, len(noires) * 1000 // ips)
+    return r + " ; film de %d images, aucune noire" % len(images)
+
+
 def ouvrir():
     """Démarrage à froid, puis la page et la Compta gardée."""
     global page
@@ -237,7 +263,7 @@ def garder():
 
 
 def gardee():
-    r = ouvrir()
+    r = filmer("avec-reseau", ouvrir)
     assert page.attendre("compta", "window.__comptaTel === 1 && !!document.getElementById('compta-tel') && typeof ComptaTel.fichierDebut === 'function'", 8), "retouches absentes"
     assert page.dans("haut", "document.getElementById('app').hasAttribute('srcdoc')") is True
     time.sleep(1)
@@ -365,6 +391,12 @@ def scanner():
     return "caméra ouverte dans la page, fermée par le bouton retour"
 
 
+def depart():
+    """Le cadre quitte la Compta gardée (un lien, par exemple) : la page ne le prend plus pour elle, et rouvre la Compta par Google."""
+    page.dans("compta", "setTimeout(() => { location.href = 'https://example.com/'; }, 100), 1")
+    page.attendre("haut", "(f => !f.hasAttribute('srcdoc') && /^https:\\/\\/script\\.google\\.com\\//.test(f.src))(document.getElementById('app'))", 20)
+
+
 def tuee():
     global page
     page.toucher("suivant")
@@ -388,7 +420,7 @@ def reseau(oui):
 def sans_reseau():
     reseau(False)
     time.sleep(2)
-    r = ouvrir()
+    r = filmer("sans-reseau", ouvrir)
     assert page.dans("compta", "navigator.onLine") is False, "la Compta se croit en ligne"
     capture("7-sans-reseau")
     return r
@@ -411,6 +443,7 @@ def reseau_muet():
     muet(True)
     try:
         r = ouvrir()
+        time.sleep(1)
         assert "page du téléphone demandée" in journal(), journal()[-400:]
         assert temps("page chargée après") < 6000, r
         capture("8-reseau-muet")
@@ -460,6 +493,7 @@ etape("choix d'un fichier ou d'une photo", choix_fichier)
 etape("clavier : la barre du bas s'efface", clavier)
 etape("scanner avec la caméra, puis bouton retour", scanner)
 etape("appli arrêtée par Android en arrière-plan, puis rouverte", tuee)
+etape("le cadre part vraiment ailleurs : la page rouvre la Compta comme avant", depart)
 etape("ouverture SANS réseau", sans_reseau)
 etape("le réseau revient", revient)
 etape("ouverture avec un réseau qui ne répond pas", reseau_muet)

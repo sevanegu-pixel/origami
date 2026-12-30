@@ -12,13 +12,17 @@
   // sans attendre Google. Ce cadre n'a pas d'adresse : Android ne sait pas y poser cadre.js, il est donc mis ici, en tête du
   // programme, au moment où la page l'ouvre. (« __CADRE__ » : le texte de cadre.js, mis par l'appli.)
   var CADRE = "__CADRE__";
-  var PARTIE = "addEventListener('pagehide',function(){try{top.postMessage({origami:'locale-partie'},'" + location.origin + "')}catch(e){}})";
+  // Le cadre annonce qu'il s'en va, avec son code (une fois parti, le navigateur ne dit plus de quel cadre vient le message).
+  function annonce(code) { return "addEventListener('pagehide',function(){try{top.postMessage({origami:'locale-partie',code:'" + code + "'},'" + location.origin + "')}catch(e){}})"; }
+  function cadres(oui) { return Array.prototype.filter.call(document.querySelectorAll("iframe"), oui); }
   function dire(nom) { try { window.ComptaTel[nom](); } catch (e) {} }
   var P = window.HTMLIFrameElement && HTMLIFrameElement.prototype, S = P && Object.getOwnPropertyDescriptor(P, "srcdoc");
   if (S && S.set) Object.defineProperty(P, "srcdoc", { configurable: true, enumerable: S.enumerable, get: S.get, set: function (h) {
     if (typeof h === "string" && h.indexOf("var COMPTA_LOCALE=") >= 0) {
-      h = h.replace("<head>", function (t) { return t + "<script>" + CADRE + "\n" + PARTIE + "</" + "script>"; });
+      var code = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      h = h.replace("<head>", function (t) { return t + "<script>" + CADRE + "\n" + annonce(code) + "</" + "script>"; });
       this.__comptaGardee = 1;
+      this.__comptaCode = code;
       pageChargee();
     }
     S.set.call(this, h);
@@ -26,11 +30,11 @@
   // Bouton retour d'Android : quand l'historique recule dans un cadre fermé, le navigateur redit « load » sur ce cadre alors que la
   // Compta n'a pas bougé (vu au banc). La page croirait le cadre parti ailleurs et rouvrirait la Compta par Google, en perdant
   // l'écran et la saisie. Ce « load »-là s'arrête ici ; un vrai départ s'annonce d'abord (« locale-partie ») et passe.
-  // __comptaGardee : 1 = le programme s'ouvre, 2 = il est là, 3 = le cadre l'a quitté.
+  // __comptaGardee : 1 = le programme s'ouvre, 2 = il est là, 3 = le cadre l'a quitté (0 : la page rouvre la Compta comme avant).
   document.addEventListener("load", function (e) {
     var f = e.target;
     if (!f || !f.__comptaGardee) return;
-    if (f.__comptaGardee === 1) f.__comptaGardee = 2; else if (f.__comptaGardee === 2) e.stopImmediatePropagation();
+    if (f.__comptaGardee === 1) f.__comptaGardee = 2; else if (f.__comptaGardee === 2) e.stopImmediatePropagation(); else f.__comptaGardee = 0;
   }, true);
   // La page est là, avec ses scripts : sans cette nouvelle en quelques secondes, l'appli essaie l'autre chemin (réseau ou
   // téléphone, voir MainActivity.ouvrirAccueil).
@@ -139,10 +143,9 @@
   window.addEventListener("message", function (ev) {
     var d = ev.data;
     if (!d || typeof d !== "object") return;
-    if (d.origami === "locale-partie") {   // (laissé aussi à la page, si elle s'en sert un jour)
-      Array.prototype.forEach.call(document.querySelectorAll("iframe"), function (f) { if (f.__comptaGardee && f.contentWindow === ev.source) f.__comptaGardee = 3; });
-      return;
-    }
+    if (d.origami === "locale-partie") { cadres(function (f) { return !!f.__comptaCode && f.__comptaCode === d.code; }).forEach(function (f) { f.__comptaGardee = 3; }); return; }
+    // Ce que dit un cadre qui a quitté la Compta gardée ne compte plus, ni ici ni dans la page : ce n'est plus elle.
+    if (cadres(function (f) { return f.__comptaGardee === 3 && f.contentWindow === ev.source; }).length) { ev.stopImmediatePropagation(); return; }
     if (!deLaCompta(ev)) return;
     function dire(m) { try { ev.source.postMessage(m, adresseReponse(ev)); } catch (e) {} }
     // La Compta gardée a démarré : c'est cadre.js qui efface l'écran d'attente ; au cas où il n'y serait pas, on le fait d'ici.

@@ -121,7 +121,7 @@ jobs:
         run: gh release download "appli-compta-android-${{ needs.android.outputs.avant }}" --repo "$GITHUB_REPOSITORY" --pattern Compta-Android.apk --output ancienne.apk
 
       - name: Outils d'essai
-        run: pip install --quiet websocket-client pillow
+        run: pip install --quiet websocket-client pillow imageio-ffmpeg
 
       - name: Accélération du téléphone virtuel
         run: |
@@ -141,7 +141,7 @@ jobs:
 
       - name: Captures dans le journal
         if: always()
-        run: python3 appli-compta-android/essai/captures.py gardee-*.png
+        run: python3 appli-compta-android/essai/captures.py gardee-*.png planche-*.png
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -149,6 +149,7 @@ jobs:
           name: essai-gardee-${{ matrix.api }}
           path: |
             gardee-*.png
+            planche-*.png
             bilan-gardee.txt
 
   # Essai de l'ouverture par Google (la toute première, ou quand la Compta n'est pas gardée), avec la vraie page : l'APK est installé
