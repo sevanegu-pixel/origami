@@ -706,6 +706,7 @@ class MainActivity : ComponentActivity() {
         vue.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
             override fun onComplete(requestId: Long) { vue.postOnAnimation { vue.postOnAnimation { suite() } } }
         })
+        minuterie.postDelayed({ suite() }, 1_500)   // au cas où elle ne le dirait pas
     }
 
     private fun pasDeConnexion() {

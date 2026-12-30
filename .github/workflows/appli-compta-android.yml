@@ -232,7 +232,7 @@ jobs:
 
       - name: Captures dans le journal
         if: always()
-        run: python3 appli-compta-android/essai/captures.py essai-1-demarrage.png essai-2-rouverte.png essai-3-compta-ouverte.png essai-4-scanner.png
+        run: python3 appli-compta-android/essai/captures.py essai-1-demarrage.png essai-2-rouverte.png essai-3-compta-ouverte.png essai-4-scanner.png essai-7-demarrage.png
 
       - uses: actions/upload-artifact@v4
         if: always()
