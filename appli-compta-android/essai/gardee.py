@@ -55,7 +55,23 @@ def devant():
     return m.group(1) if m else ""
 
 
+plantages = []
+
+
+def noter_plantages():
+    """Ce que le téléphone a noté comme plantage de l'appli ; à appeler avant « logcat -c », qui l'efface."""
+    plantages.extend(l for l in adb("logcat", "-d", "-b", "crash").split("\n") if PAQUET in l)
+
+
+def fin_de_l_appli():
+    """Pourquoi l'appli n'est plus là : ce qu'Android a noté (arrêtée, tuée, plantée), pour comprendre un échec."""
+    ici = r"am_kill|am_proc_died|am_proc_start|am_crash|am_anr|wm_finish_activity|wm_destroy_activity|wm_force_removed|force.?stop"
+    return "\n".join([l for l in sh("logcat -d -v time -b events").split("\n") if PAQUET in l and re.search(ici, l, re.I)][-25:]
+                     + [l for l in sh("logcat -d -v time -b main,system,crash").split("\n") if re.search(r"Killing \d+:" + re.escape(PAQUET) + r"|Force stopping " + re.escape(PAQUET) + r"|Process " + re.escape(PAQUET) + r"|FATAL|render process|SIG[A-Z]+", l)][-25:])
+
+
 def demarrer():
+    noter_plantages()
     sh("logcat -c")
     sh("am start -W -n " + PAQUET + "/.MainActivity")
 
@@ -194,6 +210,7 @@ def etape(nom, f):
         try:
             capture("echec-%d" % len(bilan))
             print(journal()[-3000:])
+            print("devant : " + devant() + "\n" + fin_de_l_appli())
         except Exception:
             pass
     print(bilan[-1], flush=True)
@@ -239,6 +256,7 @@ def panne():
     t = attendre(lambda: temps("pas de connexion, dit après"), 40, "rien n'est dit")
     time.sleep(1)
     capture("0-pas-de-connexion")
+    noter_plantages()
     sh("logcat -c")
     sh("input tap 540 1500")
     attendre(lambda: temps("page du réseau demandée après"), 20, "toucher l'écran ne réessaie pas")
@@ -474,8 +492,8 @@ def reseau_muet_vieille():
 
 
 def sans_plantage():
-    r = "\n".join(l for l in adb("logcat", "-d", "-b", "crash").split("\n") if PAQUET in l)
-    assert not r, r[:400]
+    noter_plantages()
+    assert not plantages, "\n".join(plantages)[:400]
 
 
 sh("wm size 1080x2280; wm density 420")
