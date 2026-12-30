@@ -18,11 +18,11 @@
 (function () {
   "use strict";
   if (window.OrigamiComptaLocale) return;
-  var VERSION = "2026-12-20.1";
+  var VERSION = "2026-12-30.1";
   var FORME_JETON = /^[a-f0-9]{96}$/, FORME_EXEC = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/, FORME_V = /^[a-f0-9]{32}$/;
   var BAC = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
   var DELAI_DEMARRAGE = 7000, DELAI_APPEL = 400000;   // Google coupe une demande après 6 minutes
-  var locaux = [];   // cadres ouverts depuis le programme gardé : { f, cid, exec, v, pret, garde }
+  var locaux = [];   // cadres ouverts depuis le programme gardé : { f, cid, exec, v, pret, garde, code, avant, charges, doute }
 
   function lire(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
   function garder(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
@@ -71,7 +71,7 @@
   // le remplaçant de « google.script » (les demandes passent par la page). ----
   function json(v) { return JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029"); }
   function remplacant() {
-    var ORIGINE = "__ORIGINE__", VERSION_PROGRAMME = "__V__";
+    var ORIGINE = "__ORIGINE__", VERSION_PROGRAMME = "__V__", CODE = "__CODE__";
     // Ce cadre n'a pas de mémoire durable (comme avant) : une mémoire le temps de l'ouverture, pour les petits réglages.
     function memoire() {
       var m = {};
@@ -125,14 +125,19 @@
       try { window.top.postMessage({ origami: "locale-prete", v: VERSION_PROGRAMME, ok: ok }, ORIGINE); } catch (e) {}
     }
     if (document.readyState !== "loading") pret(); else document.addEventListener("DOMContentLoaded", pret);
+    // Le cadre part ailleurs, ou il est toujours là quand la page le demande : dit avec un code (une fois le cadre parti, le
+    // navigateur ne dit plus de quel cadre vient le message). Voir parti et « load » dans ouvrir.
+    function dire(quoi) { try { window.top.postMessage({ origami: quoi, code: CODE }, ORIGINE); } catch (e) {} }
+    window.addEventListener("pagehide", function (ev) { if (!ev.persisted) dire("locale-partie"); });
+    window.addEventListener("message", function (ev) { if (ev.source === window.top && ev.data && ev.data.origami === "locale-la") dire("locale-la"); });
   }
-  function composer(p, o) {
+  function composer(p, o, codePartie) {
     var debut = "var COMPTA_LOCALE=" + json(p.v) + ";";
     if (p.apparence && typeof p.apparence === "object") debut += "var APPARENCE_SERVEUR=" + json(p.apparence) + ";";
     debut += "var APP_URL_EXEC=" + json(FORME_EXEC.test(p.url || "") ? p.url : o.exec) + ";";
     if (/^[A-Za-z0-9_-]{1,6000}$/.test(o.ouvrir || "")) debut += "var OUVRIR_DEMANDE=" + json(o.ouvrir) + ";";
     if (FORME_JETON.test(o.jeton || "")) debut += "var JETON_ACCUEIL=" + json(o.jeton) + ";";
-    var code = "(" + String(remplacant).replace("__ORIGINE__", location.origin).replace("__V__", p.v) + ")();";
+    var code = "(" + String(remplacant).replace("__ORIGINE__", location.origin).replace("__V__", p.v).replace("__CODE__", codePartie) + ")();";
     var i = p.html.indexOf("<head>");
     if (i < 0) return "";
     // Les polices des apparences viennent d'un autre site : ici elles ne retiennent plus l'ouverture (réseau lent ou absent),
@@ -143,7 +148,15 @@
   }
 
   function local(w) { for (var i = 0; i < locaux.length; i++) if (locaux[i].f.contentWindow === w) return locaux[i]; return null; }
-  function retirer(l) { var i = locaux.indexOf(l); if (i >= 0) locaux.splice(i, 1); clearTimeout(l.garde); }
+  function retirer(l) { var i = locaux.indexOf(l); if (i >= 0) locaux.splice(i, 1); clearTimeout(l.garde); clearTimeout(l.doute); }
+  // Le cadre est parti ailleurs. Il n'est plus la Compta gardée : plus rien ne lui est rendu, et la Compta se rouvre comme avant.
+  function parti(l) { if (locaux.indexOf(l) < 0) return; retirer(l); if (l.f.isConnected) l.avant(); }
+  window.addEventListener("message", function (ev) {
+    var d = ev.data;
+    if (d && (d.origami === "locale-partie" || d.origami === "locale-la")) locaux.slice().forEach(function (l) {
+      if (l.code === d.code) { if (d.origami === "locale-la") clearTimeout(l.doute); else parti(l); }
+    });
+  });
   function menage() { locaux.slice().forEach(function (l) { if (!l.f.isConnected) retirer(l); }); }
   // Ouvre la Compta dans le cadre donné : depuis le programme gardé si l'appareil en a un (et un jeton), sinon comme avant.
   // o : { cid, exec, jeton, ouvrir, classique: function () qui pose l'adresse Google dans le cadre, nouvelle: function () }
@@ -154,17 +167,23 @@
     if (!active() || !FORME_JETON.test(o.jeton || "") || !FORME_EXEC.test(o.exec || "") || !r || !FORME_V.test(r.v || "") || r.exec !== o.exec) { classique(); return; }
     lireProgramme(cid, function (p) {
       if (!f.isConnected) return;   // cadre fermé entre-temps
-      var page = p && p.v === r.v ? composer(p, o) : "";
+      var code = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2), page = p && p.v === r.v ? composer(p, o, code) : "";
       if (!page) { oublier(cid); classique(); return; }
-      var l = { f: f, cid: cid, exec: o.exec, v: p.v, pret: false, charges: 0, garde: 0 };
+      var l = { f: f, cid: cid, exec: o.exec, v: p.v, pret: false, charges: 0, garde: 0, code: code, avant: null, doute: 0 };
       locaux.push(l);
       var sansCompte = f.hasAttribute("credentialless");
       var commeAvant = function () { try { f.removeAttribute("srcdoc"); f.removeAttribute("sandbox"); if (sansCompte) f.setAttribute("credentialless", ""); } catch (e) {} o.classique(); };
+      l.avant = commeAvant;
       f.removeAttribute("credentialless");
       f.setAttribute("sandbox", BAC);
       f.addEventListener("load", function () {
-        // Un second chargement : le cadre est parti ailleurs. Il n'est plus la Compta gardée : plus rien ne lui est rendu.
-        if (++l.charges > 1 && locaux.indexOf(l) >= 0) { retirer(l); commeAvant(); }
+        // Un second chargement : le cadre est parti ailleurs, ou c'est le bouton retour. Quand l'historique recule dans ce cadre
+        // fermé, Chrome et Safari redisent « load » alors que la Compta n'a pas bougé (30.12 : elle se rouvrait par Google, en
+        // perdant l'écran et la saisie). On demande donc au cadre s'il est toujours la Compta : sans réponse, il est parti.
+        if (++l.charges < 2 || locaux.indexOf(l) < 0) return;
+        clearTimeout(l.doute);
+        l.doute = setTimeout(function () { parti(l); }, 4000);
+        try { f.contentWindow.postMessage({ origami: "locale-la" }, "*"); } catch (e) {}
       });
       // Le programme gardé ne démarre pas : il est jeté, cette version n'est plus reprise, et la Compta s'ouvre comme avant.
       l.garde = setTimeout(function () {
@@ -223,6 +242,22 @@
   function verifierBientot(o, l) { setTimeout(function () { verifier(o, l); }, l ? 2500 : 6000); }
   function etat(cid) { var r = registre()[cid || "compagnie"] || {}; return { active: active(), gardee: FORME_V.test(r.v || ""), le: Number(r.le) || 0 }; }
   function regler(oui) { garder("origami_compta_locale", oui ? "" : "non"); if (!oui) { Object.keys(registre()).forEach(oublier); } }
+
+  // Sans réseau, le navigateur prend la première copie gardée de ce script, quelle que soit sa version (sw.js). Une fois celle-ci
+  // gardée, les copies d'avant s'en vont : sinon la Compta ouverte sans réseau retrouverait les défauts corrigés depuis (30.12).
+  var MOI = (document.currentScript || {}).src || "";
+  function oublierAnciens() {
+    var chemin = MOI.split("?")[0];
+    try {
+      if (!window.caches || chemin === MOI) return;
+      caches.match(MOI).then(function (m) {
+        return !m ? null : caches.keys().then(function (noms) { return Promise.all(noms.map(function (n) { return caches.open(n).then(function (c) {
+          return c.keys().then(function (l) { return Promise.all(l.map(function (k) { return k.url !== MOI && k.url.split("?")[0] === chemin ? c.delete(k) : null; })); });
+        }); })); });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setTimeout(oublierAnciens, 3000);
 
   window.OrigamiComptaLocale = { VERSION: VERSION, active: active, ouvrir: ouvrir, vientDe: vientDe, recevoir: recevoir, verifier: verifier, oublier: oublier, etat: etat, regler: regler };
 })();
