@@ -288,11 +288,12 @@ provoquees = []
 
 
 def provoquer():
-    """Seulement sur demande (PROVOQUER=oui) : arrête les services Google pendant l'ouverture, jusqu'à ce qu'Android ferme aussi l'appli."""
+    """Seulement sur demande (PROVOQUER=oui) : arrête les services Google pendant l'ouverture, jusqu'à ce qu'Android ferme aussi l'appli.
+    Android 14 la ferme (au 3e arrêt le 02.01.2027), Android 16 jamais : là, l'étape dit seulement que l'appli est restée ouverte."""
     if provoquees:
         return "appli fermée par Android au %de essai, puis %s" % (provoquees[0], ouvrir())
     for n in range(1, 25):
-        attendre(lambda: sh("pidof " + GOOGLE).strip(), 60, "les services Google ne reviennent pas")
+        google = attendre(lambda: sh("pidof " + GOOGLE).strip(), 60, "les services Google ne reviennent pas")
         time.sleep(6)
         avant = fermees_avec_google()
         arreter()
@@ -301,7 +302,9 @@ def provoquer():
         if fermees_avec_google() - avant:
             provoquees.append(n)
             raise AssertionError("fermée exprès")
-    raise AssertionError("Android n'a jamais fermé l'appli avec les services Google")
+        assert sh("pidof " + GOOGLE).strip() != google, "les services Google n'ont pas été arrêtés : l'essai ne prouve rien"
+        attendre(lambda: sh("pidof " + PAQUET).strip(), 10, "l'appli s'est fermée pour une autre raison")
+    return "%d arrêts, Android n'a pas fermé l'appli ; %s" % (n, ouvrir())
 
 
 def couper_google():

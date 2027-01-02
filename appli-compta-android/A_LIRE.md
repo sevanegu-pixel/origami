@@ -89,7 +89,8 @@ page, vrai écran du code PIN, caméra). `essai/captures.py` écrit les captures
 Sur un téléphone virtuel neuf, les services Google Play redémarrent souvent une minute après l'allumage. La WebView leur demande des polices
 à l'ouverture, et Android ferme alors l'appli avec eux (« depends on provider com.google.android.gms/… in dying proc ») : ce n'est pas un
 plantage. Depuis le 02.01.2027, `gardee.py` attend que ces services soient calmes, et refait l'étape une fois si Android a noté cette
-raison-là ; le bilan le dit. Tout autre échec reste un échec. « [services google] » dans le message du commit provoque exprès ce cas.
+raison-là ; le bilan le dit. Tout autre échec reste un échec. « [services google] » dans le message du commit provoque exprès ce cas
+(Android 14 ferme l'appli, Android 16 non).
 
 Chaque fabrication ratée envoie un mail « Run failed » à Sévane : pousser une fois, après le banc. Un changement de `.md` seul ne lance rien.
 
