@@ -3,6 +3,9 @@
 # À chaque poussée : fabrication, puis essais sur des téléphones virtuels. La version n'est publiée (« version » GitHub
 # appli-compta-android-N, fichier Compta-Android.apk, N = fichier VERSION) que si tous les essais passent et si N n'est pas déjà
 # publié : pour essayer sans publier, laisser dans VERSION le numéro de la dernière version publiée.
+# Un essai raté envoie un mail « Run failed » à Sévane : essayer d'abord au banc ce qui peut l'être, et pousser une fois. Un changement
+# de texte seulement (.md) ne lance rien. « [services google] » dans le message du commit essaie en plus le cas où Android ferme l'appli
+# avec les services Google Play (voir essai/gardee.py).
 name: Appli Compta Android
 
 on:
@@ -10,6 +13,7 @@ on:
   push:
     paths:
       - "appli-compta-android/**"
+      - "!appli-compta-android/**.md"
       - ".github/workflows/appli-compta-android.yml"
 
 permissions:
@@ -131,6 +135,8 @@ jobs:
 
       - name: Essais
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROVOQUER: ${{ contains(github.event.head_commit.message, '[services google]') && 'oui' || 'non' }}
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64

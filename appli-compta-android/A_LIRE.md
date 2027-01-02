@@ -86,5 +86,12 @@ scanner, liens, clavier, appli arrêtée par Android, installation par-dessus la
 (`localStorage`) sur le téléphone qu'après quelques secondes : l'essai attend avant d'arrêter l'appli. Le travail « google » garde les essais d'avant (vraie
 page, vrai écran du code PIN, caméra). `essai/captures.py` écrit les captures dans le journal du travail, et les relit.
 
+Sur un téléphone virtuel neuf, les services Google Play redémarrent souvent une minute après l'allumage. La WebView leur demande des polices
+à l'ouverture, et Android ferme alors l'appli avec eux (« depends on provider com.google.android.gms/… in dying proc ») : ce n'est pas un
+plantage. Depuis le 02.01.2027, `gardee.py` attend que ces services soient calmes, et refait l'étape une fois si Android a noté cette
+raison-là ; le bilan le dit. Tout autre échec reste un échec. « [services google] » dans le message du commit provoque exprès ce cas.
+
+Chaque fabrication ratée envoie un mail « Run failed » à Sévane : pousser une fois, après le banc. Un changement de `.md` seul ne lance rien.
+
 La branche `claude/project-thread-lzgpwm` (versions 1 à 16) a encore l'ancienne fabrication : y pousser publierait une version au
 numéro plus grand que 17 avec l'ancien code.

@@ -70,6 +70,27 @@ def fin_de_l_appli():
                      + [l for l in sh("logcat -d -v time -b main,system,crash").split("\n") if re.search(r"Killing \d+:" + re.escape(PAQUET) + r"|Force stopping " + re.escape(PAQUET) + r"|Process " + re.escape(PAQUET) + r"|FATAL|render process|SIG[A-Z]+", l)][-25:])
 
 
+# Les services Google Play d'un téléphone virtuel neuf redémarrent tout seuls, souvent une minute après l'allumage. La WebView leur demande
+# des polices à l'ouverture : si cela tombe à ce moment-là, Android ferme aussi l'appli (« depends on provider com.google.android.gms/… in
+# dying proc »). Ce n'est pas un plantage : l'essai attend donc que ces services soient calmes, et refait l'étape si cela arrive quand même.
+GOOGLE = "com.google.android.gms.persistent"
+
+
+def fermees_avec_google():
+    return {l for l in sh("logcat -d -v time -b events").split("\n") if "am_kill" in l and "," + PAQUET + "," in l and "depends on provider com.google.android.gms/" in l}
+
+
+def attendre_google(calme, minimum=0, maximum=240):
+    debut = change = time.time()
+    pid, fois = sh("pidof " + GOOGLE).strip(), 0
+    while time.time() - debut < maximum and (time.time() - debut < minimum or time.time() - change < calme):
+        time.sleep(2)
+        p = sh("pidof " + GOOGLE).strip()
+        if p != pid:
+            pid, change, fois = p, time.time(), fois + 1
+    print("services Google calmes après %d s (%d changement(s))" % (time.time() - debut, fois), flush=True)
+
+
 def demarrer():
     noter_plantages()
     sh("logcat -c")
@@ -205,12 +226,26 @@ def ouvrir():
     return "page chargée à %d ms, écran d'attente retiré à %d ms (%s)" % (temps("page chargée après"), temps("écran d'attente retiré après"), "page dessinée en %d ms" % dessin if dessin else "la WebView n'a pas dit que la page était dessinée")
 
 
-def etape(nom, f):
+def etape(nom, f, reprendre=ouvrir):
+    """Une étape. Refaite une seule fois, et seulement si Android a fermé l'appli avec les services Google ; « reprendre » remet l'appli
+    dans l'état d'avant l'étape."""
+    avant, refaite = fermees_avec_google(), ""
     try:
-        r = f()
-        bilan.append("✔ " + nom + (" → " + str(r) if r else ""))
+        try:
+            r = f()
+        except Exception as e:
+            fermees = fermees_avec_google() - avant
+            if not fermees:
+                raise
+            print("↻ %s — %s\n  Android a fermé l'appli avec les services Google, l'étape est refaite : %s" % (nom, str(e).split("\n")[0][:200], " | ".join(sorted(fermees))[:400]), flush=True)
+            refaite = " (étape refaite : Android avait fermé l'appli avec les services Google)"
+            attendre_google(20, 12)   # 12 s : le film de l'étape ratée a le temps de finir
+            if reprendre:
+                reprendre()
+            r = f()
+        bilan.append("✔ " + nom + (" → " + str(r) if r else "") + refaite)
     except Exception as e:
-        bilan.append("✘ " + nom + " — " + str(e).split("\n")[0][:400])
+        bilan.append("✘ " + nom + refaite + " — " + str(e).split("\n")[0][:400])
         try:
             capture("echec-%d" % len(bilan))
             print(journal()[-3000:])
@@ -247,6 +282,26 @@ def par_dessus():
     # Encore quatre fois : le 30.12, l'appli s'est fermée une fois juste après l'installation (Android 14), sans qu'on sache pourquoi.
     ms += [mise_a_jour() for _ in range(4)]
     return "version %s, Compta affichée (code PIN) après %s ms" % (v, ", ".join(map(str, ms)))
+
+
+provoquees = []
+
+
+def provoquer():
+    """Seulement sur demande (PROVOQUER=oui) : arrête les services Google pendant l'ouverture, jusqu'à ce qu'Android ferme aussi l'appli."""
+    if provoquees:
+        return "appli fermée par Android au %de essai, puis %s" % (provoquees[0], ouvrir())
+    for n in range(1, 25):
+        attendre(lambda: sh("pidof " + GOOGLE).strip(), 60, "les services Google ne reviennent pas")
+        time.sleep(6)
+        avant = fermees_avec_google()
+        arreter()
+        sh("logcat -c; am start -n %s/.MainActivity; sleep %.1f; kill -9 $(pidof %s)" % (PAQUET, 0.3 * (n % 12), GOOGLE))
+        time.sleep(2)
+        if fermees_avec_google() - avant:
+            provoquees.append(n)
+            raise AssertionError("fermée exprès")
+    raise AssertionError("Android n'a jamais fermé l'appli avec les services Google")
 
 
 def couper_google():
@@ -514,15 +569,16 @@ def sans_plantage():
 
 
 sh("wm size 1080x2280; wm density 420")
+attendre_google(40, 100)
 if ANCIENNE and NOUVELLE:
-    etape("la nouvelle version s'installe par-dessus l'ancienne et ouvre la vraie Compta (écran du code PIN)", par_dessus)
+    etape("la nouvelle version s'installe par-dessus l'ancienne et ouvre la vraie Compta (écran du code PIN)", par_dessus, None)
     adb("uninstall", PAQUET)
 couper_google()
 print(adb("install", "-r", APK, delai=180).strip())
 sh("pm grant " + PAQUET + " android.permission.CAMERA")
-etape("rien de gardé et pas de connexion : l'appli le dit, et réessaie au toucher", panne)
-etape("première ouverture : la page accepte de garder la Compta, et se garde elle-même", premiere)
-etape("le programme (fictif) est gardé par la page", garder)
+etape("rien de gardé et pas de connexion : l'appli le dit, et réessaie au toucher", panne, arreter)
+etape("première ouverture : la page accepte de garder la Compta, et se garde elle-même", premiere, demarrer)
+etape("le programme (fictif) est gardé par la page", garder, lambda: (demarrer(), premiere()))
 etape("ouverture suivante : la Compta gardée, avec les retouches de l'appli", gardee)
 etape("la Compta gardée échange avec la page (Google coupé : la réponse le dit)", echanges)
 etape("téléchargement d'un petit fichier", petit)
@@ -538,7 +594,9 @@ etape("ouverture SANS réseau", sans_reseau)
 etape("le réseau revient", revient)
 etape("ouverture avec un réseau qui ne répond pas", reseau_muet)
 etape("même chose avec une page gardée depuis longtemps", reseau_muet_vieille)
-etape("aucun plantage", sans_plantage)
+if os.environ.get("PROVOQUER") == "oui":
+    etape("services Google arrêtés exprès pendant l'ouverture : l'essai voit pourquoi l'appli s'est fermée, et refait l'étape", provoquer)
+etape("aucun plantage", sans_plantage, None)
 rate = [l for l in bilan if l.startswith("✘")]
 bilan.append("%d réussi(s), %d échoué(s)" % (len(bilan) - len(rate), len(rate)))
 open("bilan-gardee.txt", "w", encoding="utf8").write("\n".join(bilan) + "\n")
